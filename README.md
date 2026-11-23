@@ -12,6 +12,7 @@ inside it (`q_lateral` alone doesn't close NWM's water balance).
 | `scripts/fetch_nwm.py` | crosswalk (gpkg `network.hf_id` → NWM feature_id) + NWM CHRTOUT download |
 | `scripts/compare_nwm.py` | ngen vs NWM vs USGS comparison |
 | `scripts/calibrate.py` | per-catchment DDS, all catchments in lockstep, resumable |
+| `scripts/evaluate.py` | baseline vs calibrated: full run with t-route, scored vs NWM and USGS, calibration and validation periods |
 | `scripts/screen_morris.py` | Morris parameter screening, per catchment, same lockstep trick; `--analyze-only` for partial results |
 | `config/*.toml` | calibration settings and parameter ranges (placeholders for now) |
 | `basins/` | NGIAB folders used as read-only templates |

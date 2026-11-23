@@ -130,27 +130,73 @@ def load_template(basin: Path):
     return real, area.sort_index()
 
 
-def initial_values(real: dict, space: ParamSpace) -> np.ndarray:
+# CFE .ini key for each BMI parameter name (bmi_cfe.c reads these at initialization)
+_CFE_INI_KEYS = {
+    "b": "soil_params.b", "satdk": "soil_params.satdk", "satpsi": "soil_params.satpsi",
+    "maxsmc": "soil_params.smcmax", "wltsmc": "soil_params.wltsmc", "slope": "soil_params.slop",
+    "alpha_fc": "alpha_fc", "refkdt": "refkdt", "max_gw_storage": "max_gw_storage", "Cgw": "Cgw",
+    "expon": "expon", "Klf": "K_lf", "Kn": "K_nash_subsurface",
+}
+
+
+def _read_ini(path: Path) -> dict:
+    out = {}
+    for line in path.read_text().splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            k, v = line.split("=", 1)
+            out[k.strip()] = v.split("[")[0].strip()
+    return out
+
+
+def _noah_table_values(image: str, name: str) -> list:
+    """One row of the MODIS block of the image's MPTABLE.TBL, e.g. HVT, indexed by vegtyp - 1."""
+    txt = subprocess.run(["docker", "run", "--rm", "--entrypoint", "cat", image,
+                          "/dmod/datasets/static/MPTABLE.TBL"], capture_output=True, text=True, check=True).stdout
+    modis = txt[txt.index("&modis_veg_parameters"):]
+    for line in modis.splitlines():
+        if line.strip().startswith(name) and "=" in line:
+            return [float(v) for v in line.split("=", 1)[1].replace(",", " ").split()]
+    raise KeyError(f"{name} not in MPTABLE MODIS block")
+
+
+def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str) -> np.ndarray:
+    """Starting values, one row per catchment, matching what the uncalibrated model uses:
+    the template realization's model_params where set (these override every catchment), else the
+    catchment's own CFE .ini value, else Noah's table value for its vegetation type."""
     modules = {m["params"]["model_type_name"]: m["params"] for m in real["global"]["formulations"][0]["params"]["modules"]}
-    vals = []
-    for model, name in zip(space.models, space.names):
+    out = np.empty((len(cats), len(space.names)))
+    tables = {}
+    for j, (model, name) in enumerate(zip(space.models, space.names)):
         mp = modules[model].get("model_params", {})
-        if name not in mp:
-            raise KeyError(f"{model}.{name} has no initial value in the template realization.json")
-        vals.append(float(mp[name]))
-    return np.array(vals)
+        if name in mp:
+            out[:, j] = float(mp[name])
+        elif model == "CFE" and name in _CFE_INI_KEYS:
+            for i, c in enumerate(cats):
+                out[i, j] = float(_read_ini(basin / "config" / "cat_config" / "CFE" / f"{c}.ini")[_CFE_INI_KEYS[name]])
+        elif model == "NoahOWP":
+            tables.setdefault(name, _noah_table_values(image, name))
+            for i, c in enumerate(cats):
+                nl = (basin / "config" / "cat_config" / "NOAH-OWP-M" / f"{c}.input").read_text()
+                veg = int(next(l for l in nl.splitlines() if l.strip().startswith("vegtyp")).split("=")[1].split("!")[0])
+                out[i, j] = tables[name][veg - 1]
+        else:
+            raise KeyError(f"no starting value for {model}.{name}")
+    return out
 
 
-def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpace, path: Path):
+def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpace, path: Path,
+                      routing: bool = False):
     """Global block keeps the template; each catchment gets its own copy with its own model_params.
-    Routing is removed (calibration targets catchment output, not routed flow), and only Q_OUT
-    is written to keep output small."""
+    Only Q_OUT is written to keep output small.
+    routing=False (calibration): t-route removed and nexus output off, because calibration targets
+    catchment output and catchments run in separate processes that would collide on nexus files.
+    routing=True (evaluation, one process for all catchments): t-route kept and nexus output on,
+    since t-route reads the nexus files."""
     real = copy.deepcopy(template)
-    real.pop("routing", None)
-    # Catchments run in separate processes (see run_ngen), so nexus files would be written by
-    # several processes at once; they aren't used, so turn them off.
+    if not routing:
+        real.pop("routing", None)
     real.pop("output_root", None)
-    real["output"] = {"root": "./outputs/ngen/", "catchment": {"enable": True}, "nexus": {"enable": False}}
+    real["output"] = {"root": "./outputs/ngen/", "catchment": {"enable": True}, "nexus": {"enable": routing}}
     glob_form = real["global"]["formulations"][0]
     glob_form["params"]["output_variables"] = ["Q_OUT"]
     forcing = real["global"]["forcing"]
@@ -295,13 +341,12 @@ def main():
 
     for it in range(start_it, n_iter + 1):
         if it == 0:
-            init = initial_values(template, space)
-            cand_u = np.tile(space.to_unit(init), (len(cats), 1))
+            # the uncalibrated model's own values, exactly (no unit-cube round trip)
+            cand = initial_values(template, space, basin, cats, rc["image"])
+            cand_u = space.to_unit(cand)
         else:
             cand_u = dds_candidates(best_u, it, n_iter, rc["dds_r"], rng)
-        cand = space.from_unit(cand_u)
-        if it == 0:
-            cand = np.tile(init, (len(cats), 1))  # exact template values, no unit-cube round trip
+            cand = space.from_unit(cand_u)
 
         write_realization(template, cats, cand, space, work / "config" / "realization.json")
         t_run = run_ngen(work, rc["image"], rc["procs"], cats, run_dir / "ngen_last.log")
