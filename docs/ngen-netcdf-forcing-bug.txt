@@ -1,0 +1,66 @@
+ngen NetCDF forcing bug 2026-11-23
+
+Summary
+- ngen's NetCDF forcing reader gives most catchments another catchment's weather when
+  "enable_cache": false (the NGIAB preprocessor default) and a process handles only some of
+  the catchments in forcings.nc.
+- Affects every MPI rank in a normal parallel NGIAB run ("auto N local"), and any run of a
+  single catchment or a subset of catchments.
+- Not affected: a serial run of every catchment in the file, or "enable_cache": true.
+
+Where
+- CIROH-UA/ngen, src/forcing/NetCDFPerFeatureDataProvider.cpp, get_value(), cacheless branch.
+- Introduced in PR #40 "Develop ngiab upstream" (merged 2026-10-23).
+- Present at aebd1ee (the commit in awiciroh/ngiab v2.1.0, built Oct 28).
+  Still unchanged on the ngiab branch head a8044482 (2026-11-03). No existing issue found.
+
+The problem lines (at aebd1ee)
+  594    auto nc_cat_idx = id_pos.at(selector.get_id());    // "Save the original NetCDF catchment index"
+  597    if (hinted_ids.size() > 0){
+  600        maybe_update_chunks_with_hints();               // rewrites id_pos to internal indices 0..N-1
+         }
+  ...
+  624    start.push_back(nc_cat_idx);                        // used as the NetCDF row to read
+
+- The constructor fills id_pos with each catchment's NetCDF row (line 295).
+- On the first get_value call, maybe_update_chunks_with_hints() replaces those rows with
+  internal indices 0..N-1 for the N catchments this process handles (lines 413, 435).
+- Line 594 saves the true row only on that first call. Every later call reads id_pos after
+  the rewrite, so line 624 reads NetCDF row = internal index.
+- Result: a process with N catchments reads rows 0..N-1 of forcings.nc, whichever catchments
+  those are. A single-catchment run reads row 0 for everything after its first read.
+- The rewrite is skipped when a process holds every catchment in the file, which is why a
+  serial "all" run is correct.
+
+When it happens
+- "enable_cache": false, AND
+- the process handles a strict subset of the catchments in the forcing file: MPI partitions,
+  ngen-serial with a catchment list, or a single catchment.
+
+Fix (proposed, not compiled or tested)
+- Keep the original NetCDF positions in a separate map that is never rewritten.
+  In the header add:   std::map<std::string, std::size_t> nc_id_pos;
+  At the end of the constructor, after id_pos is built (after line 295):   nc_id_pos = id_pos;
+  Change line 594 to:   auto nc_cat_idx = nc_id_pos.at(selector.get_id());
+- Workaround we use now: set "enable_cache": true in the realization's forcing block. The
+  cached branch reads the right rows. calibrate.py forces this.
+
+Evidence (nwm-calibration/runs/test_isolation, Provo basin gage-10154200, 5 yr)
+- cat-2863823 is NetCDF row 36 (row 0 is cat-2863625).
+- Same catchment and parameters, three correct setups, all bit-identical:
+  (a) forcing file holding only its own row, (b) serial run of all 53 catchments,
+  (c) single catchment with enable_cache true.
+- Single catchment with enable_cache false (full file) differs from those by up to 58% in
+  QINSUR, 47% in EVAPOTRANS, 37% in FSA.
+- Paired with cat-2863626 (row 7): 626 got internal index 0 and was nearly unchanged; 823 got
+  index 1, read row 1, and was ~70% off.
+- After the fix, calibrate.py iteration 0 matches the serial all-catchment run bit-for-bit
+  for all 53 catchments.
+
+Impact on our work
+- Invalid (wrong forcing): step-2 per-catchment KGEs, runs/check_it0, runs/check_it0_only,
+  runs/iso_it0, runs/smoke20.
+- Valid: runs/fixed_it0 (baseline median KGE 0.297), runs/smoke20_fixed (median 0.297 -> 0.571
+  after 20 DDS iterations, all 53 catchments improved).
+- Likely affects other people's recent parallel NGIAB runs. To raise with Josh this week before
+  filing upstream.

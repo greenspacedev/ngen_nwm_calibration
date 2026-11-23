@@ -1,0 +1,43 @@
+# Proof-of-concept calibration: Provo River (gage-10154200), 53 catchments.
+# Each catchment is calibrated independently against the sum of NWM Retro v3.0
+# (qSfcLatRunoff + qBucket) over the NWM reaches inside it.
+#
+# The parameter list and ranges are PLACEHOLDERS copied from joshcu/ewri_cal main.py until
+# the real target list is decided. Initial values come from the basin's realization.json
+# (AWI's USGS-calibrated set), so iteration 0 reproduces the uncalibrated baseline.
+
+[run]
+basin = "basins/gage-10154200_5yr"        # NGIAB folder used as a read-only template
+nwm_dir = "data/nwm/gage-10154200"         # crosswalk.csv + nwm_chrtout_*.nc
+score_start = "2017-10-01"                 # WY2017 is warmup
+score_end = "2021-09-30 23:00"
+iterations = 20                            # DDS iterations after iteration 0
+seed = 1
+procs = 12                                 # MPI ranks for ngen
+image = "awiciroh/ngiab"
+objective = "kge"
+dds_r = 0.2                                # DDS perturbation size (fraction of range)
+
+# model_type_name in realization.json -> { param = [min, max] } or [min, max, "log"]
+# "log" means DDS searches the parameter in log10 space (for ranges spanning decades).
+[params.CFE]
+b = [2.0, 15.0]
+satpsi = [0.03, 0.955]
+satdk = [1e-7, 7.26e-4, "log"]
+maxsmc = [0.16, 0.59]
+refkdt = [0.1, 4.0]
+expon = [1.0, 8.0]
+slope = [0.0, 1.0]
+max_gw_storage = [0.01, 0.25]
+Kn = [0.0, 1.0]
+Klf = [0.0, 1.0]
+Cgw = [1.8e-6, 1.8e-3, "log"]
+
+[params.NoahOWP]
+MFSNO = [0.5, 4.0]
+MP = [3.6, 12.6]
+RSURF_EXP = [1.0, 6.0]
+CWP = [0.09, 0.36]
+VCMX25 = [24.0, 112.0]
+RSURF_SNOW = [0.136, 100.0]
+SCAMAX = [0.7, 1.0]

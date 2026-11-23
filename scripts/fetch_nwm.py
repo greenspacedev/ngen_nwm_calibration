@@ -1,0 +1,87 @@
+"""Build a NextGen-to-NWM crosswalk from an NGIAB geopackage and pull NWM Retrospective v3.0
+CHRTOUT data for every NWM reach inside the subset.
+
+Usage:
+    uv run --no-project --with "xarray,zarr>=3,s3fs,dask,netcdf4,pandas" python fetch_nwm.py \
+        <ngiab_data_dir> <start YYYY-MM-DD> <end YYYY-MM-DD> <out_dir>
+
+Writes to <out_dir>:
+    crosswalk.csv  one row per NWM reach: nwm_feature_id, wb_id, cat_id, hf_hydroseq,
+                   is_wb_outlet (True for the most downstream NWM reach of that flowpath)
+    nwm_chrtout_<start>_<end>.nc  (time, feature_id) for the subset's NWM reaches
+
+Notes:
+    - The network table's hf_id is the NOAA reference fabric / NHDPlus COMID, which is NWM's
+      feature_id. The lowest hf_hydroseq on a flowpath is its downstream end.
+    - Per-catchment NWM lateral inflow = sum of q_lateral over all rows with that cat_id.
+    - NWM times are the model valid time (end of the hour), as stored in the zarr. No shift
+      is applied here; alignment with t-route output is checked separately.
+"""
+
+import sqlite3
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+ZARR = "s3://noaa-nwm-retrospective-3-0-pds/CONUS/zarr/chrtout.zarr"
+VARS = ["streamflow", "q_lateral", "qSfcLatRunoff", "qBucket"]
+
+
+def build_crosswalk(gpkg: Path) -> pd.DataFrame:
+    con = sqlite3.connect(gpkg)
+    df = pd.read_sql(
+        "SELECT id AS wb_id, divide_id AS cat_id, hf_id, hf_hydroseq FROM network "
+        "WHERE hf_id IS NOT NULL AND id LIKE 'wb-%'",
+        con,
+    )
+    gages = pd.read_sql(
+        "SELECT id AS wb_id, gage FROM 'flowpath-attributes' WHERE gage IS NOT NULL AND gage != ''",
+        con,
+    )
+    con.close()
+    df = df.drop_duplicates(["wb_id", "hf_id"])
+    df["nwm_feature_id"] = df["hf_id"].astype("int64")
+    if df["nwm_feature_id"].duplicated().any():
+        raise ValueError("an NWM reach maps to more than one flowpath")
+    outlet = df.loc[df.groupby("wb_id")["hf_hydroseq"].idxmin(), "nwm_feature_id"]
+    df["is_wb_outlet"] = df["nwm_feature_id"].isin(outlet)
+    df = df.merge(gages, on="wb_id", how="left")
+    cols = ["nwm_feature_id", "wb_id", "cat_id", "hf_hydroseq", "is_wb_outlet", "gage"]
+    return df[cols].sort_values(["wb_id", "hf_hydroseq"]).reset_index(drop=True)
+
+
+def main():
+    data_dir, start, end, out_dir = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4])
+    out_dir.mkdir(parents=True, exist_ok=True)
+    gpkg = next((data_dir / "config").glob("*_subset.gpkg"))
+
+    xw = build_crosswalk(gpkg)
+    xw.to_csv(out_dir / "crosswalk.csv", index=False)
+    print(f"crosswalk: {xw.wb_id.nunique()} flowpaths, {len(xw)} NWM reaches -> {out_dir/'crosswalk.csv'}")
+
+    ds = xr.open_zarr(ZARR, storage_options={"anon": True}, consolidated=True)
+    ids = np.sort(xw["nwm_feature_id"].values)
+    missing = np.setdiff1d(ids, ds.feature_id.values)
+    if len(missing):
+        raise ValueError(f"NWM reaches not in the zarr: {missing}")
+
+    sub = ds[VARS].sel(feature_id=ids, time=slice(start, end))
+    t0 = time.time()
+    sub = sub.load()
+    print(f"downloaded {sub.sizes} in {time.time() - t0:.0f} s")
+
+    sub = sub.assign_coords(gage_id=sub.gage_id.astype(str).str.strip())
+    for v in sub.data_vars:
+        sub[v].encoding = {"zlib": True, "complevel": 4, "dtype": "float32"}
+    out = out_dir / f"nwm_chrtout_{start}_{end}.nc"
+    sub.attrs = {"source": ZARR, "note": "subset for NGIAB folder " + str(data_dir)}
+    sub.drop_vars(["crs"], errors="ignore").to_netcdf(out)
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main()
