@@ -306,6 +306,11 @@ def main():
     space = ParamSpace(cfg["params"])
     template, area = load_template(basin)
     cats = list(area.index)
+    # Don't simulate past the scoring window: the model runs forward in time, so years after
+    # score_end can't change the score. With WY2020-21 held out this cuts each iteration ~36%
+    # (profiling experiment E). Evaluation (evaluate.py) uses the template's full period.
+    if rc.get("stop_at_score_end", True):
+        template["time"]["end_time"] = pd.Timestamp(rc["score_end"]).strftime("%Y-%m-%d %H:%M:%S")
 
     if args.resume:
         st = np.load(run_dir / "state.npz", allow_pickle=False)

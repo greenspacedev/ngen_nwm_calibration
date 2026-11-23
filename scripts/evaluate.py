@@ -127,11 +127,21 @@ def main():
     say("== 1. Per-catchment inflow vs NWM (qSfcLatRunoff + qBucket), median over 53 catchments")
     t = pc.groupby(["period", "params"])[["KGE", "NSE", "PBIAS", "r", "alpha", "beta"]].median()
     say(t.round(3).to_string())
+    tc_path = ROOT / rc["nwm_dir"] / "target_check.csv"
+    flagged = set(pd.read_csv(tc_path, index_col=0).query("flag").index) if tc_path.exists() else set()
     for per in periods:
         w = pc[pc.period == per].pivot(index="cat_id", columns="params", values="KGE")
-        say(f"  {per}: KGE improved in {(w.calibrated > w.baseline).sum()}/53 catchments; "
+        say(f"  {per}: KGE improved in {(w.calibrated > w.baseline).sum()}/{len(w)} catchments; "
             f"KGE quartiles baseline {w.baseline.quantile([.25, .5, .75]).round(2).tolist()} -> "
             f"calibrated {w.calibrated.quantile([.25, .5, .75]).round(2).tolist()}")
+    if flagged:
+        say(f"  excluding {len(flagged)} catchment(s) with implausible NWM targets ({', '.join(sorted(flagged))}):")
+        keep = pc[~pc.cat_id.isin(flagged)]
+        say(keep.groupby(["period", "params"])[["KGE", "NSE", "PBIAS"]].median().round(3).to_string())
+        for per in periods:
+            w = keep[keep.period == per].pivot(index="cat_id", columns="params", values="KGE")
+            say(f"  {per}: min KGE baseline {w.baseline.min():.2f} -> calibrated {w.calibrated.min():.2f}; "
+                f"catchments with KGE > 0.7: {(w.baseline > 0.7).sum()} -> {(w.calibrated > 0.7).sum()} of {len(w)}")
 
     # ---- 2. basin total + water balance
     say("\n== 2. Basin-total inflow vs NWM")

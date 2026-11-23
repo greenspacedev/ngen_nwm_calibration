@@ -20,6 +20,7 @@ inside it (`q_lateral` alone doesn't close NWM's water balance).
 | `runs/<name>/` | everything a run writes (working NGIAB copy, history, best params, logs) |
 | `external/` | upstream source at the commits in the NGIAB image, for reading only |
 | `docs/` | write-ups (ngen NetCDF forcing bug) |
+| `profiling/` | speed experiments (`profile_components.py`) and Dockerfiles for valgrind and bmi-driver images |
 | `results/` | small result summaries worth keeping in git (e.g. parameter screening) |
 
 ## Known issues

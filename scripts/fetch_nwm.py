@@ -82,6 +82,37 @@ def main():
     sub.drop_vars(["crs"], errors="ignore").to_netcdf(out)
     print(f"wrote {out}")
 
+    check = check_targets(sub, xw, gpkg)
+    check.to_csv(out_dir / "target_check.csv")
+    flagged = check[check.flag]
+    print(f"target check: {len(flagged)} of {len(check)} catchments flagged -> {out_dir / 'target_check.csv'}")
+    if len(flagged):
+        print(flagged.round(2).to_string())
+
+
+def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high=3.0) -> pd.DataFrame:
+    """Flag catchments whose NWM target is implausible for their area.
+
+    The target is NWM inflow from the NWM reaches mapped to a catchment, but NextGen and NWM
+    boundaries don't always line up: a tiny NextGen sliver can inherit a whole NWM reach's
+    inflow (found at Provo: 0.01 km2 catchment, 7.6x the basin's runoff depth). Implied runoff
+    depth = mean inflow / catchment area. Flag anything below `low` or above `high` times the
+    basin's median depth. Such catchments can't be calibrated to a meaningful target.
+    """
+    con = sqlite3.connect(gpkg)
+    area = pd.read_sql("SELECT divide_id, areasqkm FROM divides", con).set_index("divide_id")["areasqkm"]
+    con.close()
+    inflow = (nwm["qSfcLatRunoff"] + nwm["qBucket"]).mean("time").to_pandas()
+    to_cat = xw.set_index("nwm_feature_id").loc[inflow.index, "cat_id"]
+    per_cat = inflow.groupby(to_cat.values).sum()
+    out = pd.DataFrame({"area_km2": area})
+    out["nwm_reaches"] = xw.groupby("cat_id").size()
+    out["target_m3s"] = per_cat
+    out["runoff_mm_yr"] = out.target_m3s * 3.15576e7 / (out.area_km2 * 1e3)
+    out["ratio_to_median"] = out.runoff_mm_yr / out.runoff_mm_yr.median()
+    out["flag"] = (out.ratio_to_median < low) | (out.ratio_to_median > high) | out.target_m3s.isna()
+    return out.sort_values("ratio_to_median")
+
 
 if __name__ == "__main__":
     main()
