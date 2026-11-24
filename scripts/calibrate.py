@@ -177,7 +177,8 @@ def _noah_table_values(image: str, name: str) -> list:
     modis = txt[txt.index("&modis_veg_parameters"):]
     for line in modis.splitlines():
         if line.strip().startswith(name) and "=" in line:
-            return [float(v) for v in line.split("=", 1)[1].replace(",", " ").split()]
+            # strip trailing "! comment"; global parameters (e.g. RSURF_SNOW) have one value
+            return [float(v) for v in line.split("=", 1)[1].split("!")[0].replace(",", " ").split()]
     raise KeyError(f"{name} not in MPTABLE MODIS block")
 
 
@@ -208,8 +209,9 @@ def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str)
             out[:, j] = _NOAH_CODE_DEFAULTS[name]
         elif model == "NoahOWP":
             tables.setdefault(name, _noah_table_values(image, name))
+            tab = tables[name]
             for i, c in enumerate(cats):
-                out[i, j] = tables[name][_noah_vegtyp(basin, c) - 1]
+                out[i, j] = tab[0] if len(tab) == 1 else tab[_noah_vegtyp(basin, c) - 1]
         else:
             raise KeyError(f"no starting value for {model}.{name}")
     return out
