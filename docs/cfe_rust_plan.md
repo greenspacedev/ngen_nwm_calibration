@@ -173,7 +173,8 @@ These run in parallel with the kernel work and are needed for a VPU run:
 This plan will be implemented by a separate agent session with no memory of the work that produced it.
 Everything it needs is in this repo; start here.
 
-**Read first, in this order:** this file; `README.md` (layout, known issues);
+**Read first, in this order:** `~/code/BYU Hydroinformatics/AGENT_CONTEXT.md` (local, not in the
+repo: Will's preferences, sharing the laptop with another Claude account, project background); this file; `README.md` (layout, known issues);
 `docs/calibration_strategy.md` (why two stages, what the objectives are); `scripts/calibrate.py`
 (the Python harness the kernel must match: `ParamSpace`, `dds_candidates`, `kge_matrix`, `kge_et`,
 `initial_values`, `write_realization`, `load_target`, `load_land`); `external/cfe/src/cfe.c`,
