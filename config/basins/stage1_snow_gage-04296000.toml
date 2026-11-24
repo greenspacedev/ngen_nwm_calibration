@@ -1,0 +1,31 @@
+# Stage 1 of the two-stage calibration: Noah-OWP snow parameters against NWM SWE
+# (data/nwm/<basin>/nwm_ldasout_*.nc from fetch_nwm_land.py), scored at NWM's 3-hourly times.
+#
+# Only catchments whose uncalibrated snow fits NWM poorly are calibrated (results/noah_swe: Noah's
+# snow already matches NWM in most places). The selection reads compare_noah_swe.py's metrics for
+# the baseline run; catchments left out keep the uncalibrated (table) values.
+#
+# Stage 2 (stage2_cfe_*.toml) then calibrates CFE with these values held fixed.
+
+[run]
+basin = "basins/gage-04296000_5yr"
+nwm_dir = "data/nwm/gage-04296000"
+target = "swe"
+score_start = "2017-10-01"                 # same split as the flow calibration
+score_end = "2019-09-30 23:00"             # WY2020-2021 held out
+iterations = 200
+seed = 1
+procs = 12
+engine = "bmi-driver"
+image = "awiciroh/ngiab"
+objective = "kge"
+dds_r = 0.2
+select_metrics = "runs/noah_swe_04296000/metrics.csv"
+# enough snow to matter, and a poor fit: low SWE KGE or melt-out more than 5 days off
+select_query = "nwm_mean_peak_mm >= 50 and (swe_kge < 0.85 or abs(meltout_days) > 5)"
+
+[params.NoahOWP]
+MFSNO = [0.5, 4.0]                                  # snowmelt m parameter (snow cover curve) [ngiab-cal]
+SCAMAX = [0.7, 1.0]                                 # max snow-covered fraction [ngiab-cal]
+RSURF_SNOW = [0.136, 100.0]                         # snow surface resistance [ngiab-cal]
+HVT = { range = [0.5, 20.0], above_table = "HVB" }  # canopy top, kept above canopy bottom

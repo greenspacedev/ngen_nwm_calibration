@@ -49,10 +49,15 @@ class ParamSpace:
     "log" searches in log10 space. "repeat" sends the value as a list of that length: needed for
     Noah's per-soil-layer arrays (BEXP, SMCMAX, DKSAT), because the Fortran BMI bridge copies
     nbytes/itemsize values and a scalar would make it read past the end of ngen's buffer.
+    "above_table" (Noah only) raises each catchment's lower bound to that MPTABLE parameter for
+    its vegetation type plus "margin" (default 0.5): HVT = { range = [0.5, 20], above_table = "HVB" }.
+    HVT below HVB is a canopy with negative depth; found 2026-11-24 to give snow that never melts.
+    Call set_catchment_bounds() once the catchments are known; lo/hi then become (n_cat, n_dim).
     """
 
     def __init__(self, spec: dict):
         self.models, self.names, self.lo, self.hi, self.log, self.repeat = [], [], [], [], [], []
+        self.above = {}  # param index -> (table name, margin)
         for model, params in spec.items():
             for name, rng in params.items():
                 self.models.append(model)
@@ -61,6 +66,10 @@ class ParamSpace:
                     lo, hi = float(rng["range"][0]), float(rng["range"][1])
                     is_log = bool(rng.get("log", False))
                     rep = int(rng.get("repeat", 1))
+                    if "above_table" in rng:
+                        if is_log:
+                            raise ValueError(f"{name}: above_table is only supported for linear ranges")
+                        self.above[len(self.names) - 1] = (rng["above_table"], float(rng.get("margin", 0.5)))
                 else:
                     lo, hi = float(rng[0]), float(rng[1])
                     is_log = len(rng) > 2 and rng[2] == "log"
@@ -72,6 +81,19 @@ class ParamSpace:
                 self.log.append(is_log)
                 self.repeat.append(rep)
         self.lo, self.hi, self.log = np.array(self.lo), np.array(self.hi), np.array(self.log)
+
+    def set_catchment_bounds(self, basin: Path, cats, image: str):
+        """Per-catchment lower bounds for "above_table" parameters (see class docstring)."""
+        if not self.above:
+            return
+        self.lo = np.tile(self.lo, (len(cats), 1))
+        self.hi = np.tile(self.hi, (len(cats), 1))
+        veg = np.array([_noah_vegtyp(basin, c) for c in cats])
+        for j, (table, margin) in self.above.items():
+            floor = np.array(_noah_table_values(image, table))[veg - 1] + margin
+            if (floor >= self.hi[:, j]).any():
+                raise ValueError(f"{self.names[j]}: {table} + margin reaches the upper bound for some catchments")
+            self.lo[:, j] = np.maximum(self.lo[:, j], floor)
 
     def bmi_value(self, j: int, value: float):
         v = float(value)
@@ -159,6 +181,11 @@ def _noah_table_values(image: str, name: str) -> list:
     raise KeyError(f"{name} not in MPTABLE MODIS block")
 
 
+def _noah_vegtyp(basin: Path, cat: str) -> int:
+    nl = (basin / "config" / "cat_config" / "NOAH-OWP-M" / f"{cat}.input").read_text()
+    return int(next(l for l in nl.splitlines() if l.strip().startswith("vegtyp")).split("=")[1].split("!")[0])
+
+
 # Noah parameters with no table entry: the value hard-coded in ParametersType.f90 (f80bd28)
 _NOAH_CODE_DEFAULTS = {"SCAMAX": 1.0}
 
@@ -182,18 +209,17 @@ def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str)
         elif model == "NoahOWP":
             tables.setdefault(name, _noah_table_values(image, name))
             for i, c in enumerate(cats):
-                nl = (basin / "config" / "cat_config" / "NOAH-OWP-M" / f"{c}.input").read_text()
-                veg = int(next(l for l in nl.splitlines() if l.strip().startswith("vegtyp")).split("=")[1].split("!")[0])
-                out[i, j] = tables[name][veg - 1]
+                out[i, j] = tables[name][_noah_vegtyp(basin, c) - 1]
         else:
             raise KeyError(f"no starting value for {model}.{name}")
     return out
 
 
 def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpace, path: Path,
-                      routing: bool = False, output_variables=("Q_OUT",)):
+                      routing: bool = False, output_variables=("Q_OUT",), fixed: dict = None):
     """Global block keeps the template; each catchment gets its own copy with its own model_params.
     Only Q_OUT is written by default to keep output small; any module's BMI outputs can be listed.
+    fixed: {cat: {model: {name: value}}} set as constants (e.g. stage-1 Noah values in stage 2).
     routing=False (calibration): t-route removed and nexus output off, because calibration targets
     catchment output and catchments run in separate processes that would collide on nexus files.
     routing=True (evaluation, one process for all catchments): t-route kept and nexus output on,
@@ -219,6 +245,8 @@ def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpac
             if "init_config" in p:
                 p["init_config"] = p["init_config"].replace("{{id}}", cat)
             mt = p["model_type_name"]
+            for n, v in (fixed or {}).get(cat, {}).get(mt, {}).items():
+                p.setdefault("model_params", {})[n] = v
             for j, (m, n) in enumerate(zip(space.models, space.names)):
                 if m == mt:
                     p.setdefault("model_params", {})[n] = space.bmi_value(j, values[i, j])
@@ -326,6 +354,44 @@ def load_target(nwm_dir: Path, cats, idx: pd.DatetimeIndex) -> np.ndarray:
     return per_cat.reindex(index=idx, columns=cats).to_numpy()
 
 
+def read_var(work: Path, cats, var: str, idx: pd.DatetimeIndex, engine: str = "ngen") -> np.ndarray:
+    """Raw catchment output of one BMI variable, (time, n_cat), reindexed to idx."""
+    out_dir = work / "outputs" / ("bmi-driver" if engine == "bmi-driver" else "ngen")
+    cols = []
+    for cat in cats:
+        d = pd.read_csv(out_dir / f"{cat}.csv", usecols=["Time", var], parse_dates=["Time"])
+        cols.append(d.set_index("Time")[var].reindex(idx).to_numpy())
+    return np.column_stack(cols)
+
+
+def load_land(nwm_dir: Path, cats) -> xr.Dataset:
+    """NWM LDASOUT catchment means from fetch_nwm_land.py."""
+    return xr.open_dataset(next(nwm_dir.glob("nwm_ldasout_*.nc"))).sel(cat_id=list(cats))
+
+
+def kge_et(kge: np.ndarray, et_ratio: np.ndarray, weight: float) -> np.ndarray:
+    """Flow KGE combined with an ET volume term, on KGE's scale: 1 - sqrt((1-KGE)^2 + (w*(r-1))^2),
+    r = simulated / NWM ET over the scoring window. With r = 1 it equals KGE."""
+    with np.errstate(invalid="ignore"):
+        f = 1 - np.sqrt((1 - kge) ** 2 + (weight * (et_ratio - 1)) ** 2)
+    return np.where(np.isfinite(f), f, -np.inf)
+
+
+def load_fixed(path: Path, cats, skip_columns) -> dict:
+    """{cat: {model: {name: value}}} from a best_params.csv, leaving out columns being calibrated."""
+    bp = pd.read_csv(path).set_index("cat_id")
+    out = {}
+    for cat in cats:
+        if cat not in bp.index:
+            continue
+        for col in bp.columns:
+            if "." not in col or col in skip_columns:
+                continue
+            model, name = col.split(".", 1)
+            out.setdefault(cat, {}).setdefault(model, {})[name] = float(bp.at[cat, col])
+    return out
+
+
 # ---------------------------------------------------------------- main loop
 def main():
     ap = argparse.ArgumentParser()
@@ -347,6 +413,21 @@ def main():
     space = ParamSpace(cfg["params"])
     template, area = load_template(basin)
     cats = list(area.index)
+    # Optional catchment selection from an earlier comparison, e.g. stage 1 (Noah snow) only where
+    # the uncalibrated snow is poor. Catchments left out keep the template's values.
+    if "select_metrics" in rc:
+        m = pd.read_csv(ROOT / rc["select_metrics"])
+        if "variant" in m:
+            m = m[m["variant"] == rc.get("select_variant", "baseline")]
+        chosen = set(m.query(rc["select_query"])["cat_id"])
+        cats = [c for c in cats if c in chosen]
+        if not cats:
+            sys.exit(f"no catchments match select_query: {rc['select_query']}")
+    space.set_catchment_bounds(basin, cats, rc["image"])
+    fixed = load_fixed(ROOT / rc["fixed_params"], cats, space.columns()) if "fixed_params" in rc else None
+    target = rc.get("target", "flow")
+    objective = rc.get("objective", "kge")
+    out_vars = {"flow": ["Q_OUT"] + (["ACTUAL_ET"] if objective == "kge_et" else []), "swe": ["SNEQV"]}[target]
     # Don't simulate past the scoring window: the model runs forward in time, so years after
     # score_end can't change the score. With WY2020-21 held out this cuts each iteration ~36%
     # (profiling experiment E). Evaluation (evaluate.py) uses the template's full period.
@@ -374,8 +455,20 @@ def main():
         rng = np.random.default_rng(rc["seed"])
         best_u, best_v, best_f, start_it = None, None, None, 0
 
-    idx = pd.date_range(rc["score_start"], rc["score_end"], freq="h")
-    obs = load_target(ROOT / rc["nwm_dir"], cats, idx)
+    engine = rc.get("engine", "ngen")
+    if target == "swe":
+        # NWM land output is 3-hourly: score Noah's hourly SWE at NWM's valid times
+        land = load_land(ROOT / rc["nwm_dir"], cats).sel(time=slice(rc["score_start"], rc["score_end"]))
+        idx = pd.DatetimeIndex(land.time.values)
+        obs = land["SNEQV"].transpose("time", "cat_id").values
+    else:
+        idx = pd.date_range(rc["score_start"], rc["score_end"], freq="h")
+        obs = load_target(ROOT / rc["nwm_dir"], cats, idx)
+        if objective == "kge_et":
+            land = load_land(ROOT / rc["nwm_dir"], cats)
+            et_win = land["ET_3h"].sel(time=slice(idx[0] + pd.Timedelta("1s"), idx[-1]))
+            et_obs = et_win.sum("time").values  # mm over the window
+            et_weight = float(rc.get("et_weight", 1.0))
     if np.isnan(obs).any():
         sys.exit("NWM target has gaps in the scoring window")
 
@@ -394,13 +487,23 @@ def main():
             cand_u = dds_candidates(best_u, it, n_iter, rc["dds_r"], rng)
             cand = space.from_unit(cand_u)
 
-        write_realization(template, cats, cand, space, work / "config" / "realization.json")
+        write_realization(template, cats, cand, space, work / "config" / "realization.json",
+                          output_variables=out_vars, fixed=fixed)
         t_run = run_model(work, rc, cats, run_dir / "ngen_last.log")
         t0 = time.time()
-        sim = read_sim(work, cats, area, idx, engine=rc.get("engine", "ngen"))
+        extra = {}
+        if target == "swe":
+            sim = read_var(work, cats, "SNEQV", idx, engine)
+        else:
+            sim = read_sim(work, cats, area, idx, engine=engine)
         if np.isnan(sim).any():
             raise RuntimeError(f"iteration {it}: simulated series has gaps (missing timesteps or catchments)")
         f = kge_matrix(sim, obs)
+        if objective == "kge_et":
+            # CFE ACTUAL_ET is metres per (hourly) step; sum the steps ending in the window
+            et_sim = read_var(work, cats, "ACTUAL_ET", idx[1:], engine).sum(0) * 1000.0
+            extra = {"flow_kge": f, "et_ratio": et_sim / et_obs}
+            f = kge_et(f, extra["et_ratio"], et_weight)
         t_read = time.time() - t0
 
         if it == 0:
@@ -413,6 +516,8 @@ def main():
             best_f[improved] = f[improved]
 
         rows = pd.DataFrame(cand, columns=space.columns())
+        for k, v in reversed(extra.items()):
+            rows.insert(0, k, v)
         rows.insert(0, "best_kge", best_f)
         rows.insert(0, "kge", f)
         rows.insert(0, "cat_id", cats)
@@ -427,8 +532,14 @@ def main():
     best = best_v
     out = pd.DataFrame(best, columns=space.columns(), index=pd.Index(cats, name="cat_id"))
     out.insert(0, "kge", best_f)
+    # fixed (earlier-stage) values go in too, so best_params.csv is the complete parameter set
+    for cat, models in (fixed or {}).items():
+        for model, vals in models.items():
+            for n, v in vals.items():
+                out.loc[cat, f"{model}.{n}"] = v
     out.to_csv(run_dir / "best_params.csv")
-    write_realization(template, cats, best, space, run_dir / "best_realization.json")
+    write_realization(template, cats, best, space, run_dir / "best_realization.json",
+                      output_variables=out_vars, fixed=fixed)
     say(f"done. best params -> {run_dir / 'best_params.csv'}")
 
 

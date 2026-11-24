@@ -38,8 +38,8 @@ import pandas as pd
 import xarray as xr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from calibrate import (ROOT, ParamSpace, initial_values, load_template, run_model,  # noqa: E402
-                       write_realization)
+from calibrate import (ROOT, ParamSpace, initial_values, load_fixed, load_template,  # noqa: E402
+                       run_model, write_realization)
 
 OUT_VARS = ["Q_OUT", "SNEQV", "SNOWH", "ACSNOM", "QINSUR", "EVAPOTRANS", "ACTUAL_ET"]
 SNOW_MM = 5.0
@@ -169,18 +169,26 @@ def main():
         shutil.copytree(basin, work, ignore=shutil.ignore_patterns("raw_gridded_data.nc"))
         (work / "outputs" / "bmi-driver").mkdir(parents=True, exist_ok=True)
 
-    variants = {"baseline": initial_values(template, space, basin, cats, rc["image"])}
+    base = initial_values(template, space, basin, cats, rc["image"])
+    variants = {"baseline": (base, None)}
     for v in a.variant:
+        # A best_params.csv may cover only some catchments (stage 1 selection) and may hold columns
+        # outside this config's parameter list (stage 2's fixed stage-1 values): catchments and
+        # columns it lacks keep the baseline; extra columns are passed as fixed values.
         name, path = v.split("=", 1)
         bp = pd.read_csv(path).set_index("cat_id").reindex(cats)
-        variants[name] = bp[space.columns()].to_numpy()
+        vals = base.copy()
+        for j, col in enumerate(space.columns()):
+            if col in bp:
+                vals[:, j] = bp[col].fillna(pd.Series(base[:, j], index=cats)).to_numpy()
+        variants[name] = (vals, load_fixed(Path(path), cats, space.columns()))
 
     sims = {}
-    for name, values in variants.items():
+    for name, (values, fixed) in variants.items():
         nc = run_dir / f"{name}.nc"
         if not (a.rescore and nc.exists()):
             write_realization(template, cats, values, space, work / "config" / "realization.json",
-                              output_variables=OUT_VARS)
+                              output_variables=OUT_VARS, fixed=fixed)
             t = run_model(work, rc, cats, run_dir / f"{name}.log")
             print(f"{name}: bmi-driver {t:.1f} s")
             read_outputs(work, cats).to_netcdf(nc)

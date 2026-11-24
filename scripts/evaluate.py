@@ -29,7 +29,8 @@ import pandas as pd
 import xarray as xr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from calibrate import ROOT, ParamSpace, initial_values, load_target, load_template, read_sim, write_realization  # noqa: E402
+from calibrate import (ROOT, ParamSpace, initial_values, load_fixed, load_target, load_template,  # noqa: E402
+                       read_sim, write_realization)
 
 
 def kge_parts(sim, obs):
@@ -77,6 +78,9 @@ def main():
         "baseline": initial_values(template, space, basin, cats, rc["image"]),
         "calibrated": pd.read_csv(run_dir / "best_params.csv", index_col="cat_id").loc[cats, space.columns()].to_numpy(),
     }
+    # earlier-stage values that the run held fixed (stored in its best_params.csv); baseline stays
+    # the fully uncalibrated model
+    fixed = {"baseline": None, "calibrated": load_fixed(run_dir / "best_params.csv", cats, space.columns())}
     ev = run_dir / "eval"
     for name, vals in sets.items():
         work = ev / name
@@ -90,7 +94,8 @@ def main():
             d.mkdir(parents=True, exist_ok=True)
             for f in d.iterdir():
                 f.unlink()
-        write_realization(template, cats, vals, space, work / "config" / "realization.json", routing=True)
+        write_realization(template, cats, vals, space, work / "config" / "realization.json", routing=True,
+                          fixed=fixed[name])
         print(f"{name}: full run {run_full(work, rc['image'], ev / f'{name}.log'):.0f}s", flush=True)
 
     # ---- data

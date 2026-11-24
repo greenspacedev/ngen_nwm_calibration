@@ -36,4 +36,4 @@ alpha_fc = [0.1, 0.5]
 
 [params.NoahOWP]
 SCAMAX = [0.7, 1.0]
-HVT = [0.5, 20.0]
+HVT = { range = [0.5, 20.0], above_table = "HVB" }  # canopy top stays above canopy bottom (HVT < HVB grew glaciers, 2026-11-24)
