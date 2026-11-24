@@ -38,8 +38,8 @@ import pandas as pd
 import xarray as xr
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from calibrate import (ROOT, ParamSpace, initial_values, load_fixed, load_template,  # noqa: E402
-                       run_model, write_realization)
+from calibrate import (ROOT, ParamSpace, initial_values, load_fixed, load_target,  # noqa: E402
+                       load_template, run_model, write_realization)
 
 OUT_VARS = ["Q_OUT", "SNEQV", "SNOWH", "ACSNOM", "QINSUR", "EVAPOTRANS", "ACTUAL_ET"]
 SNOW_MM = 5.0
@@ -107,6 +107,20 @@ def score(sim: xr.Dataset, nwm: xr.Dataset, cats, years: float) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# Flow KGE per catchment vs NWM (qSfcLatRunoff + qBucket), same periods as evaluate.py
+FLOW_PERIODS = {"calib": ("2017-10-01", "2019-09-30 23:00"), "valid": ("2019-10-01", "2021-09-30 23:00")}
+
+
+def flow_scores(sim: xr.Dataset, nwm_dir: Path, cats, area: pd.Series) -> pd.DataFrame:
+    out = pd.DataFrame(index=pd.Index(cats, name="cat_id"))
+    for per, (a, b) in FLOW_PERIODS.items():
+        idx = pd.date_range(a, b, freq="h")
+        obs = load_target(nwm_dir, cats, idx)
+        q = sim["Q_OUT"].to_pandas().reindex(idx)[cats].to_numpy() * area[cats].to_numpy() * 1e6 / 3600.0
+        out[f"flow_kge_{per}"] = [kge(q[:, i], obs[:, i]) for i in range(len(cats))]
+    return out
+
+
 def plot(out: Path, nwm: xr.Dataset, sims: dict, metrics: pd.DataFrame, area: pd.Series, title: str):
     import matplotlib
     matplotlib.use("Agg")
@@ -149,11 +163,14 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--variant", action="append", default=[], help="NAME=path/to/best_params.csv")
     ap.add_argument("--procs", type=int)
+    ap.add_argument("--engine-image", help="bmi-driver image (>= ngiab-bmidriver-fork:7dd77ad for input_scale params)")
     ap.add_argument("--rescore", action="store_true", help="skip runs; rescore saved <variant>.nc files")
     a = ap.parse_args()
 
     cfg = tomllib.loads(Path(a.config).read_text())
     rc = dict(cfg["run"], engine="bmi-driver")
+    if a.engine_image:
+        rc["engine_image"] = a.engine_image
     if a.procs:
         rc["procs"] = a.procs
     basin, nwm_dir = ROOT / rc["basin"], ROOT / rc["nwm_dir"]
@@ -198,6 +215,7 @@ def main():
     years = (t1 - t0).total_seconds() / (365.25 * 86400)
     nwm = nwm.sel(time=slice(t0, min(t1, *[pd.Timestamp(str(s.time.values[-1])) for s in sims.values()])))
     metrics = pd.concat([score(s.sel(time=slice(nwm.time.values[0], nwm.time.values[-1])), nwm, cats, years)
+                         .merge(flow_scores(s, nwm_dir, cats, area), left_on="cat_id", right_index=True)
                          .assign(variant=k) for k, s in sims.items()], ignore_index=True)
     metrics.insert(0, "variant", metrics.pop("variant"))
     metrics.to_csv(run_dir / "metrics.csv", index=False)

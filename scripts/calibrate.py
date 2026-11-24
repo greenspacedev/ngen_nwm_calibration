@@ -202,6 +202,9 @@ def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str)
         mp = modules[model].get("model_params", {})
         if name in mp:
             out[:, j] = float(mp[name])
+        elif name.startswith("input_scale:"):
+            # bmi-driver fork >= 7dd77ad: multiplier on a coupled input (e.g. CFE PET); 1.0 = off
+            out[:, j] = 1.0
         elif model == "CFE" and name in _CFE_INI_KEYS:
             for i, c in enumerate(cats):
                 out[i, j] = float(_read_ini(basin / "config" / "cat_config" / "CFE" / f"{c}.ini")[_CFE_INI_KEYS[name]])
