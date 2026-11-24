@@ -312,8 +312,14 @@ def run_bmi_driver(work: Path, image: str, procs: int, log_file: Path) -> float:
     cmd = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
            "-v", f"{work}:/ngen/ngen/data", "--entrypoint", "bash", image, "-c",
            f"cd /ngen/ngen/data && bmi-driver /ngen/ngen/data -j {procs} --progress none"]
-    with open(log_file, "w") as lf:
-        rc = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT).returncode
+    for attempt in range(2):
+        with open(log_file, "w") as lf:
+            rc = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT).returncode
+        # 125 = docker itself failed (seen 2026-11-24: "grpc: the client connection is closing"),
+        # not the model; retry once
+        if rc != 125:
+            break
+        time.sleep(5)
     if rc != 0:
         raise RuntimeError(f"bmi-driver failed (exit {rc}); see {log_file}")
     return time.time() - t0
