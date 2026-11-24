@@ -14,6 +14,7 @@ Goal: one parameter set per NextGen catchment (~800k) so that Noah-OWP-Modular +
 | Date | Change |
 |---|---|
 | 2026-11-24 | First draft (flowchart, classes, parameters, objectives, scaling, open questions). |
+| 2026-11-24 | Rust CFE kernel made a requirement for production (VM is 24 vCPU: today's tooling ≈ 38 days for CONUS, with the kernel ≈ 2–3.5 days). Plan: `docs/cfe_rust_plan.md`. |
 | 2026-11-24 | Two-stage tested on six basins [E: `results/two_stage/summary.md`]. ET now within 0–22% of NWM (flow-only was 3–48% off). Perpetual snow gone. Vermont SWE KGE 0.71 → 0.90. Cost: held-out catchment flow KGE −0.02 to −0.12. Stage 2b (warm start, 500 iterations, wider ranges, ±10% ET tolerance) is testing on WV, WA, Provo. |
 
 ---
