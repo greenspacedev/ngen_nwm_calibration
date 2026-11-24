@@ -1,8 +1,8 @@
 # Large or regenerable; see README "Rebuilding the data"
-basins/
-data/
-runs/
-external/
+/basins/
+/data/
+/runs/
+/external/
 
 __pycache__/
 *.pyc
