@@ -101,6 +101,8 @@ def main():
                            index=full_idx, columns=cats) for n in sets}
 
     nwm = xr.open_dataset(next((ROOT / rc["nwm_dir"]).glob("nwm_chrtout_*.nc")))
+    # files fetched before reach ids were de-duplicated can list a reach twice
+    nwm = nwm.isel(feature_id=np.sort(np.unique(nwm.feature_id.values, return_index=True)[1]))
     xw = pd.read_csv(ROOT / rc["nwm_dir"] / "crosswalk.csv")
     out_fid = int(xw[(xw.wb_id == args.outlet) & xw.is_wb_outlet].nwm_feature_id.iloc[0])
     nwm_q = nwm["streamflow"].sel(feature_id=out_fid).to_series()

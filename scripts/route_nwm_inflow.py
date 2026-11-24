@@ -70,7 +70,9 @@ def main():
     routed.index = pd.to_datetime(ds.time.values) - pd.Timedelta(hours=1)  # same shift as evaluate.py
     xw = pd.read_csv(nwm_dir / "crosswalk.csv")
     fid = int(xw[(xw.wb_id == args.outlet) & xw.is_wb_outlet].nwm_feature_id.iloc[0])
-    nwm_q = xr.open_dataset(next(nwm_dir.glob("nwm_chrtout_*.nc")))["streamflow"].sel(feature_id=fid).to_series()
+    nwm_ds = xr.open_dataset(next(nwm_dir.glob("nwm_chrtout_*.nc")))
+    nwm_ds = nwm_ds.isel(feature_id=np.sort(np.unique(nwm_ds.feature_id.values, return_index=True)[1]))
+    nwm_q = nwm_ds["streamflow"].sel(feature_id=fid).to_series()
     print(f"gage {args.gage}: NWM inflow routed by t-route vs NWM streamflow at {args.outlet}")
     for per, (a, b) in {"calibration": ("2017-10-01", "2019-09-30 23:00"),
                         "validation": (args.valid_start, "2021-09-30 23:00")}.items():

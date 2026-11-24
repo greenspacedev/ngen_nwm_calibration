@@ -1,0 +1,50 @@
+{
+ "gage": "12020000",
+ "catchments": 19,
+ "area_km2": 141.3,
+ "lakes": 0,
+ "outlet": "wb-3051473",
+ "flagged_targets": [],
+ "nwm_runoff_mm_yr_median": 1565.0,
+ "screen_top10": [
+  "CFE.satdk",
+  "CFE.expon",
+  "CFE.Cgw",
+  "CFE.maxsmc",
+  "CFE.Kn",
+  "CFE.slope",
+  "CFE.max_gw_storage",
+  "CFE.b",
+  "CFE.refkdt",
+  "CFE.satpsi"
+ ],
+ "screen_minutes": 4.1,
+ "eval_minutes": 1.3,
+ "catchment_kge_median": {
+  "calibration_baseline": 0.611,
+  "calibration_calibrated": 0.882,
+  "validation_baseline": 0.736,
+  "validation_calibrated": 0.853
+ },
+ "outlet_kge": {
+  "calibration_baseline_vs_NWM": 0.747,
+  "calibration_baseline_vs_USGS": 0.313,
+  "calibration_calibrated_vs_NWM": 0.901,
+  "calibration_calibrated_vs_USGS": 0.565,
+  "calibration_NWM_vs_USGS": 0.446,
+  "validation_baseline_vs_NWM": 0.751,
+  "validation_baseline_vs_USGS": 0.54,
+  "validation_calibrated_vs_NWM": 0.831,
+  "validation_calibrated_vs_USGS": 0.585,
+  "validation_NWM_vs_USGS": 0.413
+ },
+ "routing_ceiling_kge": {
+  "calibration": 0.925,
+  "validation": 0.928
+ },
+ "routing_lag_h": 1,
+ "total_minutes": 8.9,
+ "usgs_note": "Hydrofabric tags this flowpath with both 12020000 and 12020525, but NWM places 12020000 downstream (reach 23850487); our outlet is NWM's 12020525 reach. USGS scores use 12020525 (record covers 58% of WY2017-21).",
+ "calib_minutes": 2.5,
+ "minutes_note": "first pass: screening 4.1, calibration 2.5; evaluation rerun after the duplicate-reach fix"
+}

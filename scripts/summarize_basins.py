@@ -16,7 +16,7 @@ NAMES = {
     "04296000": "Black R, VT (snow/rain)",
     "03180500": "Greenbrier R, WV (Appalachian)",
     "05592050": "Robinson Ck, IL (Midwest ag)",
-    "12020000": "Chehalis R, WA (Pacific NW rain)",
+    "12020000": "Chehalis R, WA (Pacific NW rain)*",
 }
 
 
@@ -64,7 +64,10 @@ def main():
           "t-route vs NWM's outlet (timing offset in parentheses): the best the outlet can do with perfect "
           "catchments. Same 15 parameters and ranges everywhere; "
           "bmi-driver engine for screening and calibration, ngen + t-route for evaluation.", "",
-          df.to_markdown(index=False)]
+          df.to_markdown(index=False), "",
+          "\\* Gage 12020000 in the hydrofabric sits on the flowpath of upstream gage 12020525 (NWM agrees: "
+          "its 12020000 reach is further downstream), so the subset drains to 12020525 (141 km2) and the USGS "
+          "column uses 12020525, whose record covers 58% of the period."]
     out = ROOT / "results" / "basins" / "summary.md"
     out.write_text("\n".join(md) + "\n")
     print("\n".join(md))
