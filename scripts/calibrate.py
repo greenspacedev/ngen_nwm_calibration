@@ -371,11 +371,13 @@ def load_land(nwm_dir: Path, cats) -> xr.Dataset:
     return xr.open_dataset(next(nwm_dir.glob("nwm_ldasout_*.nc"))).sel(cat_id=list(cats))
 
 
-def kge_et(kge: np.ndarray, et_ratio: np.ndarray, weight: float) -> np.ndarray:
-    """Flow KGE combined with an ET volume term, on KGE's scale: 1 - sqrt((1-KGE)^2 + (w*(r-1))^2),
-    r = simulated / NWM ET over the scoring window. With r = 1 it equals KGE."""
+def kge_et(kge: np.ndarray, et_ratio: np.ndarray, weight: float, tolerance: float = 0.0) -> np.ndarray:
+    """Flow KGE combined with an ET volume term, on KGE's scale: 1 - sqrt((1-KGE)^2 + (w*e)^2),
+    e = max(0, |r - 1| - tolerance), r = simulated / NWM ET over the scoring window. ET within
+    the tolerance band costs nothing, so the score there equals flow KGE."""
     with np.errstate(invalid="ignore"):
-        f = 1 - np.sqrt((1 - kge) ** 2 + (weight * (et_ratio - 1)) ** 2)
+        e = np.maximum(0.0, np.abs(et_ratio - 1) - tolerance)
+        f = 1 - np.sqrt((1 - kge) ** 2 + (weight * e) ** 2)
     return np.where(np.isfinite(f), f, -np.inf)
 
 
@@ -485,8 +487,16 @@ def main():
 
     for it in range(start_it, n_iter + 1):
         if it == 0:
-            # the uncalibrated model's own values, exactly (no unit-cube round trip)
+            # the uncalibrated model's own values, exactly (no unit-cube round trip), or a warm
+            # start from an earlier run's best values (init_from), clipped into this run's ranges
             cand = initial_values(template, space, basin, cats, rc["image"])
+            if "init_from" in rc:
+                prev = pd.read_csv(ROOT / rc["init_from"]).set_index("cat_id").reindex(cats)
+                for j, col in enumerate(space.columns()):
+                    if col in prev:
+                        ok = prev[col].notna().to_numpy()
+                        cand[ok, j] = prev[col].to_numpy()[ok]
+                cand = space.from_unit(space.to_unit(cand))
             cand_u = space.to_unit(cand)
         else:
             cand_u = dds_candidates(best_u, it, n_iter, rc["dds_r"], rng)
@@ -508,7 +518,7 @@ def main():
             # CFE ACTUAL_ET is metres per (hourly) step; sum the steps ending in the window
             et_sim = read_var(work, cats, "ACTUAL_ET", idx[1:], engine).sum(0) * 1000.0
             extra = {"flow_kge": f, "et_ratio": et_sim / et_obs}
-            f = kge_et(f, extra["et_ratio"], et_weight)
+            f = kge_et(f, extra["et_ratio"], et_weight, float(rc.get("et_tolerance", 0.0)))
         t_read = time.time() - t0
 
         if it == 0:

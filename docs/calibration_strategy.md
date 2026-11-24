@@ -1,0 +1,189 @@
+# Calibration strategy: working draft
+
+Living document, updated as we prepare for the production calibration. It covers how we decide **what** to calibrate, **where**, and **how**, from the six test basins up to CONUS.
+
+Labels used below:
+- **[E]** evidence-backed. The source is in brackets; paths are relative to the repo root.
+- **[P]** proposed and untested.
+- **[H]** current working hypothesis: adopted for now, with partial evidence.
+
+Goal: one parameter set per NextGen catchment (~800k) so that Noah-OWP-Modular + CFE (routed by t-route) reproduce NWM Retrospective v3.0. The target per catchment is the sum of NWM `qSfcLatRunoff + qBucket` over its NWM reaches.
+
+## Status log
+
+| Date | Change |
+|---|---|
+| 2026-11-24 | First draft (flowchart, classes, parameters, objectives, scaling, open questions). |
+| 2026-11-24 | Two-stage tested on six basins [E: `results/two_stage/summary.md`]. ET now within 0–22% of NWM (flow-only was 3–48% off). Perpetual snow gone. Vermont SWE KGE 0.71 → 0.90. Cost: held-out catchment flow KGE −0.02 to −0.12. Stage 2b (warm start, 500 iterations, wider ranges, ±10% ET tolerance) is testing on WV, WA, Provo. |
+
+---
+
+## 1. Pipeline flowchart
+
+```mermaid
+flowchart TD
+    A[Catchment enters pipeline<br/>VPU subset, crosswalk, AORC forcing, NWM targets] --> QA{Target QA:<br/>is the NWM target trustworthy?}
+    QA -->|"sliver / runoff outside 1/3-3x basin median /<br/>runoff > precip / crosswalk mismatch"| FB[Fallback: regionalize<br/>params from donors]
+    QA -->|"lake or reservoir reach in catchment"| LK{Target still a<br/>land-surface flux?}
+    LK -->|no / unclear| FB
+    LK -->|yes| CL
+    QA -->|pass| CL[Classify regime<br/>NWM peak SWE, ET/P, runoff ratio, slope, tile drainage]
+    CL --> BL[Baseline run<br/>uncalibrated, bmi-driver]
+    BL --> SN{Real snow AND poor baseline SWE fit?<br/>peak >= 50 mm and SWE KGE < 0.85<br/>or melt-out off > 5 d}
+    SN -->|yes| S1[Stage 1: Noah snow<br/>MFSNO, SCAMAX, RSURF_SNOW, HVT >= HVB+margin<br/>objective: SWE KGE]
+    SN -->|no| KEEP[Keep Noah table values]
+    S1 --> SAVE
+    KEEP --> SAVE[Run Noah once, save QINSUR + PET<br/>for the CFE stage]
+    SAVE --> DX{Baseline diagnosis:<br/>what is off vs NWM?}
+    DX -->|"ET volume off"| OBJ_ET[Use kge_et<br/>flow KGE + ET bias]
+    DX -->|"baseflow / recession off"| OBJ_LF[kge_et + low-flow term<br/>widen GW ranges]
+    DX -->|"flashiness / timing at outlet only"| RT[Flag for routing study<br/>not a catchment fix]
+    DX -->|"mostly bias / variability"| OBJ_ET
+    OBJ_ET --> S2[Stage 2: CFE params<br/>class-specific subset, DDS ~150-200 iter]
+    OBJ_LF --> S2
+    RT --> S2
+    S2 --> ACC{Acceptance checks}
+    ACC -->|"HVT >= HVB, no perpetual snow,<br/>water balance within tolerance,<br/>ET within band of NWM,<br/>held-out KGE >= threshold and >= baseline"| OK[Accept parameter set]
+    ACC -->|"fails plausibility"| RETRY{Retry once with<br/>tighter bounds / other objective?}
+    RETRY -->|yes| S2
+    RETRY -->|no, or already retried| FB
+    FB --> FBC{Donor params pass<br/>held-out check where<br/>target exists?}
+    FBC -->|yes| OK2[Accept regionalized set<br/>mark as transferred]
+    FBC -->|no / no target| OK3[Accept regionalized set<br/>mark as unverified]
+```
+
+Notes on the chart:
+- **Target QA** is the existing `fetch_nwm.py check_targets` (runoff depth outside 1/3-3x the basin median, runoff > precipitation, missing target) [E: `scripts/fetch_nwm.py`; caught the 0.01 km2 Provo sliver, cat-2863832, and the low-target Sipsey cat-486443]. Crosswalk mismatches like the Chehalis gage tag (12020000 sits on 12020525's flowpath) must be checked by hand today. A CONUS run needs an automated check [P].
+- **Lakes/reservoirs.** `qSfcLatRunoff + qBucket` is a land flux before routing, so a lake inside a catchment should not break the catchment target in principle [P]. Lake/reservoir handling does break comparisons at the outlet. This branch has not been tested yet [P].
+- **Stage 1 selection** reuses the query already in `config/stage1_snow_gage-10154200.toml` [H].
+- **Routing problems** (Sipsey: routing ceiling 0.80, 4 h early) are not fixable by catchment parameters [E: `results/basins/summary.md`]. They go to a separate channel-parameter study.
+
+---
+
+## 2. Classify catchments, then reuse screening per class
+
+### Cheap diagnostics (all available before any calibration)
+
+| Diagnostic | Source | Used for |
+|---|---|---|
+| NWM peak SWE (mean of WY peaks) | `fetch_nwm_land.py` [E] | snow regime, stage 1 gate |
+| NWM ET / AORC P | land targets + forcing [E] | arid vs humid, ET-term weight |
+| NWM runoff ratio (target / P) | `check_targets` [E] | arid / low-runoff, target QA |
+| Baseline SWE KGE, melt-out offset | `compare_noah_swe.py` [E] | stage 1 gate |
+| Baseline flow KGE components (bias, variability, r) | iteration 0 of `calibrate.py` [E] | which process is off |
+| Baseline CFE ET / NWM ET | `compare_noah_swe.py` [E] | ET term needed? |
+| Slope, crop fraction, tile-drain proxy | hydrofabric attributes [P] | flat/ag class |
+
+### Proposed classes [P]
+
+Thresholds are first guesses. We should tune them on the VPU.
+
+| Class | Rule (draft) | Test-basin example | What differs |
+|---|---|---|---|
+| Snow-dominated | NWM peak SWE >= 150 mm | Provo UT | stage 1 only if baseline SWE is poor (Provo's baseline SWE KGE is already 0.92) |
+| Mixed snow/rain | 50-150 mm | Black R VT | stage 1 likely (VT melts out 18 days early); baseflow emphasis |
+| Rain, humid | < 50 mm, ET/P < 0.6 | Sipsey AL, Greenbrier WV, Chehalis WA | no stage 1; routing check if flashy |
+| Flat / agricultural | low slope + high crop fraction | Robinson Ck IL | CFE structure may be the limit (41% of gap closed); low-flow term |
+| Arid / ephemeral | runoff ratio < ~0.1 or ET/P > 0.85 | none tested | KGE is unstable near zero flow; needs a different objective (see 4) |
+
+### Reuse screening per class instead of re-screening every catchment [P]
+
+- Screening is expensive and the ranking was stable. satdk was #1 in all six basins, and the top 3 were satdk/maxsmc/refkdt in 4 of 6 [E: `results/basins/summary.md`]. Provo's top 15 held across 3, 6 and 8 Morris trajectories [E: `results/screen_gage-10154200_r8/README.md`].
+- Proposal: run Morris on ~3-5 representative basins per class, sampled across the VPU or CONUS. Use the union of the top-ranked parameters as that class's calibration set. Re-screen only when a class's acceptance rate is low.
+- With bmi-driver, a Morris screening of one basin is minutes. The Spearman ranking matched ngen exactly (1.000) [E: calibration progress report 2026-11-23]. Per-class screening is therefore cheap; per-catchment screening is not needed.
+
+---
+
+## 3. Parameter priorities
+
+### Stage 1, Noah snow (only where gated in) [E for 2 basins]
+- MFSNO, SCAMAX, RSURF_SNOW, and HVT with `above_table = "HVB"` [config: `stage1_snow_*.toml`].
+- Tested: the gate picked 35/53 Provo and 27/30 Vermont catchments. Vermont SWE KGE 0.71 → 0.90, melt-out 17 → 10 days early; Provo 0.92 → 0.93 (already good) [E: `results/two_stage/summary.md`].
+- Vermont still melts out ~10 days early: the remaining gap may be forcing or Noah structure, not parameters [P].
+- Evidence: SCAMAX has the largest effect on correlation of any parameter (snowmelt timing). MFSNO and RSURF_SNOW rank low against hourly flow, but that ranking may not hold against SWE [E: screening README].
+- HVT must stay above HVB. Two catchments grew perpetual snow because calibrated HVT fell below HVB [E: `results/noah_swe/summary.md`].
+
+### Stage 2, CFE vs flow + ET [H]
+- **Core (all classes):** satdk, maxsmc, b, wltsmc, refkdt. These are ranks 1-4 and 6, and in the top 10 for 77-100% of catchments [E: screening].
+- **Groundwater / recession:** Cgw, expon, max_gw_storage. These matter for the winter-baseflow gap at Provo (~40% low Jan-Mar) and for weak basins [E: progress report]. Widen their ranges for VT/IL-like classes [P].
+- **Shape / routing inside CFE:** slope, satpsi, Kn, Klf, alpha_fc (ranks 8-15) [E]. Candidates to drop where the class screening shows them inert, to save iterations [P].
+- **Removed from stage 2:** SCAMAX and HVT. HVT acted as a PET knob; flow calibration changed Noah PET at Sipsey from 1399 to 1268 mm/yr [E: noah_swe summary].
+- **Pinned at bounds in stage 2** (≥ 25% of catchments) [E: stage2 best_params]: Vermont Kn low 63%, satpsi low 33%, Cgw high 30%; Chehalis Kn low 53%, Klf low 37%, b low 26%; Greenbrier maxsmc high 19%. Kn and Klf at 0 are their physical floor: CFE turning off its lateral subsurface path is a structural signal, not a range problem.
+- **Candidate new parameter: PET multiplier** on the PET Noah passes to CFE [P]. With ET in the objective, CFE soil parameters must both cap ET and shape runoff, so the two compete. A multiplier gives ET its own control (what HVT was being misused for, but explicit). Needs a small change in the bmi-driver fork or CFE. Build it if stage 2b leaves a real flow-KGE gap.
+
+### Leave at defaults
+- **Inert in PET mode (exactly zero effect):** MP, VCMX25, RSURF_EXP, DKSAT, REFKDT, SLOPE (Noah) [E: screening]. MP, VCMX25 and RSURF_EXP are in ngiab-cal's default list; we should tell upstream.
+- **Near-zero effect on flow:** CWP, BEXP, SMCMAX (Noah) [E].
+- **Known model issues, not parameters:** TBOT is hard-coded at 263 K, and `set_value("max_gw_storage")` doesn't rescale the initial GW storage [E: next steps recap]. Spin-up or warmup has to absorb the latter.
+
+---
+
+## 4. Objectives and validation
+
+| Stage / case | Objective | Status |
+|---|---|---|
+| Stage 1 snow | SWE KGE at NWM 3-hourly times | [E] Vermont 0.71 → 0.90 |
+| Stage 2 default | `kge_et` = 1 - sqrt((1-KGE)^2 + (w*e)^2), e = max(0, \|ET_cfe/ET_nwm - 1\| - tolerance), w = 1 | [E] tested with tolerance 0: ET lands within 0–22% of NWM, but flow KGE drops most where flow-only had distorted ET (WV −0.12, WA −0.08). Illinois and Sipsey, where ET was already right, barely change. Tolerance 0.1 + warm start in test (stage 2b) |
+| Weak baseflow (VT, IL-like) | kge_et + low-flow term (KGE on log or sqrt flow, or a weighted mix) | [P] |
+| Arid / ephemeral | volume + timing terms, not plain KGE; or skip and regionalize | [P] |
+| Ranking during screening | bounded KGE = KGE/(2-KGE) | [E] |
+
+Split-sample design:
+- **Current [E]:** WY2017 warmup, calibrate WY2018-19, validate WY2020-21. Held-out median catchment KGE went from 0.34 to 0.78 across basins.
+- **Proposed [P]:**
+  - Use a 10+ year record with at least two splits, swapping calibration and validation, and include a wet-year/dry-year contrast. Provo undershoots the dry WY2018 SWE by ~20%.
+  - Add a validation check against USGS at gaged outlets. This is not a calibration target; it tracks parity with NWM.
+  - Make the acceptance window long enough to catch slow drift. The perpetual-snow failure was invisible in the 2-year flow KGE.
+
+Acceptance checks [P, thresholds to set]:
+- Physical: HVT >= HVB, and late-summer SWE about 0 wherever NWM's is.
+- Water balance: P - Q - ET within ~10% of NWM's own residual (NWM's closes 3-7%) [E: `results/land_targets/summary.md`].
+- ET within ±20-25% of NWM.
+- Held-out KGE >= baseline and >= a class threshold.
+
+---
+
+## 5. Scaling path and compute
+
+| Step | Catchments | Purpose |
+|---|---|---|
+| 6 test basins (done) | 225 | method works on held-out years [E] |
+| 6 basins, two-stage (done) | 225 | ET near NWM and no perpetual snow, at a cost in flow KGE [E: `results/two_stage/summary.md`]; stage 2b testing whether warm start + tolerance recovers it |
+| One VPU | 10-30k | class rules, screening reuse, target QA at scale, regionalization test |
+| CONUS | ~800k | production |
+
+Compute estimates (bmi-driver ~0.2 s per catchment-5yr; core counts are laptop-core equivalents) [P, arithmetic only]:
+- **Single-stage, 200 iterations, 5 yr:** 800k x 200 x 0.2 s = ~8,900 core-h. Stopping at the score end (3 simulated years) and using 150 iterations brings it to ~4,000 core-h. That matches the progress report's ~4,200 core-h.
+- **One VPU (20k):** ~220 core-h for 5 yr / 200 iterations. That matches the "~200 core-hours" in the next-steps recap.
+- **Two-stage with the Rust CFE kernel:**
+  - Noah is ~60-70% of cost. Running it once per catchment (plus stage-1 DDS on the snow subset only) removes most of the cost.
+  - The CFE stage at 10-100x faster becomes tens to a few hundred core-h for CONUS.
+  - Expected total: well under 1,000 core-h, dominated by stage 1 on snowy catchments. This is unmeasured; the snow fraction of CONUS is unknown.
+- **Storage for saved Noah outputs:** 2 vars x 43,824 h x 4 B ≈ 0.35 MB per catchment for 5 yr, so ~0.3 TB for CONUS (more for 10+ yr). This fits the 20 TB VM.
+- **The bottleneck at CONUS is probably data prep, not model runs:** NWM extraction aligned to zarr chunks, AORC subsetting, and the crosswalk. The Sipsey AORC download alone took ~25 min.
+
+Where the Rust CFE kernel fits [P]:
+- It goes after stage 1 and the saved-Noah step. It runs K parameter sets x N catchments per call, with DDS in-process.
+- Validate it against C CFE through bmi-driver outputs on the six basins before using it on the VPU.
+- Until then, the VPU can run on bmi-driver, which is affordable at ~220 core-h.
+
+Regionalization for uncalibratable or ungauged catchments [P]:
+- Donors are accepted catchments in the same class and nearby, ranked by attribute similarity (soil, veg, slope, climate) and distance.
+- Options: nearest-donor transfer; attribute-similarity transfer; or regression of each parameter on attributes (fit on the VPU, test with leave-one-out).
+- Test on the VPU by holding out accepted catchments and scoring transferred parameters against their own NWM targets.
+- Sliver catchments probably just inherit their neighbour's parameters. Their output is too small to matter at the outlet.
+
+---
+
+## 6. Open questions for advisor / team
+
+1. **Parameter list:** confirm the 13 CFE params for stage 2 and the 3-4 Noah snow params for stage 1. Is the 15-param list from the six-basin run the one to scale, or the two-stage split? Decide after the current run.
+2. **Routing in scope?** Channel parameters (n, MusK) could close the Sipsey gap (outlet 0.76 vs ceiling 0.80, 4 h early). Is matching NWM's outlet part of the goal, or only catchment inflow?
+3. **NWM vs USGS:** where NWM is itself poor vs USGS (Vermont 0.55, Chehalis 0.41), do we still match NWM? The project goal says yes (parity). Should we flag these catchments in the white paper?
+4. **Lakes/reservoirs:** keep catchments with NWM lake or reservoir reaches in the calibration set, or exclude them until the reservoirs-off issue in t-route is sorted?
+5. **PET mode:** is running Noah in PET mode (so CFE does actual ET) the intended NextGen configuration for production? It makes 6 Noah params inert and makes NWM ET a check on CFE only. New evidence: Noah's PET is 1.6–2× NWM's actual ET, and with ET in the objective CFE can't match both NWM flow and ET in some basins (WV stays 22% high on ET; Provo ends 15% low and loses outlet KGE 0.94 → 0.82) [E: `results/two_stage/summary.md`]. Options: a PET multiplier (cheap), or Noah options closer to NWM's Noah-MP (team decision).
+10. **ET vs flow trade-off:** how much flow KGE are we willing to give up for ET that matches NWM? This sets `et_weight` / `et_tolerance` in production.
+6. **Weak basins:** for Vermont (0.57) and Illinois (41% of gap closed), is a lower acceptance bar OK, or is CFE structure (no tile drainage, simple GW bucket) something to raise upstream?
+7. **Record length:** can we afford 10+ years for calibration/validation at CONUS (storage and time roughly double)?
+8. **Arid West:** no test basin yet. Add one (e.g. an ephemeral Southwest basin) before the VPU run?
+9. **Acceptance thresholds:** who sets them? Class-specific or a single CONUS number?
