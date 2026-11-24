@@ -159,6 +159,10 @@ def _noah_table_values(image: str, name: str) -> list:
     raise KeyError(f"{name} not in MPTABLE MODIS block")
 
 
+# Noah parameters with no table entry: the value hard-coded in ParametersType.f90 (f80bd28)
+_NOAH_CODE_DEFAULTS = {"SCAMAX": 1.0}
+
+
 def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str) -> np.ndarray:
     """Starting values, one row per catchment, matching what the uncalibrated model uses:
     the template realization's model_params where set (these override every catchment), else the
@@ -173,6 +177,8 @@ def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str)
         elif model == "CFE" and name in _CFE_INI_KEYS:
             for i, c in enumerate(cats):
                 out[i, j] = float(_read_ini(basin / "config" / "cat_config" / "CFE" / f"{c}.ini")[_CFE_INI_KEYS[name]])
+        elif model == "NoahOWP" and name in _NOAH_CODE_DEFAULTS:
+            out[:, j] = _NOAH_CODE_DEFAULTS[name]
         elif model == "NoahOWP":
             tables.setdefault(name, _noah_table_values(image, name))
             for i, c in enumerate(cats):
