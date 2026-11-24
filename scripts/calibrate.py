@@ -263,10 +263,40 @@ def run_ngen(work: Path, image: str, procs: int, cats, log_file: Path, allow_fai
     return (elapsed, failed) if allow_fail else elapsed
 
 
-def read_sim(work: Path, cats, area: pd.Series, idx: pd.DatetimeIndex, missing_ok: bool = False) -> np.ndarray:
+BMI_DRIVER_IMAGE = "ngiab-bmidriver-fork:24bd5b8"  # engine/bmi-driver-fork.Dockerfile
+
+
+def run_bmi_driver(work: Path, image: str, procs: int, log_file: Path) -> float:
+    """Run all catchments with bmi-driver (greenspacedev fork: per-catchment model_params from the
+    realization's catchments block). Same model libraries as ngen; ~8x faster (see
+    results/profiling_laptop_2026-11-23). CSV output: NetCDF output crashes with >1 worker upstream."""
+    for f in (work / "outputs" / "bmi-driver").glob("*.csv"):
+        f.unlink()
+    t0 = time.time()
+    cmd = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
+           "-v", f"{work}:/ngen/ngen/data", "--entrypoint", "bash", image, "-c",
+           f"cd /ngen/ngen/data && bmi-driver /ngen/ngen/data -j {procs} --progress none"]
+    with open(log_file, "w") as lf:
+        rc = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT).returncode
+    if rc != 0:
+        raise RuntimeError(f"bmi-driver failed (exit {rc}); see {log_file}")
+    return time.time() - t0
+
+
+def run_model(work: Path, rc: dict, cats, log_file: Path, allow_fail: bool = False):
+    """Dispatch on [run].engine: "ngen" (default) or "bmi-driver"."""
+    if rc.get("engine", "ngen") == "bmi-driver":
+        t = run_bmi_driver(work, rc.get("engine_image", BMI_DRIVER_IMAGE), rc["procs"], log_file)
+        return (t, []) if allow_fail else t
+    return run_ngen(work, rc["image"], rc["procs"], cats, log_file, allow_fail=allow_fail)
+
+
+def read_sim(work: Path, cats, area: pd.Series, idx: pd.DatetimeIndex, missing_ok: bool = False,
+             engine: str = "ngen") -> np.ndarray:
+    out_dir = work / "outputs" / ("bmi-driver" if engine == "bmi-driver" else "ngen")
     cols = []
     for cat in cats:
-        f = work / "outputs" / "ngen" / f"{cat}.csv"
+        f = out_dir / f"{cat}.csv"
         if missing_ok and not f.exists():
             cols.append(np.full(len(idx), np.nan))
             continue
@@ -324,7 +354,7 @@ def main():
             sys.exit(f"{run_dir} exists; use --resume or a different --name")
         run_dir.mkdir(parents=True)
         shutil.copytree(basin, work, ignore=shutil.ignore_patterns("raw_gridded_data.nc"))
-        for sub in ("ngen", "troute"):
+        for sub in ("ngen", "troute", "bmi-driver"):
             d = work / "outputs" / sub
             d.mkdir(parents=True, exist_ok=True)
             for f in d.iterdir():
@@ -341,7 +371,7 @@ def main():
     log = open(run_dir / "run.log", "a")
     hist_path = run_dir / "history.csv"
     say = lambda s: (print(s, flush=True), log.write(s + "\n"), log.flush())
-    say(f"== {name}: {len(cats)} catchments, {len(space.names)} params, iterations {start_it}..{n_iter}, "
+    say(f"== {name} [{rc.get('engine', 'ngen')}]: {len(cats)} catchments, {len(space.names)} params, iterations {start_it}..{n_iter}, "
         f"score {rc['score_start']} to {rc['score_end']}")
 
     for it in range(start_it, n_iter + 1):
@@ -354,9 +384,9 @@ def main():
             cand = space.from_unit(cand_u)
 
         write_realization(template, cats, cand, space, work / "config" / "realization.json")
-        t_run = run_ngen(work, rc["image"], rc["procs"], cats, run_dir / "ngen_last.log")
+        t_run = run_model(work, rc, cats, run_dir / "ngen_last.log")
         t0 = time.time()
-        sim = read_sim(work, cats, area, idx)
+        sim = read_sim(work, cats, area, idx, engine=rc.get("engine", "ngen"))
         if np.isnan(sim).any():
             raise RuntimeError(f"iteration {it}: simulated series has gaps (missing timesteps or catchments)")
         f = kge_matrix(sim, obs)
@@ -380,7 +410,7 @@ def main():
         np.savez(run_dir / "state.npz", best_u=best_u, best_v=best_v, best_f=best_f, iteration=it, n_iter=n_iter,
                  rng_state=json.dumps(rng.bit_generator.state))
 
-        say(f"it {it:4d}  ngen {t_run:5.1f}s  read+score {t_read:4.1f}s  improved {improved.sum():2d}/{len(cats)}  "
+        say(f"it {it:4d}  model {t_run:5.1f}s  read+score {t_read:4.1f}s  improved {improved.sum():2d}/{len(cats)}  "
             f"best KGE median {np.median(best_f):.3f} min {best_f.min():.3f} max {best_f.max():.3f}")
 
     best = best_v

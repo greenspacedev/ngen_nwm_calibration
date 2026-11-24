@@ -1,0 +1,39 @@
+# Same as calib15_gage-10154200.toml but run with bmi-driver (engine/bmi-driver-fork.Dockerfile).
+# Calibration preview: the 15 parameters the Morris screening found matter for flow
+# (results/screen_gage-10154200_r8): all 13 CFE parameters plus Noah SCAMAX and HVT.
+# Ranges are the screening's (sources noted there). Starting values are the uncalibrated
+# model's own: AWI's realization where it sets them, else each catchment's .ini / Noah table.
+#
+# Split sample: calibrate on WY2018-2019 (dry + big snow year), keep WY2020-2021 for validation.
+
+[run]
+basin = "basins/gage-10154200_5yr"
+nwm_dir = "data/nwm/gage-10154200"
+score_start = "2017-10-01"                 # WY2017 is warmup
+score_end = "2019-09-30 23:00"             # WY2020-2021 held out for validation
+iterations = 200
+seed = 1
+procs = 12
+engine = "bmi-driver"                      # greenspacedev/bmi-driver fork, ~8x faster than ngen
+image = "awiciroh/ngiab"
+objective = "kge"
+dds_r = 0.2
+
+[params.CFE]
+b = [2.0, 15.0]
+satpsi = [0.03, 0.955]
+satdk = [1e-7, 7.26e-4, "log"]
+maxsmc = [0.16, 0.59]
+refkdt = [0.1, 4.0]
+slope = [0.0, 1.0]
+max_gw_storage = [0.01, 0.25]
+expon = [1.0, 8.0]
+Cgw = [1.8e-6, 1.8e-3, "log"]
+Klf = [0.0, 1.0]
+Kn = [0.0, 1.0]
+wltsmc = [0.010, 0.138]
+alpha_fc = [0.1, 0.5]
+
+[params.NoahOWP]
+SCAMAX = [0.7, 1.0]
+HVT = [0.5, 20.0]

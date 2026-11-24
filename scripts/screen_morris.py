@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from calibrate import ROOT, ParamSpace, load_target, load_template, read_sim, run_ngen, write_realization  # noqa: E402
+from calibrate import ROOT, ParamSpace, load_target, load_template, read_sim, run_model, write_realization  # noqa: E402
 
 METRICS = ["kge_b", "kge", "r", "alpha", "beta", "mean_q"]
 
@@ -158,7 +158,7 @@ def main():
             sys.exit(f"{run_dir} exists; use --resume or a different --name")
         run_dir.mkdir(parents=True)
         shutil.copytree(basin, work, ignore=shutil.ignore_patterns("raw_gridded_data.nc"))
-        for sub in ("ngen", "troute"):
+        for sub in ("ngen", "troute", "bmi-driver"):
             dd = work / "outputs" / sub
             dd.mkdir(parents=True, exist_ok=True)
             for f in dd.iterdir():
@@ -180,8 +180,8 @@ def main():
         t, j = divmod(s, k + 1)
         vals = space.from_unit(pts[:, t, j, :])
         write_realization(template, cats, vals, space, work / "config" / "realization.json")
-        t_run, failed = run_ngen(work, rc["image"], rc["procs"], cats, run_dir / "ngen_last.log", allow_fail=True)
-        sim = read_sim(work, cats, area, idx, missing_ok=True)
+        t_run, failed = run_model(work, rc, cats, run_dir / "ngen_last.log", allow_fail=True)
+        sim = read_sim(work, cats, area, idx, missing_ok=True, engine=rc.get("engine", "ngen"))
         m.append(metrics(sim, obs))
         np.savez(run_dir / "metrics.npz", m=np.array(m))
         nan = int(np.isnan(m[-1][:, 0]).sum())
