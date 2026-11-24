@@ -11,6 +11,7 @@ inside it (`q_lateral` alone doesn't close NWM's water balance).
 |---|---|
 | `scripts/fetch_nwm.py` | crosswalk (gpkg `network.hf_id` → NWM feature_id) + NWM CHRTOUT download |
 | `scripts/fetch_nwm_land.py` | NWM LDASOUT (1 km land grid: SWE, snow depth, ET, melt) averaged onto each NextGen catchment by cell-overlap area; targets for the Noah-first stage |
+| `scripts/compare_noah_swe.py` | Noah-OWP SWE/melt and CFE ET vs the NWM land targets, per parameter variant (bmi-driver) |
 | `scripts/compare_nwm.py` | ngen vs NWM vs USGS comparison |
 | `scripts/calibrate.py` | per-catchment DDS, all catchments in lockstep, resumable |
 | `scripts/evaluate.py` | baseline vs calibrated: full run with t-route, scored vs NWM and USGS, calibration and validation periods |

@@ -191,9 +191,9 @@ def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str)
 
 
 def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpace, path: Path,
-                      routing: bool = False):
+                      routing: bool = False, output_variables=("Q_OUT",)):
     """Global block keeps the template; each catchment gets its own copy with its own model_params.
-    Only Q_OUT is written to keep output small.
+    Only Q_OUT is written by default to keep output small; any module's BMI outputs can be listed.
     routing=False (calibration): t-route removed and nexus output off, because calibration targets
     catchment output and catchments run in separate processes that would collide on nexus files.
     routing=True (evaluation, one process for all catchments): t-route kept and nexus output on,
@@ -204,7 +204,7 @@ def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpac
     real.pop("output_root", None)
     real["output"] = {"root": "./outputs/ngen/", "catchment": {"enable": True}, "nexus": {"enable": routing}}
     glob_form = real["global"]["formulations"][0]
-    glob_form["params"]["output_variables"] = ["Q_OUT"]
+    glob_form["params"]["output_variables"] = list(output_variables)
     forcing = real["global"]["forcing"]
     # ngen bug (CIROH-UA/ngen aebd1ee, still on ngiab head 2026-11-03): with enable_cache=false the
     # NetCDF provider reads row = the catchment's *internal* index once a process holds a subset of
