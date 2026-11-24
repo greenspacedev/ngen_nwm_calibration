@@ -14,7 +14,7 @@ Goal: one parameter set per NextGen catchment (~800k) so that Noah-OWP-Modular +
 | Date | Change |
 |---|---|
 | 2026-11-24 | First draft (flowchart, classes, parameters, objectives, scaling, open questions). |
-| 2026-11-24 | Stage 2b results [E: `results/two_stage/summary.md`]. Warm start + 500 iterations + ±10% ET band recovers all of the flow loss at Provo (held-out 0.84 vs flow-only 0.82) and half at Chehalis (0.81 vs 0.85), with ET 0.79 and 1.10 of NWM. Greenbrier is unchanged (0.58, ET 1.26): structural, and the PET-multiplier test case. Working default for stage 2 is now 2b's settings. |
+| 2026-11-24 | Stage 2b results [E: `results/two_stage/summary.md`]. Warm start + 500 iterations + ±10% ET band recovers all of the flow loss at Provo (held-out 0.84 vs flow-only 0.82) and half at Chehalis (0.81 vs 0.85), with ET 0.79 and 1.10 of NWM. Greenbrier is unchanged (0.58, ET 1.26): structural, and the PET-multiplier test case. Warm start and the ET band are the working stage-2 settings. **The iteration count is NOT settled**: 500 costs 2.5× today's stage 2. Decide after timing on the VM with the Rust CFE kernel and the other speedups (Will, 2026-11-24). |
 | 2026-11-24 | Rust CFE kernel made a requirement for production (VM is 24 vCPU: today's tooling ≈ 38 days for CONUS, with the kernel ≈ 2–3.5 days). Plan: `docs/cfe_rust_plan.md`. |
 | 2026-11-24 | Two-stage tested on six basins [E: `results/two_stage/summary.md`]. ET now within 0–22% of NWM (flow-only was 3–48% off). Perpetual snow gone. Vermont SWE KGE 0.71 → 0.90. Cost: held-out catchment flow KGE −0.02 to −0.12. Stage 2b (warm start, 500 iterations, wider ranges, ±10% ET tolerance) is testing on WV, WA, Provo. |
 

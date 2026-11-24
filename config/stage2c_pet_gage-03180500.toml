@@ -1,0 +1,42 @@
+# Stage 2c: stage 2b plus a per-catchment PET multiplier on CFE's PET input, on Greenbrier WV.
+# Greenbrier is where stage 2b recovered no held-out flow skill (0.58) and ET stayed 26% high:
+# with Noah's PET-mode output as CFE's PET, CFE could not match NWM's flow and ET together.
+# The multiplier gives ET its own control so the soil parameters are free to fit flow.
+#
+# Needs bmi-driver fork >= 7dd77ad (input_scale:<input> keys, applied by the driver on the
+# Noah -> CFE link; never sent to CFE). ngen ignores the key, so evaluate.py's ngen run can't
+# show its effect: score with compare_noah_swe.py --engine-image ngiab-bmidriver-fork:7dd77ad.
+
+[run]
+basin = "basins/gage-03180500_5yr"
+nwm_dir = "data/nwm/gage-03180500"
+target = "flow"
+score_start = "2017-10-01"
+score_end = "2019-09-30 23:00"
+iterations = 500                      # same as stage 2b, for a like-for-like comparison
+seed = 1
+procs = 12
+engine = "bmi-driver"
+engine_image = "ngiab-bmidriver-fork:7dd77ad"
+image = "awiciroh/ngiab"
+objective = "kge_et"
+et_weight = 1.0
+et_tolerance = 0.1
+dds_r = 0.2
+init_from = "runs/calib15_03180500/best_params.csv"
+
+[params.CFE]
+b = [1.0, 15.0]
+satpsi = [0.01, 0.955]
+satdk = [1e-7, 7.26e-4, "log"]
+maxsmc = [0.16, 0.70]
+refkdt = [0.1, 4.0]
+slope = [0.0, 1.0]
+max_gw_storage = [0.01, 0.25]
+expon = [1.0, 8.0]
+Cgw = [1.8e-6, 1.0e-2, "log"]
+Klf = [0.0, 1.0]
+Kn = [0.0, 1.0]
+wltsmc = [0.010, 0.138]
+alpha_fc = [0.1, 0.5]
+"input_scale:water_potential_evaporation_flux" = [0.3, 1.5]   # PET multiplier; starts at 1.0
