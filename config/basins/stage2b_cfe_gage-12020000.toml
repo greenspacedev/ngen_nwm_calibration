@@ -1,0 +1,40 @@
+# Stage 2, variant b: same as stage2_cfe_* with three changes meant to recover flow KGE while
+# keeping ET near NWM (results/two_stage: stage 2 lost 0.02-0.12 held-out catchment KGE).
+#   1. 500 iterations, warm-started from the flow-only calibration's best CFE values (init_from);
+#      stage 2 was still improving in 16-27% of catchment-iterations at iteration 200.
+#   2. Wider ranges where >= 25% of catchments sat at a bound in stage 2: Cgw upper (VT 30%),
+#      satpsi lower (VT 33%), b lower (WA 26%), maxsmc upper (WV 19%).
+#      Kn/Klf were pinned at 0, their physical floor, so they can't widen.
+#   3. ET tolerance band: ET within +-10% of NWM costs nothing (et_tolerance = 0.1).
+
+[run]
+basin = "basins/gage-12020000_5yr"
+nwm_dir = "data/nwm/gage-12020000"
+target = "flow"
+score_start = "2017-10-01"
+score_end = "2019-09-30 23:00"
+iterations = 500
+seed = 1
+procs = 12
+engine = "bmi-driver"
+image = "awiciroh/ngiab"
+objective = "kge_et"
+et_weight = 1.0
+et_tolerance = 0.1
+dds_r = 0.2
+init_from = "runs/calib15_12020000/best_params.csv"
+
+[params.CFE]
+b = [1.0, 15.0]                       # was [2, 15]
+satpsi = [0.01, 0.955]                # was [0.03, 0.955]
+satdk = [1e-7, 7.26e-4, "log"]
+maxsmc = [0.16, 0.70]                 # was [0.16, 0.59]
+refkdt = [0.1, 4.0]
+slope = [0.0, 1.0]
+max_gw_storage = [0.01, 0.25]
+expon = [1.0, 8.0]
+Cgw = [1.8e-6, 1.0e-2, "log"]         # was [1.8e-6, 1.8e-3]
+Klf = [0.0, 1.0]
+Kn = [0.0, 1.0]
+wltsmc = [0.010, 0.138]
+alpha_fc = [0.1, 0.5]
