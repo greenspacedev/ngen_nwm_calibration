@@ -95,8 +95,9 @@ Choices:
 ## 5. Validation
 
 1. **Freeze the reference:** CFE at the commit in the NGIAB image (`external/cfe`) and the
-   bmi-driver fork at `24bd5b8`. Document bmi-driver's unit conversions for the two inputs (QINSUR
-   m/s → CFE's input units) and copy their exact arithmetic.
+   bmi-driver fork at `24bd5b8`. Document bmi-driver's unit conversions for the two inputs and copy
+   their exact arithmetic. Seen in its log: QINSUR m/s → mm h-1 is `× 3600000.0000000005`, a
+   computed factor, not the literal 3.6e6.
 2. **Golden data:** bmi-driver runs with *binary* output (the CSV path loses precision) for the six
    basins. Parameter sets: baseline, calib15, stage 2, plus ~50 random draws per catchment across the
    ranges, including the edges that DDS finds (Kn = 0, Klf = 0, maxsmc high, Cgw high). Every step's
@@ -166,3 +167,47 @@ These run in parallel with the kernel work and are needed for a VPU run:
 3. Include the PET multiplier in version 1 (recommended; default 1.0 keeps equivalence).
 4. `max_gw_storage` quirk: replicate by default with a flag to fix (recommended), or fix outright.
 5. First VPU for the scale-up run.
+
+## 11. Handoff to the implementing agent
+
+This plan will be implemented by a separate agent session with no memory of the work that produced it.
+Everything it needs is in this repo; start here.
+
+**Read first, in this order:** this file; `README.md` (layout, known issues);
+`docs/calibration_strategy.md` (why two stages, what the objectives are); `scripts/calibrate.py`
+(the Python harness the kernel must match: `ParamSpace`, `dds_candidates`, `kge_matrix`, `kge_et`,
+`initial_values`, `write_realization`, `load_target`, `load_land`); `external/cfe/src/cfe.c`,
+`conceptual_reservoir.c`, `nash_cascade.c`, `giuh.c`, and `init_soil_reservoir` / `set_value` in
+`bmi_cfe.c`.
+
+**Environment (the laptop; the VM gets the same once it's back):**
+- Python is run with `uv run --no-project --with "pandas,numpy,xarray,netcdf4" python ...` (there is no
+  system `python`). Scripts locate the repo relative to themselves.
+- Docker images: `ngiab-bmidriver-fork:24bd5b8` (built from `engine/bmi-driver-fork.Dockerfile`; the fork
+  source is `../bmi-driver`, branch `per-catchment-params`) and `awiciroh/ngiab`. The data must be mounted
+  at `/ngen/ngen/data` or the ngiab image segfaults.
+- Data (not in git): `basins/gage-<id>_5yr/` NGIAB folders, `data/nwm/gage-<id>/` targets (CHRTOUT flow
+  `nwm_chrtout_*.nc` + `crosswalk.csv`, land `nwm_ldasout_*.nc`), `runs/<name>/` outputs. Six basins:
+  10154200, 04296000, 12020000, 03180500, 05592050, 02450250.
+- A reference run to replay against: `runs/stage2_10154200/` (`config.toml`, `history.csv` with
+  `kge`, `flow_kge`, `et_ratio` per candidate, `best_params.csv`). Stage 1 values it held fixed:
+  `runs/stage1_10154200/best_params.csv`.
+- To generate a reference CFE run for any parameter set: `write_realization(...)` + `run_model(...)` from
+  `calibrate.py` with `output_variables` such as `["Q_OUT", "ACTUAL_ET", "QINSUR", "EVAPOTRANS"]`. Output
+  lands in `<work>/outputs/bmi-driver/<cat>.csv`, which is text; phase 0 needs a binary output path
+  (bmi-driver has zarr/parquet output features; its NetCDF output crashes with more than one worker).
+
+**Rules:**
+- Work on a new branch off this one; commit as `greenspacedev <212764128+greenspacedev@users.noreply.github.com>`;
+  never push to main.
+- Don't modify or delete anything under `runs/` that you didn't create; write new runs under new names.
+- `scripts/calibrate.py` stays the reference implementation. Change it only to add output hooks the
+  validation needs, and say so in the commit.
+- Report results honestly: if bit-for-bit fails, report the first differing step and variable rather
+  than loosening the tolerance quietly.
+
+**Decisions in section 10:** use the answers Will gives at handoff. If none are given, use the
+recommended option for each and note that in the first commit.
+
+**Done when:** phases 0–3 meet their acceptance criteria in section 6. The agent reports per-catchment
+timing on the laptop and leaves the phase 4–5 VM steps as a checklist.
