@@ -40,3 +40,29 @@
   parameter, or a different Noah option set, may let CFE match both.
 - Check whether the drop is concentrated in particular catchments (per-catchment CSVs in
   `runs/stage2_<id>/eval/`).
+
+## Stage 2b (2026-11-24): warm start + 500 iterations + wider ranges + ±10% ET tolerance
+
+Run on three basins: Provo, plus the two where two-stage lost the most flow skill. Config:
+`config/stage2b_cfe_gage-10154200.toml`. Table: `stage2b.csv` (`scripts/summarize_stage2b.py`).
+Catchment KGE is the median vs NWM with flagged targets excluded; ET ratio is the median CFE/NWM over WY2017–2021.
+
+| Basin | Run | Catchment KGE calib | Catchment KGE held-out | Outlet KGE held-out | ET ratio |
+|---|---|---|---|---|---|
+| Provo UT | flow-only | 0.92 | 0.82 | 0.94 | 0.70 |
+| | two-stage | 0.87 | 0.80 | 0.82 | 0.85 |
+| | **stage 2b** | 0.92 | **0.84** | 0.90 | 0.79 |
+| Chehalis WA | flow-only | 0.88 | 0.85 | 0.83 | 1.48 |
+| | two-stage | 0.75 | 0.77 | 0.80 | 1.00 |
+| | **stage 2b** | 0.79 | **0.81** | 0.82 | 1.10 |
+| Greenbrier WV | flow-only | 0.75 | 0.70 | 0.86 | 1.43 |
+| | two-stage | 0.61 | 0.58 | 0.77 | 1.22 |
+| | **stage 2b** | 0.68 | **0.58** | 0.78 | 1.26 |
+
+- **Provo:** stage 2b recovers all of the loss. Held-out catchment KGE 0.84 beats flow-only (0.82),
+  the outlet is back to 0.90, and ET is 21% low against flow-only's 30% low.
+- **Chehalis:** about half of the loss comes back (0.77 → 0.81, flow-only 0.85), with ET at
+  the band edge (1.10) against 1.48 for flow-only.
+- **Greenbrier:** nothing comes back on held-out years (0.58). The calibration-period gain
+  (0.61 → 0.68) doesn't transfer, and ET stays 26% high. This looks structural: CFE fed with
+  Noah's PET can't match NWM's flow and ET together here. It's the test case for the PET multiplier.
