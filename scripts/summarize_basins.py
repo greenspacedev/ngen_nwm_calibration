@@ -29,7 +29,14 @@ def main():
     rows = []
     for f in sorted((ROOT / "results" / "basins").glob("*.json")):
         s = json.loads(f.read_text())
-        k, o = s.get("catchment_kge_median", {}), s.get("outlet_kge", {})
+        o = s.get("outlet_kge", {})
+        # one exclusion rule for every basin: ratio flag OR target runoff above precipitation
+        tc = pd.read_csv(ROOT / "data" / "nwm" / f"gage-{s['gage']}" / "target_check.csv", index_col=0)
+        bad = tc.flag | (tc["runoff_over_precip"] > 1 if "runoff_over_precip" in tc else False)
+        pc = pd.read_csv(ROOT / "runs" / f"calib15_{s['gage']}" / "eval" / "per_catchment.csv")
+        pc = pc[~pc.cat_id.isin(tc.index[bad])]
+        k = {f"{p}_{q}": v for (p, q), v in pc.groupby(["period", "params"]).KGE.median().items()}
+        s["flagged_targets"] = sorted(tc.index[bad])
         rows.append({
             "Basin": NAMES.get(s["gage"], s["gage"]),
             "Gage": s["gage"],
@@ -48,7 +55,9 @@ def main():
         })
     df = pd.DataFrame(rows)
     md = ["# Cross-basin results: per-catchment calibration of NextGen to NWM", "",
-          "Catchment KGE: median over catchments (flagged targets excluded), inflow vs NWM. "
+          "Catchment KGE: median over catchments, inflow vs NWM, excluding catchments whose NWM target is "
+          "implausible (Flagged: implied runoff outside 1/3-3x the basin median, or above the catchment's "
+          "precipitation; a crosswalk boundary mismatch). "
           "Train = WY2018-19, unseen = WY2020-21. Gap closed = share of the distance to KGE 1 "
           "removed by calibration. Outlet: routed with t-route, vs NWM streamflow; USGS for reference "
           "(NWM's own KGE vs USGS in parentheses). Routing ceiling = NWM's own inflow routed by "

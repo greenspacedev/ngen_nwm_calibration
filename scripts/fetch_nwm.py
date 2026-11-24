@@ -103,7 +103,7 @@ def main():
     sub.drop_vars(["crs"], errors="ignore").to_netcdf(out)
     print(f"wrote {out}")
 
-    check = check_targets(sub, xw, gpkg)
+    check = check_targets(sub, xw, gpkg, forcings=data_dir / "forcings" / "forcings.nc")
     check.to_csv(out_dir / "target_check.csv")
     flagged = check[check.flag]
     print(f"target check: {len(flagged)} of {len(check)} catchments flagged -> {out_dir / 'target_check.csv'}")
@@ -111,14 +111,15 @@ def main():
         print(flagged.round(2).to_string())
 
 
-def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high=3.0) -> pd.DataFrame:
+def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high=3.0,
+                  forcings: Path = None) -> pd.DataFrame:
     """Flag catchments whose NWM target is implausible for their area.
 
     The target is NWM inflow from the NWM reaches mapped to a catchment, but NextGen and NWM
     boundaries don't always line up: a tiny NextGen sliver can inherit a whole NWM reach's
     inflow (found at Provo: 0.01 km2 catchment, 7.6x the basin's runoff depth). Implied runoff
     depth = mean inflow / catchment area. Flag anything below `low` or above `high` times the
-    basin's median depth. Such catchments can't be calibrated to a meaningful target.
+    basin's median depth, or (given the forcing file) above the catchment's own precipitation. Such catchments can't be calibrated to a meaningful target.
     """
     con = sqlite3.connect(gpkg)
     area = pd.read_sql("SELECT divide_id, areasqkm FROM divides", con).set_index("divide_id")["areasqkm"]
@@ -131,6 +132,14 @@ def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high
     out["runoff_mm_yr"] = out.target_m3s * 3.15576e7 / (out.area_km2 * 1e3)
     out["ratio_to_median"] = out.runoff_mm_yr / out.runoff_mm_yr.median()
     out["flag"] = (out.ratio_to_median < low) | (out.ratio_to_median > high) | out.target_m3s.isna()
+    # physically impossible: more runoff than precipitation (AORC forcing, catchment mean)
+    if forcings is not None and Path(forcings).exists():
+        f = xr.open_dataset(forcings)
+        years = (pd.Timestamp(str(nwm.time.values[-1])) - pd.Timestamp(str(nwm.time.values[0]))).days / 365.25
+        p = pd.Series(f["APCP_surface"].values.sum(axis=1) / years, index=[str(i) for i in f["ids"].values])
+        out["precip_mm_yr"] = p.reindex(out.index)
+        out["runoff_over_precip"] = out.runoff_mm_yr / out.precip_mm_yr
+        out["flag"] |= out.runoff_over_precip > 1
     return out.sort_values("ratio_to_median")
 
 
