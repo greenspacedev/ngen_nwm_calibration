@@ -43,6 +43,9 @@ def build_crosswalk(gpkg: Path) -> pd.DataFrame:
         con,
     )
     con.close()
+    # a flowpath can carry several gages (gage 12020000's flowpath also has 12020525); merging them
+    # row by row would duplicate that flowpath's reaches and double its target
+    gages = gages.groupby("wb_id")["gage"].agg(lambda g: ";".join(sorted({str(x) for x in g}))).reset_index()
     df = df.drop_duplicates(["wb_id", "hf_id"])
     df["nwm_feature_id"] = df["hf_id"].astype("int64")
     # Usually each NWM reach lies in one flowpath (weight 1). The hydrofabric sometimes splits one
@@ -63,10 +66,13 @@ def build_crosswalk(gpkg: Path) -> pd.DataFrame:
 def cat_inflow(inflow: pd.DataFrame, xw: pd.DataFrame) -> pd.DataFrame:
     """NWM inflow per NextGen catchment: (time x NWM reach) -> (time x catchment), using the
     crosswalk weights (older crosswalks without a weight column count every reach once)."""
+    inflow = inflow.loc[:, ~inflow.columns.duplicated()]  # files fetched before ids were de-duplicated
     w = xw.assign(weight=xw["weight"] if "weight" in xw else 1.0)
     w = w[w["nwm_feature_id"].isin(inflow.columns)]
     mat = w.pivot_table(index="nwm_feature_id", columns="cat_id", values="weight", aggfunc="sum", fill_value=0.0)
-    return inflow[mat.index] @ mat
+    # plain arrays: DataFrame @ DataFrame needs identical label dtypes, which NWM's int ids and the
+    # crosswalk's don't always have
+    return pd.DataFrame(inflow[mat.index].to_numpy() @ mat.to_numpy(), index=inflow.index, columns=mat.columns)
 
 
 def main():
@@ -79,7 +85,7 @@ def main():
     print(f"crosswalk: {xw.wb_id.nunique()} flowpaths, {len(xw)} NWM reaches -> {out_dir/'crosswalk.csv'}")
 
     ds = xr.open_zarr(ZARR, storage_options={"anon": True}, consolidated=True)
-    ids = np.sort(xw["nwm_feature_id"].values)
+    ids = np.unique(xw["nwm_feature_id"].values)  # a reach shared by two flowpaths is listed twice
     missing = np.setdiff1d(ids, ds.feature_id.values)
     if len(missing):
         raise ValueError(f"NWM reaches not in the zarr: {missing}")
