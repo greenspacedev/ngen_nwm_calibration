@@ -389,8 +389,11 @@ def load_fixed(path: Path, cats, skip_columns) -> dict:
         for col in bp.columns:
             if "." not in col or col in skip_columns:
                 continue
+            v = float(bp.at[cat, col])
+            if not np.isfinite(v):  # blank: an earlier stage didn't touch this catchment
+                continue
             model, name = col.split(".", 1)
-            out.setdefault(cat, {}).setdefault(model, {})[name] = float(bp.at[cat, col])
+            out.setdefault(cat, {}).setdefault(model, {})[name] = v
     return out
 
 
