@@ -66,3 +66,36 @@ Catchment KGE is the median vs NWM with flagged targets excluded; ET ratio is th
 - **Greenbrier:** nothing comes back on held-out years (0.58). The calibration-period gain
   (0.61 → 0.68) doesn't transfer, and ET stays 26% high. This looks structural: CFE fed with
   Noah's PET can't match NWM's flow and ET together here. It's the test case for the PET multiplier.
+
+## Stage 2c (2026-11-24): stage 2b + PET multiplier, Greenbrier WV
+
+The PET multiplier is a per-catchment factor on the PET Noah passes to CFE. It's applied by the
+bmi-driver fork (`input-scale` @ 7dd77ad, `input_scale:water_potential_evaporation_flux`), range
+0.3–1.5, starting at 1.0; otherwise the settings are the same as 2b. Scored with bmi-driver
+(`runs/noah_swe4_03180500`), because ngen ignores the key. Check: bmi-driver held-out KGE matches
+the ngen evaluation for 2b within 5.5e-6. 40 of 58 catchments (18 flagged targets excluded).
+
+| Run | Flow KGE calib | Flow KGE held-out | ET ratio (median per catchment) |
+|---|---|---|---|
+| baseline | −0.04 | 0.03 | 1.54 |
+| flow-only (calib15) | 0.75 | 0.70 | 1.43 |
+| two-stage | 0.61 | 0.58 | 1.22 |
+| stage 2b | 0.68 | 0.58 | 1.26 |
+| **stage 2c (PET multiplier)** | 0.68 | **0.63** | 1.24 |
+
+- **Flow improves a little on held-out years:** 0.577 → 0.628 (basin median). Per catchment the median
+  gain is +0.017, better in 23 of 40. That is still below flow-only (0.70).
+- **ET barely moves.** The calibration picked multipliers of 0.42–1.23 (median 0.79), but used them for
+  flow: calibration-window ET at the best set is 1.27× NWM (2b: 1.28×).
+- **The ET target is incomplete.** Noah removes ~61 mm/yr (canopy evaporation, sublimation) before CFE
+  sees the water; NWM's ET includes those terms, but the objective compares CFE's ET only.
+  Area-weighted, total model ET is 61 + 507 = 568 mm/yr against NWM's 456, about 25% high. The
+  objective sees 507 (11% high), so it barely pushes.
+
+Water budget (area-weighted, mm/yr, WY2017–21): AORC P 1245; NWM runoff 670 + ET 456. Stage 2c:
+QINSUR 1184, CFE ET 507, Q 584. All variants put 50–90 mm/yr into storage, mostly spin-up from
+CFE's near-empty initial storages; 2c stores ~30 mm/yr more than 2b.
+
+**Next:** score total ET (P − QINSUR + CFE ET) against NWM ET in the `kge_et` objective, then rerun 2c.
+Keep the PET multiplier in the Rust kernel's version 1 (it helps flow and costs nothing at 1.0), but
+on its own it doesn't fix Greenbrier's ET.
