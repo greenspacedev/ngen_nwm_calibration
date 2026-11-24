@@ -135,8 +135,16 @@ def main():
         iy0, iy1, ix0, ix1 = w.iy.min(), w.iy.max(), w.ix.min(), w.ix.max()
         sub = ds[vars_].isel(y=slice(iy0, iy1 + 1), x=slice(ix0, ix1 + 1)).sel(time=slice(a.start, a.end))
         t0 = time.time()
-        with dask.config.set(scheduler="threads", num_workers=a.threads):  # S3 reads are I/O-bound
-            sub = sub.load()
+        for attempt in range(1, 5):  # S3 occasionally resets a connection mid-chunk
+            try:
+                with dask.config.set(scheduler="threads", num_workers=a.threads):  # S3 reads are I/O-bound
+                    sub = sub.load()
+                break
+            except Exception as e:  # aiohttp ClientPayloadError, ConnectionResetError, ...
+                if attempt == 4:
+                    raise
+                print(f"download attempt {attempt} failed ({type(e).__name__}); retrying in {10 * attempt} s")
+                time.sleep(10 * attempt)
         print(f"downloaded {dict(sub.sizes)} x {len(vars_)} vars in {time.time() - t0:.0f} s")
         means, valid = catchment_means(sub, w, iy0, ix0)
         means["valid_weight_min"] = ("cat_id", valid.reindex(means.cat_id.values).values, {
