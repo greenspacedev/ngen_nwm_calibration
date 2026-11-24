@@ -34,7 +34,7 @@ VARS = ["streamflow", "q_lateral", "qSfcLatRunoff", "qBucket"]
 def build_crosswalk(gpkg: Path) -> pd.DataFrame:
     con = sqlite3.connect(gpkg)
     df = pd.read_sql(
-        "SELECT id AS wb_id, divide_id AS cat_id, hf_id, hf_hydroseq FROM network "
+        "SELECT id AS wb_id, divide_id AS cat_id, hf_id, hf_hydroseq, hydroseq, lengthkm FROM network "
         "WHERE hf_id IS NOT NULL AND id LIKE 'wb-%'",
         con,
     )
@@ -45,13 +45,28 @@ def build_crosswalk(gpkg: Path) -> pd.DataFrame:
     con.close()
     df = df.drop_duplicates(["wb_id", "hf_id"])
     df["nwm_feature_id"] = df["hf_id"].astype("int64")
-    if df["nwm_feature_id"].duplicated().any():
-        raise ValueError("an NWM reach maps to more than one flowpath")
-    outlet = df.loc[df.groupby("wb_id")["hf_hydroseq"].idxmin(), "nwm_feature_id"]
-    df["is_wb_outlet"] = df["nwm_feature_id"].isin(outlet)
+    # Usually each NWM reach lies in one flowpath (weight 1). The hydrofabric sometimes splits one
+    # long NWM reach into several flowpaths (found at gage 04296000: an 11 km reach split into two
+    # 5.5 km flowpaths). Its inflow is then shared by flowpath length, and only the most
+    # downstream piece counts as the place where the reach's streamflow applies.
+    share = df.groupby("nwm_feature_id")["lengthkm"].transform("sum")
+    df["weight"] = (df["lengthkm"] / share).where(df.groupby("nwm_feature_id")["wb_id"].transform("size") > 1, 1.0)
+    downstream_piece = df["hydroseq"] == df.groupby("nwm_feature_id")["hydroseq"].transform("min")
+    outlet = df.loc[df.groupby("wb_id")["hf_hydroseq"].idxmin()]
+    df["is_wb_outlet"] = df.set_index(["wb_id", "nwm_feature_id"]).index.isin(
+        outlet.set_index(["wb_id", "nwm_feature_id"]).index) & downstream_piece
     df = df.merge(gages, on="wb_id", how="left")
-    cols = ["nwm_feature_id", "wb_id", "cat_id", "hf_hydroseq", "is_wb_outlet", "gage"]
+    cols = ["nwm_feature_id", "wb_id", "cat_id", "hf_hydroseq", "is_wb_outlet", "weight", "gage"]
     return df[cols].sort_values(["wb_id", "hf_hydroseq"]).reset_index(drop=True)
+
+
+def cat_inflow(inflow: pd.DataFrame, xw: pd.DataFrame) -> pd.DataFrame:
+    """NWM inflow per NextGen catchment: (time x NWM reach) -> (time x catchment), using the
+    crosswalk weights (older crosswalks without a weight column count every reach once)."""
+    w = xw.assign(weight=xw["weight"] if "weight" in xw else 1.0)
+    w = w[w["nwm_feature_id"].isin(inflow.columns)]
+    mat = w.pivot_table(index="nwm_feature_id", columns="cat_id", values="weight", aggfunc="sum", fill_value=0.0)
+    return inflow[mat.index] @ mat
 
 
 def main():
@@ -103,8 +118,7 @@ def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high
     area = pd.read_sql("SELECT divide_id, areasqkm FROM divides", con).set_index("divide_id")["areasqkm"]
     con.close()
     inflow = (nwm["qSfcLatRunoff"] + nwm["qBucket"]).mean("time").to_pandas()
-    to_cat = xw.set_index("nwm_feature_id").loc[inflow.index, "cat_id"]
-    per_cat = inflow.groupby(to_cat.values).sum()
+    per_cat = cat_inflow(inflow.to_frame().T, xw).iloc[0]
     out = pd.DataFrame({"area_km2": area})
     out["nwm_reaches"] = xw.groupby("cat_id").size()
     out["target_m3s"] = per_cat

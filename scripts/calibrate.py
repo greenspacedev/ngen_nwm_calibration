@@ -316,8 +316,12 @@ def load_target(nwm_dir: Path, cats, idx: pd.DatetimeIndex) -> np.ndarray:
     xw = pd.read_csv(nwm_dir / "crosswalk.csv")
     ds = xr.open_dataset(next(nwm_dir.glob("nwm_chrtout_*.nc")))
     inflow = (ds["qSfcLatRunoff"] + ds["qBucket"]).to_pandas()
-    to_cat = xw.set_index("nwm_feature_id").loc[inflow.columns, "cat_id"].values
-    per_cat = inflow.T.groupby(to_cat).sum().T
+    # crosswalk weights split an NWM reach shared by several flowpaths (see fetch_nwm.py);
+    # older crosswalks without the column count every reach once
+    w = xw.assign(weight=xw["weight"] if "weight" in xw else 1.0)
+    w = w[w["nwm_feature_id"].isin(inflow.columns)]
+    mat = w.pivot_table(index="nwm_feature_id", columns="cat_id", values="weight", aggfunc="sum", fill_value=0.0)
+    per_cat = inflow[mat.index] @ mat
     return per_cat.reindex(index=idx, columns=cats).to_numpy()
 
 
