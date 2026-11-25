@@ -380,6 +380,20 @@ def load_land(nwm_dir: Path, cats) -> xr.Dataset:
     return xr.open_dataset(next(nwm_dir.glob("nwm_ldasout_*.nc"))).sel(cat_id=list(cats))
 
 
+def load_precip(basin: Path, cats, idx: pd.DatetimeIndex) -> np.ndarray:
+    """AORC precipitation (mm) per catchment over the hourly steps ending at idx[1:], i.e. the
+    forcing rows stamped idx[0] .. idx[-2] (a forcing row at t drives the step t -> t+1h)."""
+    f = xr.open_dataset(basin / "forcings" / "forcings.nc")
+    ids = [str(i) for i in f["ids"].values]
+    t = pd.to_datetime(f["Time"].isel({f["Time"].dims[0]: 0}).values, unit="s")
+    rows = (t >= idx[0]) & (t < idx[-1])
+    if rows.sum() != len(idx) - 1:
+        sys.exit(f"forcing covers {rows.sum()} of the {len(idx) - 1} scoring steps")
+    p = f["APCP_surface"].values[:, rows].sum(axis=1)  # kg/m^2 per step = mm
+    pos = {c: i for i, c in enumerate(ids)}
+    return np.array([p[pos[c]] for c in cats], dtype=float)
+
+
 def kge_et(kge: np.ndarray, et_ratio: np.ndarray, weight: float, tolerance: float = 0.0) -> np.ndarray:
     """Flow KGE combined with an ET volume term, on KGE's scale: 1 - sqrt((1-KGE)^2 + (w*e)^2),
     e = max(0, |r - 1| - tolerance), r = simulated / NWM ET over the scoring window. ET within
@@ -443,7 +457,14 @@ def main():
     fixed = load_fixed(ROOT / rc["fixed_params"], cats, space.columns()) if "fixed_params" in rc else None
     target = rc.get("target", "flow")
     objective = rc.get("objective", "kge")
-    out_vars = {"flow": ["Q_OUT"] + (["ACTUAL_ET"] if objective == "kge_et" else []), "swe": ["SNEQV"]}[target]
+    # et_scope "cfe" scores CFE ACTUAL_ET alone (stages 2-2c); "total" adds what Noah removes before
+    # CFE sees the water (canopy evaporation, sublimation): P - QINSUR - dSWE + CFE ET, which is
+    # what NWM's ET counts (found in stage 2c: CFE-only ET hid ~61 mm/yr at Greenbrier).
+    et_scope = rc.get("et_scope", "cfe")
+    if et_scope not in ("cfe", "total"):
+        sys.exit(f"et_scope must be 'cfe' or 'total', not {et_scope!r}")
+    et_vars = ["ACTUAL_ET"] + (["QINSUR", "SNEQV"] if et_scope == "total" else [])
+    out_vars = {"flow": ["Q_OUT"] + (et_vars if objective == "kge_et" else []), "swe": ["SNEQV"]}[target]
     # Don't simulate past the scoring window: the model runs forward in time, so years after
     # score_end can't change the score. With WY2020-21 held out this cuts each iteration ~36%
     # (profiling experiment E). Evaluation (evaluate.py) uses the template's full period.
@@ -485,6 +506,8 @@ def main():
             et_win = land["ET_3h"].sel(time=slice(idx[0] + pd.Timedelta("1s"), idx[-1]))
             et_obs = et_win.sum("time").values  # mm over the window
             et_weight = float(rc.get("et_weight", 1.0))
+            if et_scope == "total":
+                p_win = load_precip(basin, cats, idx)  # mm over the same steps as the ET sums
     if np.isnan(obs).any():
         sys.exit("NWM target has gaps in the scoring window")
 
@@ -526,7 +549,15 @@ def main():
         if objective == "kge_et":
             # CFE ACTUAL_ET is metres per (hourly) step; sum the steps ending in the window
             et_sim = read_var(work, cats, "ACTUAL_ET", idx[1:], engine).sum(0) * 1000.0
-            extra = {"flow_kge": f, "et_ratio": et_sim / et_obs}
+            extra = {"flow_kge": f}
+            if et_scope == "total":
+                # Noah QINSUR is m/s (hourly steps); SNEQV is mm. Same steps as ACTUAL_ET.
+                qinsur = read_var(work, cats, "QINSUR", idx[1:], engine).sum(0) * 3600 * 1000.0
+                swe = read_var(work, cats, "SNEQV", idx[[0, -1]], engine)
+                noah_loss = p_win - qinsur - (swe[1] - swe[0])
+                extra["et_noah_mm"] = noah_loss
+                et_sim = et_sim + noah_loss
+            extra["et_ratio"] = et_sim / et_obs
             f = kge_et(f, extra["et_ratio"], et_weight, float(rc.get("et_tolerance", 0.0)))
         t_read = time.time() - t0
 

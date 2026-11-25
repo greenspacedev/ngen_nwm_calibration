@@ -73,7 +73,10 @@ rust/
   cfe-core/    params, derived params, state, step(); no I/O; no allocation in step(); f64
   cfe-calib/   batch runner + DDS + objectives + CLI
     - reads the same TOML config schema as scripts/calibrate.py
-      (target, objective kge | kge_et, et_weight, et_tolerance, ranges incl. log, init_from, fixed)
+      (target, objective kge | kge_et, et_weight, et_tolerance, et_scope, ranges incl. log, init_from, fixed)
+    - et_scope = "total" adds Noah's losses to CFE ET: P - QINSUR - dSWE over the scoring window.
+      These come from the forcing and the saved Noah outputs, so they are constant per catchment and
+      can be computed once before the DDS loop (see calibrate.py load_precip / kge_et)
     - rayon over catchments; per catchment the DDS loop runs sequentially in memory
     - objectives computed while streaming (sums, squares, cross-products, ET totals), so no
       time × catchment × candidate output array is stored
@@ -160,13 +163,13 @@ These run in parallel with the kernel work and are needed for a VPU run:
 - **Stage 1 stays on bmi-driver** (~1,000–1,400 core-hours at CONUS). That's acceptable. A Noah port
   remains out of scope unless measurements say otherwise (see the 2026-11-23 review of the Rust plan).
 
-## 10. Decisions for Will
+## 10. Decisions (settled by Will, 2026-11-25)
 
-1. Location: `rust/` in this repo (recommended), or a separate repo.
-2. Rust CLI first (recommended), or Python bindings first.
-3. Include the PET multiplier in version 1 (recommended; default 1.0 keeps equivalence).
-4. `max_gw_storage` quirk: replicate by default with a flag to fix (recommended), or fix outright.
-5. First VPU for the scale-up run.
+1. Location: `rust/` in this repo.
+2. Interface: a Rust CLI first. Python bindings only if measurements later justify them.
+3. The PET multiplier is in version 1, with a default of 1.0 so the kernel stays equivalent to C CFE.
+4. `max_gw_storage` quirk: replicate it by default, with a flag that enables the fix.
+5. First VPU for the scale-up run: VPU 16 (Great Basin; contains the Provo test basin, gage 10154200).
 
 ## 11. Handoff to the implementing agent
 
@@ -207,8 +210,7 @@ repo: Will's preferences, sharing the laptop with another Claude account, projec
 - Report results honestly: if bit-for-bit fails, report the first differing step and variable rather
   than loosening the tolerance quietly.
 
-**Decisions in section 10:** use the answers Will gives at handoff. If none are given, use the
-recommended option for each and note that in the first commit.
+**Decisions in section 10:** settled; follow them as written.
 
 **Done when:** phases 0–3 meet their acceptance criteria in section 6. The agent reports per-catchment
 timing on the laptop and leaves the phase 4–5 VM steps as a checklist.
