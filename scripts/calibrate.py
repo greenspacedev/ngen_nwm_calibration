@@ -362,6 +362,13 @@ def load_target(nwm_dir: Path, cats, idx: pd.DatetimeIndex) -> np.ndarray:
     w = w[w["nwm_feature_id"].isin(inflow.columns)]
     mat = w.pivot_table(index="nwm_feature_id", columns="cat_id", values="weight", aggfunc="sum", fill_value=0.0)
     per_cat = pd.DataFrame(inflow[mat.index].to_numpy() @ mat.to_numpy(), index=inflow.index, columns=mat.columns)
+    # Optional budget-scaled targets (experimental, branch budget-scaled-targets): a folder made by
+    # scale_targets.py holds target_scale.csv, one volume factor per catchment. Plain NWM folders
+    # don't have it, so their targets are unchanged.
+    scale = nwm_dir / "target_scale.csv"
+    if scale.exists():
+        k = pd.read_csv(scale, index_col="cat_id")["factor"]
+        per_cat = per_cat * k.reindex(per_cat.columns).fillna(1.0).to_numpy()
     return per_cat.reindex(index=idx, columns=cats).to_numpy()
 
 
