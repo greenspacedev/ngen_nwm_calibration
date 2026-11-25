@@ -383,13 +383,13 @@ def load_land(nwm_dir: Path, cats) -> xr.Dataset:
 def load_precip(basin: Path, cats, idx: pd.DatetimeIndex) -> np.ndarray:
     """AORC precipitation (mm) per catchment over the hourly steps ending at idx[1:], i.e. the
     forcing rows stamped idx[0] .. idx[-2] (a forcing row at t drives the step t -> t+1h)."""
-    f = xr.open_dataset(basin / "forcings" / "forcings.nc")
-    ids = [str(i) for i in f["ids"].values]
-    t = pd.to_datetime(f["Time"].isel({f["Time"].dims[0]: 0}).values, unit="s")
-    rows = (t >= idx[0]) & (t < idx[-1])
-    if rows.sum() != len(idx) - 1:
-        sys.exit(f"forcing covers {rows.sum()} of the {len(idx) - 1} scoring steps")
-    p = f["APCP_surface"].values[:, rows].sum(axis=1)  # kg/m^2 per step = mm
+    with xr.open_dataset(basin / "forcings" / "forcings.nc") as f:
+        ids = [str(i) for i in f["ids"].values]
+        t = pd.to_datetime(f["Time"].isel({f["Time"].dims[0]: 0}).values, unit="s")
+        rows = (t >= idx[0]) & (t < idx[-1])
+        if rows.sum() != len(idx) - 1:
+            sys.exit(f"forcing covers {rows.sum()} of the {len(idx) - 1} scoring steps")
+        p = f["APCP_surface"].values[:, rows].sum(axis=1)  # kg/m^2 per step = mm
     pos = {c: i for i, c in enumerate(ids)}
     return np.array([p[pos[c]] for c in cats], dtype=float)
 
