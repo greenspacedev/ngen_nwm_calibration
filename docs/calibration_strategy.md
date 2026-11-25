@@ -13,6 +13,7 @@ Goal: one parameter set per NextGen catchment (~800k) so that Noah-OWP-Modular +
 
 | Date | Change |
 |---|---|
+| 2026-11-25 | Arid test basin Susie Ck NV run [E: `results/basins/10321590.json`]: calibrated catchment KGE 0.26 calib / −0.36 held-out; NWM vs USGS −0.36 held-out. Arid needs a separate strategy (open question 8). Open question 12 added: other basin classes to expect. Option (b) budget-scaled targets tested on Greenbrier (branch `budget-scaled-targets`, `results/target_budget/budget_scaled_03180500.md`): held-out 0.71 with ET 1.06× vs scaled targets, but 0.17 vs NWM per catchment; basin-total inflow parity unchanged (0.79 vs 0.82). |
 | 2026-11-25 | **NWM targets don't close the water budget per catchment** [E: `results/target_budget/summary.md`]. Basin-wide P − ET − Q is 2.5–6.5% of P, but per catchment it is far off where NWM surface runoff dominates (Greenbrier: 52/58 catchments more than 10 points off; Vermont 22/30). Cause: NWM routes overland flow on its 250 m terrain grid, so a reach's `qSfcLatRunoff` drains a different area than its NHD catchment (residual vs surface depth r = −1.00 at Greenbrier). The crosswalk geometry is correct. Catchments that pass score higher held-out flow KGE in all six basins, and there two-stage matches NWM ET at 0 to −0.04 flow KGE: **most of the ET-vs-flow trade-off was the targets, not CFE structure.** New QA column `flag_budget` (`scripts/check_budget.py`), not yet an exclusion rule. Options (a) group catchments, (b) budget-scaled targets (experimental branch `budget-scaled-targets`), (c) fallback: advisor decision. |
 | 2026-11-25 | Total-ET objective (`et_scope = "total"`: P − QINSUR − ΔSWE + CFE ET) tested as stage 2d on Greenbrier [E: `results/target_budget/summary.md` §1]: total ET 1.32 → 1.23× NWM, held-out flow KGE 0.628 → 0.572. Not rolled out to six basins; explained by the target budget finding above. |
 | 2026-11-25 | Rust CFE plan decisions settled (`docs/cfe_rust_plan.md` §10): `rust/` here, CLI first, PET multiplier in v1, `max_gw_storage` quirk replicated with a fix flag, VPU 16 first. Arid test basin chosen: Susie Ck at Carlin NV (10321590; 67 catchments, 23 mm/yr runoff, 31% zero-flow days); pipeline running. |
@@ -91,7 +92,7 @@ Thresholds are first guesses. We should tune them on the VPU.
 | Mixed snow/rain | 50-150 mm | Black R VT | stage 1 likely (VT melts out 18 days early); baseflow emphasis |
 | Rain, humid | < 50 mm, ET/P < 0.6 | Sipsey AL, Greenbrier WV, Chehalis WA | no stage 1; routing check if flashy |
 | Flat / agricultural | low slope + high crop fraction | Robinson Ck IL | CFE structure may be the limit (41% of gap closed); low-flow term |
-| Arid / ephemeral | runoff ratio < ~0.1 or ET/P > 0.85 | none tested | KGE is unstable near zero flow; needs a different objective (see 4) |
+| Arid / ephemeral | runoff ratio < ~0.1 or ET/P > 0.85 | Susie Ck NV (10321590) | **Standard approach fails** [E: `results/basins/10321590.json`]: held-out catchment KGE −0.36, and NWM itself is −0.36 vs USGS. Needs its own strategy (TBD) |
 
 ### Reuse screening per class instead of re-screening every catchment [P]
 
@@ -192,6 +193,7 @@ Regionalization for uncalibratable or ungauged catchments [P]:
 10. **ET vs flow trade-off:** how much flow KGE are we willing to give up for ET that matches NWM? This sets `et_weight` / `et_tolerance` in production.
 6. **Weak basins:** for Vermont (0.57) and Illinois (41% of gap closed), is a lower acceptance bar OK, or is CFE structure (no tile drainage, simple GW bucket) something to raise upstream?
 7. **Record length:** can we afford 10+ years for calibration/validation at CONUS (storage and time roughly double)?
-8. **Arid West:** no test basin yet. Add one (e.g. an ephemeral Southwest basin) before the VPU run?
+8. **Arid strategy (needed):** Susie Ck shows plain KGE calibration to NWM fails where flow is mostly zero, and NWM is itself poor there (−0.36 vs USGS held-out). Options to weigh: volume/timing objectives, flow-duration or signature targets, USGS where NWM is poor, or regionalization only. Decide before VPU 16, which is largely arid.
+12. **Other classes:** which other basin classes should we expect at VPU/CONUS scale beyond the five drafted (snow, mixed, humid rain, flat/ag, arid)? Candidates to check: karst, lake/wetland-dominated, urban/impervious, glacier-fed, regulated/irrigated, coastal/tidal. Each needs a test basin or a fallback rule.
 11. **Targets that don't close the budget:** NWM's per-catchment surface runoff comes from its 250 m routing grid, not the catchment. Do we (a) calibrate groups of catchments, (b) rescale target volumes so each catchment's budget closes (not pure NWM output), or (c) keep NWM's targets and send failing catchments to the fallback? [E: `results/target_budget/summary.md`]
 9. **Acceptance thresholds:** who sets them? Class-specific or a single CONUS number?
