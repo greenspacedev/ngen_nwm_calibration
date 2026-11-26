@@ -163,13 +163,20 @@ def main():
     means.to_netcdf(out)
     print(f"wrote {out}")
 
-    area = divides.set_index("divide_id")["areasqkm"]
+    check = land_check(means, w, divides.set_index("divide_id")["areasqkm"], a.start, a.end)
+    check.to_csv(a.out_dir / "land_check.csv")
+    print(check.describe().round(2).T.to_string())
+
+
+def land_check(means: xr.Dataset, w: pd.DataFrame, area: pd.Series, start: str, end: str) -> pd.DataFrame:
+    """Per catchment: area, cells touched, weight coverage, valid fraction, WY peak SWE, ET and melt per year."""
+    cover = w.groupby("cat_id").frac_of_cat.sum()
     check = pd.DataFrame({"area_km2": area})
     check["cells"] = w.groupby("cat_id").size()
     check["coverage"] = cover
     if "valid_weight_min" in means:
         check["valid_weight_min"] = means["valid_weight_min"].to_pandas()
-    years = (pd.Timestamp(a.end) - pd.Timestamp(a.start)).days / 365.25
+    years = (pd.Timestamp(end) - pd.Timestamp(start)).days / 365.25
     if "SNEQV" in means:
         swe = means["SNEQV"].to_pandas()
         wy = swe.index.year + (swe.index.month >= 10)
@@ -180,8 +187,7 @@ def main():
     for v, name in [("ET_3h", "et_mm_yr"), ("MELT_3h", "melt_mm_yr")]:
         if v in means:
             check[name] = means[v].sum("time").to_pandas() / years
-    check.to_csv(a.out_dir / "land_check.csv")
-    print(check.describe().round(2).T.to_string())
+    return check
 
 
 if __name__ == "__main__":
