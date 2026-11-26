@@ -231,7 +231,7 @@ semantics: `rust/validation/REFERENCE.md`; decisions taken overnight, and how to
 
 - [ ] **Noah-only pass.** Drop CFE from the realization (SLOTH + Noah only) and keep
       `output_variables = ["QINSUR", "EVAPOTRANS", "SNEQV"]` with `output_format = "f64"`.
-      - This needs the bmi-driver fork's `f64-output` branch (86d6b46, local only) pushed and an
+      - This needs the bmi-driver fork's `f64-output` branch (86d6b46, pushed 2026-11-26) and an
         image built from it. Decide whether f64 output goes into the production image or stays a
         separate tag.
       - Check that the Noah-only QINSUR/EVAPOTRANS are bit-identical to the coupled run's (compare
@@ -249,9 +249,10 @@ semantics: `rust/validation/REFERENCE.md`; decisions taken overnight, and how to
 - [ ] **Noah parameters.** The bundle records the config's `fixed_params`, and `calibrate` refuses
       a mismatch. For two-stage runs, make the stage-2 bundle from a Noah pass with the stage-1
       `best_params.csv`.
-- [ ] **GW quirk check.** VPU 16 `.ini` files with `max_gw_storage > 0.2 m` would trigger the
+- [x] **GW quirk check.** VPU 16 `.ini` files with `max_gw_storage > 0.2 m` would trigger the
       upward-percolation quirk at the 0.01 m lower bound. `cfe-calib calibrate` logs a WARNING with
-      the count. Decide between `--fix-gw-init` and a higher lower bound once the VPU data exist.
+      the count. Decided (Will, 2026-11-26): keep the C behaviour as the default, with the warning;
+      `--fix-gw-init` stays available.
 - [ ] **Done when:** one basin runs end to end from raw inputs (Noah pass → bundle → calibrate →
       `evaluate.py`).
 

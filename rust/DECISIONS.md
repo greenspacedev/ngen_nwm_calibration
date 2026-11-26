@@ -4,6 +4,9 @@ Calls made without Will's input (he authorized working through phases 2–3 over
 2026-11-25 and asked for every judgment call to be logged and easy to revert). Newest last. Each
 entry says what was decided, why, and how to undo it.
 
+**Status: all approved by Will on 2026-11-26**, including keeping the C groundwater behaviour as the
+default with the warning (decision 3).
+
 | # | Phase | Decision | Why | How to revert |
 |---|---|---|---|---|
 | 1 | 0 | Golden data come from a rebuilt bmi-driver with a lossless `output_format = "f64"` (fork branch `f64-output` @ 86d6b46, image `ngiab-bmidriver-fork:f64-86d6b46`). Approved by Will. | All existing binary writers are f32. | n/a |
