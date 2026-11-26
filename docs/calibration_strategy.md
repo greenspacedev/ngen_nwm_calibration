@@ -13,6 +13,7 @@ Goal: one parameter set per NextGen catchment (~800k) so that Noah-OWP-Modular +
 
 | Date | Change |
 |---|---|
+| 2026-11-26 | Rust CFE kernel phases 0–3 done (branch `cfe-rust`, `results/cfe_rust/README.md`). Bit-for-bit with C CFE on 11,925 golden catchment-runs. Python objectives replayed within 1e-10. Stage 2 with the Rust DDS at parity with calibrate.py on the six basins. Measured 0.67 core-ms per catchment-iteration on the laptop, vs ~130 ms per iteration in bmi-driver. |
 | 2026-11-24 | First draft (flowchart, classes, parameters, objectives, scaling, open questions). |
 | 2026-11-24 | PET multiplier tested on Greenbrier (stage 2c) [E: `results/two_stage/summary.md`]: held-out flow KGE 0.58 → 0.63, ET unchanged (1.24×). Found that the ET objective compares CFE ET only, missing Noah's ~61 mm/yr canopy evaporation and sublimation, which NWM's ET includes: total model ET is ~25% high. Next: score total ET. |
 | 2026-11-24 | Stage 2b results [E: `results/two_stage/summary.md`]. Warm start + 500 iterations + ±10% ET band recovers all of the flow loss at Provo (held-out 0.84 vs flow-only 0.82) and half at Chehalis (0.81 vs 0.85), with ET 0.79 and 1.10 of NWM. Greenbrier is unchanged (0.58, ET 1.26): structural, and the PET-multiplier test case. Warm start and the ET band are the working stage-2 settings. **The iteration count is NOT settled**: 500 costs 2.5× today's stage 2. Decide after timing on the VM with the Rust CFE kernel and the other speedups (Will, 2026-11-24). |

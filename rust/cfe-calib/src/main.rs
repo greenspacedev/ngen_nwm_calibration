@@ -1,7 +1,9 @@
 //! cfe-calib: CFE calibration kernel CLI.
 //!
-//!   replay  re-score every candidate of a calibrate.py history.csv and compare with its scores
-//!   bench   throughput: N random candidates per catchment, catchments in parallel
+//!   calibrate  per-catchment DDS from a calibrate.py TOML config, writing calibrate.py's run files
+//!   score      score a best_params.csv over any window (e.g. held-out years), per catchment
+//!   replay     re-score every candidate of a calibrate.py history.csv and compare with its scores
+//!   bench      throughput: N random candidates per catchment, catchments in parallel
 
 use cfe_calib::bundle::Bundle;
 use cfe_calib::objective::{Prepared, Scorer, Scores};
@@ -22,6 +24,58 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// Calibrate every catchment of a bundle with DDS, using a calibrate.py TOML config
+    /// (objective, et_*, iterations, seed, dds_r, init_from, fixed_params, [params.CFE]).
+    /// Writes runs/<name>/ like calibrate.py; run from the repo root.
+    Calibrate {
+        config: PathBuf,
+        #[arg(long)]
+        bundle: PathBuf,
+        /// run folder name under --out-root (default: <config stem>_rust_seed<seed>)
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, default_value = "runs")]
+        out_root: PathBuf,
+        /// repo root, for relative paths in the config (init_from, fixed_params, basin)
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// override [run].iterations
+        #[arg(long)]
+        iterations: Option<usize>,
+        /// override [run].seed
+        #[arg(long)]
+        seed: Option<u64>,
+        /// continue runs/<name> from its checkpoint blocks
+        #[arg(long)]
+        resume: bool,
+        /// initial GW storage from the calibrated max_gw_storage (C keeps the .ini max)
+        #[arg(long)]
+        fix_gw_init: bool,
+        /// catchments per checkpoint block
+        #[arg(long, default_value_t = 512)]
+        block: usize,
+        #[arg(long, default_value_t = 0)]
+        threads: usize,
+    },
+    /// Score a best_params.csv (CFE.* columns) over a window, per catchment: flow KGE, CFE ET /
+    /// NWM ET, and the config's objective. Writes CSV to stdout or --out.
+    Score {
+        #[arg(long)]
+        bundle: PathBuf,
+        #[arg(long)]
+        config: PathBuf,
+        #[arg(long)]
+        params: PathBuf,
+        /// window start and end (inclusive), e.g. "2019-10-01" "2021-09-30 23:00"
+        #[arg(long)]
+        start: String,
+        #[arg(long)]
+        end: String,
+        #[arg(long)]
+        fix_gw_init: bool,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// Re-score every row of a calibrate.py history.csv with the kernel and compare kge,
     /// flow_kge, et_ratio (and et_noah_mm) with the Python values.
     Replay {
@@ -90,7 +144,7 @@ fn replay(bundle: PathBuf, config: PathBuf, history: PathBuf, csv: bool, tol: f6
     let run = cfg.get("run").ok_or("config has no [run]")?;
     let mut scorer = Scorer::new(objective_from_run(run)?, &b);
     scorer.csv_emulation = csv;
-    let prep: Vec<Prepared> = b.catchments.iter().map(|c| scorer.prepare(c)).collect();
+    let prep: Vec<Prepared> = b.catchments.iter().map(|c| scorer.prepare(c)).collect::<Result<_, _>>()?;
 
     let text = std::fs::read_to_string(&history).map_err(|e| format!("{}: {e}", history.display()))?;
     let mut lines = text.lines();
@@ -197,7 +251,7 @@ fn bench(bundle: PathBuf, config: PathBuf, n: usize, seed: u64) -> Result<(), St
         .par_iter()
         .enumerate()
         .map(|(i, c)| {
-            let prep = scorer.prepare(c);
+            let prep = scorer.prepare(c).expect("prepare");
             let mut rng = Rng(seed ^ (i as u64).wrapping_mul(0x9E3779B97F4A7C15));
             let mut p = Params::from_config(&c.cfg);
             let mut model = Cfe::new(&c.cfg, &p, Options::default());
@@ -235,12 +289,88 @@ fn bench(bundle: PathBuf, config: PathBuf, n: usize, seed: u64) -> Result<(), St
     Ok(())
 }
 
+fn score(bundle: PathBuf, config: PathBuf, params: PathBuf, start: &str, end: &str, fix: bool, out: Option<PathBuf>) -> Result<(), String> {
+    let b = Bundle::load(&bundle)?;
+    let cfg = read_config(&config)?;
+    let objective = objective_from_run(cfg.get("run").ok_or("config has no [run]")?)?;
+    let scorer = Scorer::with_window(objective, &b, b.step_of(start)?, b.step_of(end)?)?;
+    let text = std::fs::read_to_string(&params).map_err(|e| format!("{}: {e}", params.display()))?;
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().ok_or("empty params")?.split(',').collect();
+    let ci = header.iter().position(|h| *h == "cat_id").ok_or("no cat_id")?;
+    let mut by_cat = std::collections::HashMap::new();
+    for l in lines {
+        let f: Vec<&str> = l.split(',').collect();
+        by_cat.insert(f[ci].to_string(), f.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    }
+    let opt = Options { fix_gw_init: fix };
+    let rows: Vec<Result<String, String>> = b
+        .catchments
+        .par_iter()
+        .map(|c| {
+            let mut p = Params::from_config(&c.cfg);
+            for (k, v) in &b.template_cfe_params {
+                p.set_param(param_for_key(k)?, *v);
+            }
+            let f = by_cat.get(&c.id).ok_or_else(|| format!("{}: not in {}", c.id, params.display()))?;
+            for (i, h) in header.iter().enumerate() {
+                if let Some(k) = h.strip_prefix("CFE.") {
+                    if let Ok(v) = f[i].parse::<f64>() {
+                        if v.is_finite() {
+                            p.set_param(param_for_key(k)?, v);
+                        }
+                    }
+                }
+            }
+            let prep = scorer.prepare(c)?;
+            let mut m = Cfe::new(&c.cfg, &p, opt);
+            let s = scorer.evaluate(c, &prep, &p, opt, &mut m);
+            // ET ratio of CFE alone, whatever the objective's scope
+            let mut m2 = Cfe::new(&c.cfg, &p, opt);
+            let s_cfe = cfe_calib::objective::Scorer::with_window(
+                cfe_calib::objective::Objective::KgeEt { weight: 1.0, tolerance: 0.0, scope: cfe_calib::objective::EtScope::Cfe },
+                &b, scorer.k0, scorer.k1,
+            )?
+            .evaluate(c, &prep, &p, opt, &mut m2);
+            Ok(format!(
+                "{},{},{},{},{}",
+                c.id,
+                cfe_calib::run::py_float(s.flow_kge),
+                cfe_calib::run::py_float(s_cfe.et_ratio),
+                cfe_calib::run::py_float(s.score),
+                cfe_calib::run::py_float(prep.et_obs_mm)
+            ))
+        })
+        .collect();
+    let mut csv = String::from("cat_id,kge,et_ratio_cfe,score,et_nwm_mm\n");
+    for r in rows {
+        csv.push_str(&r?);
+        csv.push('\n');
+    }
+    match out {
+        Some(p) => std::fs::write(&p, csv).map_err(|e| format!("{}: {e}", p.display())),
+        None => {
+            print!("{csv}");
+            Ok(())
+        }
+    }
+}
+
 fn main() {
     let cli = Cli::parse();
     let res = match cli.cmd {
         Cmd::Replay { bundle, config, history, csv_emulation, tol, threads } => {
             pool(threads);
             replay(bundle, config, history, csv_emulation, tol).map(|ok| if !ok { std::process::exit(1) })
+        }
+        Cmd::Calibrate { config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, threads } => {
+            pool(threads);
+            cfe_calib::run::calibrate(cfe_calib::run::RunArgs {
+                config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block,
+            })
+        }
+        Cmd::Score { bundle, config, params, start, end, fix_gw_init, out } => {
+            score(bundle, config, params, &start, &end, fix_gw_init, out)
         }
         Cmd::Bench { bundle, config, candidates, threads, seed } => {
             pool(threads);

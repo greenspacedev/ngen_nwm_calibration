@@ -140,6 +140,10 @@ returns. Phase 5 is the first thing to run once it's up.
   ≥ 10× for stage 2 before counting the Noah run it skips.
 - Stage 2 for one VPU (20k catchments × 200 iterations) at 10 ms is ~11 core-hours: under 30 minutes on 24 vCPU.
 - Measure on the laptop in phase 2 and on the VM in phase 5, and update section 1 and the strategy doc.
+- **Measured on the laptop (2026-11-26, phase 2):** 0.67 core-ms per catchment-iteration (3 simulated
+  years, `kge_et`, single thread), 8,545 catchment-iterations/s on 12 threads (6 cores). That is
+  ~15× under the 10 ms target. At that rate, stage 2 for one VPU (20k × 200) is ~1 core-hour, and
+  for CONUS (800k × 200) ~30 core-hours, plus the one-time Noah pass. VM numbers: phase 5.
 
 ## 8. Ready-on-VM checklist (beyond the kernel)
 
@@ -216,3 +220,51 @@ repo: Will's preferences, sharing the laptop with another Claude account, projec
 
 **Done when:** phases 0–3 meet their acceptance criteria in section 6. The agent reports per-catchment
 timing on the laptop and leaves the phase 4–5 VM steps as a checklist.
+
+## 12. Status (2026-11-26) and the phase 4–5 checklist
+
+Phases 0–3 are done on branch `cfe-rust`. Results: `results/cfe_rust/README.md`; reference
+semantics: `rust/validation/REFERENCE.md`; decisions taken overnight, and how to revert each:
+`rust/DECISIONS.md`.
+
+### Phase 4: per-VPU data path (checklist)
+
+- [ ] **Noah-only pass.** Drop CFE from the realization (SLOTH + Noah only) and keep
+      `output_variables = ["QINSUR", "EVAPOTRANS", "SNEQV"]` with `output_format = "f64"`.
+      - This needs the bmi-driver fork's `f64-output` branch (86d6b46, local only) pushed and an
+        image built from it. Decide whether f64 output goes into the production image or stays a
+        separate tag.
+      - Check that the Noah-only QINSUR/EVAPOTRANS are bit-identical to the coupled run's (compare
+        with `runs/golden_cfe_v1/*/baseline/run`). They should be: bmi-driver runs Noah over the
+        whole period before CFE.
+- [ ] **Bundles from the Noah pass.** `rust/validation/make_bundle.py <config> <noah_dir> <out>`
+      already takes any Noah output folder.
+      - At VPU scale, write one bundle per catchment block: 20k catchments × 43,825 steps × 6 f64
+        series is ~42 GB, so use ~2,000 catchments per bundle (~4 GB).
+      - `cfe-calib calibrate` runs one bundle per call and checkpoints per catchment block.
+      - Optionally store only up to `score_end` for calibration.
+- [ ] **VPU targets.** Build a VPU crosswalk and do chunk-aligned bulk pulls of NWM CHRTOUT
+      (flow) and LDASOUT (ET). `load_target` / `load_land` should then read the VPU files; the
+      bundle format doesn't change.
+- [ ] **Noah parameters.** The bundle records the config's `fixed_params`, and `calibrate` refuses
+      a mismatch. For two-stage runs, make the stage-2 bundle from a Noah pass with the stage-1
+      `best_params.csv`.
+- [ ] **GW quirk check.** VPU 16 `.ini` files with `max_gw_storage > 0.2 m` would trigger the
+      upward-percolation quirk at the 0.01 m lower bound. `cfe-calib calibrate` logs a WARNING with
+      the count. Decide between `--fix-gw-init` and a higher lower bound once the VPU data exist.
+- [ ] **Done when:** one basin runs end to end from raw inputs (Noah pass → bundle → calibrate →
+      `evaluate.py`).
+
+### Phase 5: VM packaging (checklist)
+
+- [ ] Build `cfe-calib` against glibc, not static musl: musl's libm would change the bits. Build
+      inside the Rocky 9 image (`cargo build --release -p cfe-calib`, Rust 1.97 works; see
+      `rust/README.md`) and copy the binary, or build on the VM.
+- [ ] Rerun `cargo test --release --workspace` and the `golden` binary on the VM. Both must pass
+      bit for bit, which verifies the VM's libm.
+- [ ] Add a `vm-setup/README.md` step: install rustup user-local, build, run the tests.
+- [ ] Benchmark on the 24 vCPU VM with `cfe-calib bench --bundle <bundle> --config <cfg>
+      --candidates 200` at 1, 12 and 24 threads. Record the result in sections 1 and 7 and in the
+      strategy doc.
+- [ ] Then the VPU 16 run: stage 1 on bmi-driver, Noah pass, bundles, `cfe-calib calibrate` per
+      bundle, `evaluate.py` on held-out years.

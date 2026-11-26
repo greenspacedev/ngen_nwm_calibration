@@ -1,6 +1,7 @@
-//! Input bundle (format `cfe-bundle-1`, written by `rust/validation/make_bundle.py`): per catchment
-//! the CFE `.ini`, Noah's QINSUR / EVAPOTRANS / SNEQV series (f64), the NWM flow target over the
-//! scoring window, and window sums of NWM ET and AORC precipitation.
+//! Input bundle (format `cfe-bundle-2`, written by `rust/validation/make_bundle.py`): per catchment
+//! the CFE `.ini`, Noah's QINSUR / EVAPOTRANS / SNEQV series, the NWM flow target, NWM ET and AORC
+//! precipitation per step (all f64), and the calibration window's ET and precipitation sums as
+//! calibrate.py computes them.
 
 use cfe_core::CfeConfig;
 use serde_json::Value;
@@ -17,11 +18,15 @@ pub struct Catchment {
     pub evapotrans: Vec<f64>,
     /// Noah SNEQV [mm]
     pub sneqv: Vec<f64>,
-    /// NWM qSfcLatRunoff + qBucket [m3/s] at steps k0..=k1
+    /// NWM qSfcLatRunoff + qBucket [m3/s] at each step's time (NaN where missing)
     pub obs: Vec<f64>,
-    /// NWM ET over the steps ending in the window, (score_start, score_end] [mm]
+    /// NWM ET_3h [mm] at the step of its valid time, 0 elsewhere
+    pub et_nwm: Vec<f64>,
+    /// AORC precipitation [mm] of the forcing row at each step's time
+    pub precip: Vec<f64>,
+    /// NWM ET over the calibration window's steps (score_start, score_end] [mm], from calibrate.py
     pub et_obs_mm: f64,
-    /// AORC precipitation over the same steps [mm]
+    /// AORC precipitation over the same steps [mm], from calibrate.py `load_precip`
     pub p_win_mm: f64,
 }
 
@@ -29,9 +34,14 @@ pub struct Bundle {
     pub dir: PathBuf,
     pub start_time: String,
     pub n_steps: usize,
-    /// first and last step of the scoring window (inclusive)
+    /// first and last step of the config's scoring window (inclusive)
     pub k0: usize,
     pub k1: usize,
+    /// basin folder (relative to the repo root), the template's global CFE model_params, and the
+    /// fixed_params file the Noah series were made with
+    pub basin: String,
+    pub template_cfe_params: Vec<(String, f64)>,
+    pub fixed_params: Option<String>,
     pub catchments: Vec<Catchment>,
 }
 
@@ -58,8 +68,8 @@ impl Bundle {
             &fs::read_to_string(dir.join("meta.json")).map_err(|e| format!("{}: {e}", dir.display()))?,
         )
         .map_err(|e| e.to_string())?;
-        if meta["format"] != "cfe-bundle-1" {
-            return Err(format!("{}: not a cfe-bundle-1", dir.display()));
+        if meta["format"] != "cfe-bundle-2" {
+            return Err(format!("{}: not a cfe-bundle-2 (regenerate with make_bundle.py)", dir.display()));
         }
         let get = |k: &str| meta[k].as_u64().map(|v| v as usize).ok_or_else(|| format!("meta.{k}"));
         let (n_steps, k0, k1) = (get("n_steps")?, get("k0")?, get("k1")?);
@@ -72,10 +82,9 @@ impl Bundle {
         }
         let cats = meta["catchments"].as_array().ok_or("catchments")?;
         let noah = read_f64s(&dir.join("noah.f64"))?;
-        let obs = read_f64s(&dir.join("obs.f64"))?;
-        let nw = k1 - k0 + 1;
-        if noah.len() != cats.len() * 3 * n_steps || obs.len() != cats.len() * nw {
-            return Err("noah.f64 / obs.f64 sizes don't match meta.json".into());
+        let series = read_f64s(&dir.join("series.f64"))?;
+        if noah.len() != cats.len() * 3 * n_steps || series.len() != cats.len() * 3 * n_steps {
+            return Err("noah.f64 / series.f64 sizes don't match meta.json".into());
         }
         let mut out = Vec::with_capacity(cats.len());
         for (i, c) in cats.iter().enumerate() {
@@ -90,7 +99,9 @@ impl Bundle {
                 qinsur: noah[base..base + n_steps].to_vec(),
                 evapotrans: noah[base + n_steps..base + 2 * n_steps].to_vec(),
                 sneqv: noah[base + 2 * n_steps..base + 3 * n_steps].to_vec(),
-                obs: obs[i * nw..(i + 1) * nw].to_vec(),
+                obs: series[base..base + n_steps].to_vec(),
+                et_nwm: series[base + n_steps..base + 2 * n_steps].to_vec(),
+                precip: series[base + 2 * n_steps..base + 3 * n_steps].to_vec(),
                 id,
             });
         }
@@ -100,11 +111,58 @@ impl Bundle {
             n_steps,
             k0,
             k1,
+            basin: meta["basin"].as_str().ok_or("meta.basin")?.to_string(),
+            template_cfe_params: meta["template_cfe_params"]
+                .as_object()
+                .ok_or("meta.template_cfe_params")?
+                .iter()
+                .map(|(k, v)| num(v, k).map(|x| (k.clone(), x)))
+                .collect::<Result<_, _>>()?,
+            fixed_params: meta["fixed_params"].as_str().map(String::from),
             catchments: out,
         })
     }
 
+    /// Step index of a time "YYYY-MM-DD[ HH[:MM[:SS]]]" (hourly steps from start_time).
+    pub fn step_of(&self, t: &str) -> Result<usize, String> {
+        let s = epoch_s(t)? - epoch_s(&self.start_time)?;
+        if s < 0 || s % 3600 != 0 {
+            return Err(format!("{t}: not an hourly step after {}", self.start_time));
+        }
+        Ok((s / 3600) as usize)
+    }
+
     pub fn index_of(&self, id: &str) -> Option<usize> {
         self.catchments.iter().position(|c| c.id == id)
+    }
+}
+
+/// Seconds since 1970-01-01 for "YYYY-MM-DD[ HH[:MM[:SS]]]" (UTC, proleptic Gregorian).
+pub fn epoch_s(t: &str) -> Result<i64, String> {
+    let bad = || format!("bad time {t:?}");
+    let (date, time) = t.trim().split_once(' ').unwrap_or((t.trim(), "00:00:00"));
+    let d: Vec<i64> = date.split('-').map(|x| x.parse().map_err(|_| bad())).collect::<Result<_, _>>()?;
+    let mut hms: Vec<i64> = time.split(':').map(|x| x.parse().map_err(|_| bad())).collect::<Result<_, _>>()?;
+    if d.len() != 3 || hms.is_empty() || hms.len() > 3 {
+        return Err(bad());
+    }
+    hms.resize(3, 0);
+    // days from civil (H. Hinnant)
+    let (y, m, dd) = (if d[1] <= 2 { d[0] - 1 } else { d[0] }, d[1], d[2]);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + dd - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    Ok(days * 86400 + hms[0] * 3600 + hms[1] * 60 + hms[2])
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn epoch() {
+        assert_eq!(super::epoch_s("1970-01-01").unwrap(), 0);
+        assert_eq!(super::epoch_s("2016-10-01 00:00:00").unwrap(), 1475280000);
+        assert_eq!(super::epoch_s("2019-09-30 23:00").unwrap() - super::epoch_s("2016-10-01").unwrap(), 26279 * 3600);
     }
 }
