@@ -1,0 +1,67 @@
+replay runs/stage2_02450250/history.csv (6231 rows, 31 catchments), CSV emulation: 3.64 s
+  kge         max |rust - python| = 2.391e-12  (line 4427, cat-486443: rust -2.20647491364540187e1, python -2.20647491364564097e1)
+  flow_kge    max |rust - python| = 2.391e-12  (line 4427, cat-486443: rust -2.20634586139297291e1, python -2.20634586139321200e1)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-486179: rust 1.20435474219036709e0, python 1.20435474219036709e0)
+  rows with any |difference| > 1e-10: 0 / 6231
+exit 0
+replay runs/stage2_03180500/history.csv (11658 rows, 58 catchments), CSV emulation: 7.04 s
+  kge         max |rust - python| = 5.627e-11  (line 617, cat-796427: rust -2.69148852261081515e2, python -2.69148852261137790e2)
+  flow_kge    max |rust - python| = 5.622e-11  (line 617, cat-796427: rust -2.69147813253470133e2, python -2.69147813253526351e2)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-796195: rust 1.86506465854490111e0, python 1.86506465854490111e0)
+  rows with any |difference| > 1e-10: 0 / 11658
+exit 0
+replay runs/stage2_04296000/history.csv (6030 rows, 30 catchments), CSV emulation: 3.58 s
+  kge         max |rust - python| = 1.590e-12  (line 688, cat-19586: rust -1.21381630655472339e1, python -1.21381630655488237e1)
+  flow_kge    max |rust - python| = 1.593e-12  (line 688, cat-19586: rust -1.21150046335960191e1, python -1.21150046335976125e1)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-19557: rust 1.75432589081951895e0, python 1.75432589081951895e0)
+  rows with any |difference| > 1e-10: 0 / 6030
+exit 0
+replay runs/stage2_05592050/history.csv (6834 rows, 34 catchments), CSV emulation: 4.00 s
+  kge         max |rust - python| = 4.301e-13  (line 431, cat-1071208: rust -6.91827858035663379e-1, python -6.91827858036093479e-1)
+  flow_kge    max |rust - python| = 4.354e-13  (line 431, cat-1071208: rust -6.71582218679753762e-1, python -6.71582218680189191e-1)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-1071176: rust 1.04739850363746578e0, python 1.04739850363746578e0)
+  rows with any |difference| > 1e-10: 0 / 6834
+exit 0
+replay runs/stage2_10154200/history.csv (10653 rows, 53 catchments), CSV emulation: 6.28 s
+  kge         max |rust - python| = 1.501e-13  (line 1321, cat-2863844: rust -5.30192552334595613e-1, python -5.30192552334745715e-1)
+  flow_kge    max |rust - python| = 1.532e-13  (line 1321, cat-2863844: rust -4.99907530928856092e-1, python -4.99907530929009303e-1)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-2863621: rust 1.48626899668542301e0, python 1.48626899668542301e0)
+  rows with any |difference| > 1e-10: 0 / 10653
+exit 0
+replay runs/stage2_12020000/history.csv (3819 rows, 19 catchments), CSV emulation: 2.49 s
+  kge         max |rust - python| = 6.164e-13  (line 39, cat-3051489: rust -1.26685085508545647e0, python -1.26685085508607287e0)
+  flow_kge    max |rust - python| = 6.324e-13  (line 39, cat-3051489: rust -1.20971824415839180e0, python -1.20971824415902418e0)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-3051470: rust 1.60509483816085097e0, python 1.60509483816085097e0)
+  rows with any |difference| > 1e-10: 0 / 3819
+exit 0
+replay runs/stage2b_03180500/history.csv (29058 rows, 58 catchments), CSV emulation: 18.39 s
+  kge         max |rust - python| = 3.138e-11  (line 327, cat-796427: rust -1.13668527761745565e2, python -1.13668527761776943e2)
+  flow_kge    max |rust - python| = 3.138e-11  (line 327, cat-796427: rust -1.13666195142306933e2, python -1.13666195142338310e2)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-796195: rust 1.53280238224878307e0, python 1.53280238224878307e0)
+  rows with any |difference| > 1e-10: 0 / 29058
+exit 0
+replay runs/stage2b_10154200/history.csv (26553 rows, 53 catchments), CSV emulation: 15.88 s
+  kge         max |rust - python| = 2.831e-13  (line 3852, cat-2863831: rust -4.31879979562633354e-1, python -4.31879979562916461e-1)
+  flow_kge    max |rust - python| = 2.833e-13  (line 3852, cat-2863831: rust -4.30159474069601755e-1, python -4.30159474069885084e-1)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-2863621: rust 6.70637729447523201e-1, python 6.70637729447523201e-1)
+  rows with any |difference| > 1e-10: 0 / 26553
+exit 0
+replay runs/stage2b_12020000/history.csv (9519 rows, 19 catchments), CSV emulation: 6.02 s
+  kge         max |rust - python| = 6.908e-13  (line 780, cat-3051489: rust -6.39053999018530439e-1, python -6.39053999019221219e-1)
+  flow_kge    max |rust - python| = 6.988e-13  (line 780, cat-3051489: rust -6.20143461662254536e-1, python -6.20143461662953310e-1)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-3051470: rust 1.70264268586727585e0, python 1.70264268586727585e0)
+  rows with any |difference| > 1e-10: 0 / 9519
+exit 0
+replay runs/stage2c_03180500/history.csv (29058 rows, 58 catchments), CSV emulation: 17.94 s
+  kge         max |rust - python| = 5.573e-11  (line 1429, cat-796427: rust -2.48457986217097442e2, python -2.48457986217153177e2)
+  flow_kge    max |rust - python| = 5.576e-11  (line 1429, cat-796427: rust -2.48457558645837082e2, python -2.48457558645892846e2)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-796195: rust 1.53280238224878307e0, python 1.53280238224878307e0)
+  rows with any |difference| > 1e-10: 0 / 29058
+exit 0
+replay runs/stage2d_03180500/history.csv (29058 rows, 58 catchments), CSV emulation: 17.69 s
+  kge         max |rust - python| = 5.573e-11  (line 1429, cat-796427: rust -2.48458316260272284e2, python -2.48458316260328019e2)
+  flow_kge    max |rust - python| = 5.576e-11  (line 1429, cat-796427: rust -2.48457558645837082e2, python -2.48457558645892846e2)
+  et_ratio    max |rust - python| = 0.000e0  (line 2, cat-796195: rust 1.67365841953815475e0, python 1.67365841953815475e0)
+  et_noah_mm  max |rust - python| = 0.000e0  (line 2, cat-796195: rust 1.02962874609328537e2, python 1.02962874609328537e2)
+  rows with any |difference| > 1e-10: 0 / 29058
+exit 0

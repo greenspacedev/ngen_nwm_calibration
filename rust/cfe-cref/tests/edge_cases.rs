@@ -94,7 +94,7 @@ fn diff_run_opts(
 
     let mut c = CModel::new(&path, params).unwrap_or_else(|e| panic!("{name}: {e}"));
     // the C side gets the PET multiplier applied to its input, as a coupled-input scale would
-    let evap_c: Vec<f64> = evap.iter().map(|e| e * pet_mult).collect();
+    let evap_c: Vec<f64> = evap.iter().map(|e| if pet_mult == 1.0 { *e } else { e * pet_mult + 0.0 }).collect();
     let crun = c.run(qinsur, &evap_c, &NAMES);
     assert_eq!(crun.other_prints, 0, "{name}: unexpected C printf output");
 

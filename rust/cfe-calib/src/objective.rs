@@ -1,0 +1,179 @@
+//! Objectives of scripts/calibrate.py, computed while the model runs (no stored series):
+//!
+//! - flow: sim = Q_OUT [m/h] * area_km2 * 1e6 / 3600 [m3/s] at steps k0..=k1 vs the NWM target;
+//!   KGE as `kge_matrix` (population std, r from the population covariance); non-finite -> -inf.
+//! - `kge_et`: 1 - sqrt((1 - KGE)^2 + (w * e)^2), e = max(0, |r_et - 1| - tolerance), with
+//!   r_et = (sum ACTUAL_ET over steps k0+1..=k1 * 1000 [+ Noah losses]) / NWM ET; non-finite -> -inf.
+//! - ET scope "total" adds what Noah removes before CFE sees the water over the same steps:
+//!   P - sum(QINSUR) * 3600 * 1000 - (SNEQV[k1] - SNEQV[k0]) [mm]. It depends only on Noah, so it
+//!   is computed once per catchment.
+//!
+//! The simulated mean and variance use Welford's update (no cancellation, whatever the ratio of
+//! simulated mean to spread, e.g. a sliver catchment against a whole NWM reach). The covariance
+//! uses the observed mean, known up front: cov = sum(sim * d) / n - mean(sim) * mean(d), d = obs -
+//! mean(obs), whose error grows only linearly with mean(sim) / std(sim).
+
+use crate::bundle::{Bundle, Catchment};
+use cfe_core::{Cfe, Options, Params};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum EtScope {
+    Cfe,
+    Total,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Objective {
+    Kge,
+    KgeEt { weight: f64, tolerance: f64, scope: EtScope },
+}
+
+/// Per-catchment constants of the objective, computed once.
+pub struct Prepared {
+    /// mean of the observed flow
+    mo: f64,
+    /// obs - mo at each window step
+    d: Vec<f64>,
+    /// sum of d (about 0) and the observed population standard deviation
+    sum_d: f64,
+    /// 1 / (i + 1) for the Welford update at window index i
+    inv: Vec<f64>,
+    so: f64,
+    /// Noah's losses over the ET window [mm] (0 for scope "cfe")
+    pub et_noah_mm: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Scores {
+    /// the objective (equals flow_kge for "kge")
+    pub score: f64,
+    pub flow_kge: f64,
+    /// simulated / NWM ET over the window (NaN for "kge")
+    pub et_ratio: f64,
+    pub et_noah_mm: f64,
+}
+
+/// calibrate.py `kge_et`
+pub fn kge_et(kge: f64, et_ratio: f64, weight: f64, tolerance: f64) -> f64 {
+    let e = (et_ratio - 1.0).abs() - tolerance;
+    let e = if e.is_nan() { f64::NAN } else { e.max(0.0) };
+    let f = 1.0 - ((1.0 - kge).powi(2) + (weight * e).powi(2)).sqrt();
+    if f.is_finite() {
+        f
+    } else {
+        f64::NEG_INFINITY
+    }
+}
+
+/// Round a value as bmi-driver's CSV writer prints it (`{:.9}`) and read it back. Only for
+/// replaying runs that were scored from CSV output.
+#[inline]
+pub fn csv9(v: f64) -> f64 {
+    format!("{v:.9}").parse().unwrap()
+}
+
+pub struct Scorer {
+    pub objective: Objective,
+    pub k0: usize,
+    pub k1: usize,
+    /// emulate the CSV round trip of the Python harness (replay only)
+    pub csv_emulation: bool,
+}
+
+impl Scorer {
+    pub fn new(objective: Objective, bundle: &Bundle) -> Scorer {
+        Scorer { objective, k0: bundle.k0, k1: bundle.k1, csv_emulation: false }
+    }
+
+    pub fn prepare(&self, c: &Catchment) -> Prepared {
+        let n = c.obs.len() as f64;
+        let mo = c.obs.iter().sum::<f64>() / n;
+        let d: Vec<f64> = c.obs.iter().map(|o| o - mo).collect();
+        let sum_d: f64 = d.iter().sum();
+        let var_o = d.iter().map(|x| x * x).sum::<f64>() / n - (sum_d / n) * (sum_d / n);
+        let et_noah_mm = match self.objective {
+            Objective::KgeEt { scope: EtScope::Total, .. } => {
+                let q = |v: f64| if self.csv_emulation { csv9(v) } else { v };
+                let mut s = 0.0;
+                for k in self.k0 + 1..=self.k1 {
+                    s += q(c.qinsur[k]);
+                }
+                c.p_win_mm - s * 3600.0 * 1000.0 - (q(c.sneqv[self.k1]) - q(c.sneqv[self.k0]))
+            }
+            _ => 0.0,
+        };
+        let inv = (0..c.obs.len()).map(|i| 1.0 / (i + 1) as f64).collect();
+        Prepared { mo, d, sum_d, so: var_o.max(0.0).sqrt(), inv, et_noah_mm }
+    }
+
+    /// Run CFE for one parameter set to the end of the window and score it. `model` is scratch
+    /// space reused across calls (reset here, no allocation once its buffers fit).
+    pub fn evaluate(&self, c: &Catchment, prep: &Prepared, p: &Params, opt: Options, model: &mut Cfe) -> Scores {
+        model.reset(&c.cfg, p, opt);
+        let area_factor = c.area_km2;
+        let (k0, k1) = (self.k0, self.k1);
+        let (mut mean, mut m2, mut sxd, mut et) = (0.0, 0.0, 0.0, 0.0);
+        let emu = self.csv_emulation;
+        for k in 0..k0 {
+            model.step(c.qinsur[k], c.evapotrans[k]);
+        }
+        for k in k0..=k1 {
+            let o = model.step(c.qinsur[k], c.evapotrans[k]);
+            let (q, aet) = if emu { (csv9(o.q_out), csv9(o.actual_et)) } else { (o.q_out, o.actual_et) };
+            // calibrate.py read_sim: Q_OUT * area * 1e6 / 3600.0, left to right
+            let sim = q * area_factor * 1e6 / 3600.0;
+            let i = k - k0;
+            let dx = sim - mean;
+            mean += dx * prep.inv[i];
+            m2 += dx * (sim - mean);
+            sxd += sim * prep.d[i];
+            if k > k0 {
+                et += aet;
+            }
+        }
+        let n = (k1 - k0 + 1) as f64;
+        let ms = mean;
+        let ss = (m2 / n).max(0.0).sqrt();
+        let cov = sxd / n - ms * (prep.sum_d / n);
+        let r = cov / (ss * prep.so);
+        let kge = 1.0 - ((r - 1.0).powi(2) + (ss / prep.so - 1.0).powi(2) + (ms / prep.mo - 1.0).powi(2)).sqrt();
+        let flow_kge = if kge.is_finite() { kge } else { f64::NEG_INFINITY };
+        match self.objective {
+            Objective::Kge => Scores { score: flow_kge, flow_kge, et_ratio: f64::NAN, et_noah_mm: 0.0 },
+            Objective::KgeEt { weight, tolerance, scope } => {
+                let mut et_sim = et * 1000.0;
+                if scope == EtScope::Total {
+                    et_sim += prep.et_noah_mm;
+                }
+                let et_ratio = et_sim / c.et_obs_mm;
+                Scores {
+                    score: kge_et(flow_kge, et_ratio, weight, tolerance),
+                    flow_kge,
+                    et_ratio,
+                    et_noah_mm: prep.et_noah_mm,
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kge_et_band_and_nonfinite() {
+        // inside the tolerance band the score is the flow KGE
+        assert_eq!(kge_et(0.7, 1.05, 1.0, 0.1), 0.7);
+        // outside: 1 - sqrt(0.3^2 + 0.1^2)
+        assert_eq!(kge_et(0.7, 1.2, 1.0, 0.1), 1.0 - (0.3f64.powi(2) + (0.2f64 - 0.1).powi(2)).sqrt());
+        assert_eq!(kge_et(f64::NEG_INFINITY, 1.0, 1.0, 0.0), f64::NEG_INFINITY);
+        assert_eq!(kge_et(0.5, f64::NAN, 1.0, 0.0), f64::NEG_INFINITY);
+    }
+
+    #[test]
+    fn csv9_rounds_like_bmi_driver() {
+        assert_eq!(csv9(1.23456789049e-4), 0.000123457);
+        assert_eq!(csv9(0.0), 0.0);
+    }
+}
