@@ -101,7 +101,9 @@ Choices:
    bmi-driver fork at `24bd5b8`. Document bmi-driver's unit conversions for the two inputs and copy
    their exact arithmetic. Seen in its log: QINSUR m/s → mm h-1 is `× 3600000.0000000005`, a
    computed factor, not the literal 3.6e6.
-2. **Golden data:** bmi-driver runs with *binary* output (the CSV path loses precision) for the six
+2. **Golden data:** bmi-driver runs with *binary* output (the CSV path loses precision)
+   [Phase 0 finding: all of bmi-driver's binary writers (NetCDF, Zarr, Parquet) store f32, so the fork got a
+   lossless `output_format = "f64"` (branch `f64-output`); see `rust/validation/REFERENCE.md`.] for the six
    basins. Parameter sets: baseline, calib15, stage 2, plus ~50 random draws per catchment across the
    ranges, including the edges that DDS finds (Kn = 0, Klf = 0, maxsmc high, Cgw high). Every step's
    `Q_OUT`, `ACTUAL_ET` and storages.
