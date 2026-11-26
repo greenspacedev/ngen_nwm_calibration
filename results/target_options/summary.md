@@ -80,25 +80,25 @@ Same upstream clusters for every variant, so this compares like with like.
 
 | Variant | Sipsey AL | Greenbrier WV | Vermont | Illinois | Provo UT | Chehalis WA | Susie Ck NV |
 |---|---|---|---|---|---|---|---|
-| ref: per catchment, NWM targets |  |  |  |  |  |  | -2.818 |
-| (b) per catchment, budget-scaled targets |  |  |  |  |  |  | -3.015 |
-| (a) one set per upstream cluster |  |  |  |  |  |  | -2.718 |
-| one set per basin |  |  |  |  |  |  | -2.593 |
-| ref, windows swapped |  |  |  |  |  |  | -0.173 |
-| NWM itself vs USGS (WY2020-21) |  |  |  |  |  |  | -0.090 |
-| NWM itself vs USGS (WY2018-19) |  |  |  |  |  |  | 0.355 |
+| ref: per catchment, NWM targets | 0.767 | 0.735 | 0.448 | 0.543 | 0.812 | 0.185 | -2.818 |
+| (b) per catchment, budget-scaled targets | 0.760 | 0.691 | 0.509 | 0.535 | 0.802 | 0.186 | -3.015 |
+| (a) one set per upstream cluster | 0.751 | 0.739 | 0.510 | 0.538 | 0.835 | 0.179 | -2.718 |
+| one set per basin | 0.705 | 0.708 | 0.524 | 0.474 | 0.824 | 0.190 | -2.593 |
+| ref, windows swapped | 0.866 | 0.666 | 0.478 | 0.665 | 0.687 | 0.246 | -0.173 |
+| NWM itself vs USGS (WY2020-21) | 0.848 | 0.855 | 0.580 | 0.640 | 0.843 | 0.208 | -0.090 |
+| NWM itself vs USGS (WY2018-19) | 0.914 | 0.807 | 0.571 | 0.649 | 0.750 | 0.169 | 0.355 |
 
 ## Held-out basin total (unrouted), monthly KGE vs USGS
 
 | Variant | Sipsey AL | Greenbrier WV | Vermont | Illinois | Provo UT | Chehalis WA | Susie Ck NV |
 |---|---|---|---|---|---|---|---|
-| ref: per catchment, NWM targets |  |  |  |  |  |  | 0.376 |
-| (b) per catchment, budget-scaled targets |  |  |  |  |  |  | 0.339 |
-| (a) one set per upstream cluster |  |  |  |  |  |  | 0.394 |
-| one set per basin |  |  |  |  |  |  | 0.435 |
-| ref, windows swapped |  |  |  |  |  |  | -0.178 |
-| NWM itself vs USGS (WY2020-21) |  |  |  |  |  |  | 0.216 |
-| NWM itself vs USGS (WY2018-19) |  |  |  |  |  |  | 0.322 |
+| ref: per catchment, NWM targets | 0.896 | 0.419 | 0.325 | 0.729 | 0.840 | 0.257 | 0.376 |
+| (b) per catchment, budget-scaled targets | 0.895 | 0.403 | 0.374 | 0.764 | 0.827 | 0.263 | 0.339 |
+| (a) one set per upstream cluster | 0.891 | 0.415 | 0.377 | 0.776 | 0.866 | 0.261 | 0.394 |
+| one set per basin | 0.886 | 0.421 | 0.391 | 0.765 | 0.843 | 0.263 | 0.435 |
+| ref, windows swapped | 0.858 | 0.547 | 0.398 | 0.668 | 0.708 | 0.251 | -0.178 |
+| NWM itself vs USGS (WY2020-21) | 0.972 | 0.683 | 0.431 | 0.905 | 0.873 | 0.231 | 0.216 |
+| NWM itself vs USGS (WY2018-19) | 0.955 | 0.750 | 0.535 | 0.811 | 0.774 | 0.190 | 0.322 |
 
 ## Arid test 1: swap the windows (catchment flow KGE vs NWM, median)
 
@@ -111,6 +111,7 @@ Same upstream clusters for every variant, so this compares like with like.
 | Provo UT | 0.907 | 0.834 | 0.880 | 0.804 |
 | Chehalis WA | 0.812 | 0.804 | 0.846 | 0.672 |
 | Susie Ck NV | 0.225 | -0.590 | -0.227 | -0.232 |
+
 
 ## Reading
 
@@ -132,6 +133,9 @@ medians agree with the Python run within seed spread (Greenbrier 0.467 vs 0.480,
   fit to it, so the drought failure is not just extrapolation from wet years. Other basins are roughly symmetric.
 - **Arid test 3 (one set for Susie Ck)** gives the best basin monthly KGE vs USGS in the drought (0.44 vs ref 0.38, NWM 0.22)
   but catchment KGE -4.1: it fits the outlet volume, not the catchments.
+- **Basin total vs the USGS gauge** (unrouted sums): no calibrated variant beats NWM itself, as expected when
+  NWM is the target. (a) is at or above ref in 4 of 6 non-arid basins (Vermont monthly 0.38 vs 0.33, Illinois 0.78
+  vs 0.73, Provo 0.87 vs 0.84), so grouping does not cost gauge skill.
 - [H] For question 11: grouping (a) looks better than rescaling (b). It keeps NWM parity at the scale where NWM's targets
   close their budget, and fixes ET. Worth building properly (shared parameters, summed distributed sim in the objective).
   For question 8: run 4 (10-yr record) tests whether more years help; the swap result suggests they may not, by themselves.
