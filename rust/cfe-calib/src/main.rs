@@ -1,0 +1,254 @@
+//! cfe-calib: CFE calibration kernel CLI.
+//!
+//!   replay  re-score every candidate of a calibrate.py history.csv and compare with its scores
+//!   bench   throughput: N random candidates per catchment, catchments in parallel
+
+use cfe_calib::bundle::Bundle;
+use cfe_calib::objective::{Prepared, Scorer, Scores};
+use cfe_calib::space::{param_for_key, ParamSpace};
+use cfe_calib::{objective_from_run, read_config};
+use cfe_core::{Cfe, Options, Params};
+use clap::{Parser, Subcommand};
+use rayon::prelude::*;
+use std::path::PathBuf;
+use std::time::Instant;
+
+#[derive(Parser)]
+#[command(version, about = "CFE calibration kernel (Rust port of NOAA-OWP CFE a349a95)")]
+struct Cli {
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Re-score every row of a calibrate.py history.csv with the kernel and compare kge,
+    /// flow_kge, et_ratio (and et_noah_mm) with the Python values.
+    Replay {
+        #[arg(long)]
+        bundle: PathBuf,
+        /// the run's config.toml (objective settings)
+        #[arg(long)]
+        config: PathBuf,
+        #[arg(long)]
+        history: PathBuf,
+        /// round Q_OUT, ACTUAL_ET, QINSUR, SNEQV as bmi-driver's CSV does, as the Python harness read them
+        #[arg(long)]
+        csv_emulation: bool,
+        /// pass if every |difference| <= this
+        #[arg(long, default_value_t = 1e-10)]
+        tol: f64,
+        #[arg(long, default_value_t = 0)]
+        threads: usize,
+    },
+    /// Throughput: N random candidates (uniform in the config's parameter space) per catchment.
+    Bench {
+        #[arg(long)]
+        bundle: PathBuf,
+        #[arg(long)]
+        config: PathBuf,
+        #[arg(long, default_value_t = 200)]
+        candidates: usize,
+        #[arg(long, default_value_t = 0)]
+        threads: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
+}
+
+fn pool(threads: usize) {
+    if threads > 0 {
+        rayon::ThreadPoolBuilder::new().num_threads(threads).build_global().unwrap();
+    }
+}
+
+/// |a - b|, 0 for equal infinities or both NaN
+fn diff(a: f64, b: f64) -> f64 {
+    if a == b || (a.is_nan() && b.is_nan()) {
+        0.0
+    } else {
+        (a - b).abs()
+    }
+}
+
+struct Row {
+    cat: usize,
+    params: Params,
+    expect: Vec<(usize, f64)>, // (score column index, Python value)
+    line: usize,
+}
+
+const SCORE_COLS: [&str; 4] = ["kge", "flow_kge", "et_ratio", "et_noah_mm"];
+
+fn score_value(s: &Scores, j: usize) -> f64 {
+    [s.score, s.flow_kge, s.et_ratio, s.et_noah_mm][j]
+}
+
+fn replay(bundle: PathBuf, config: PathBuf, history: PathBuf, csv: bool, tol: f64) -> Result<bool, String> {
+    let b = Bundle::load(&bundle)?;
+    let cfg = read_config(&config)?;
+    let run = cfg.get("run").ok_or("config has no [run]")?;
+    let mut scorer = Scorer::new(objective_from_run(run)?, &b);
+    scorer.csv_emulation = csv;
+    let prep: Vec<Prepared> = b.catchments.iter().map(|c| scorer.prepare(c)).collect();
+
+    let text = std::fs::read_to_string(&history).map_err(|e| format!("{}: {e}", history.display()))?;
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().ok_or("empty history")?.split(',').collect();
+    let col = |n: &str| header.iter().position(|h| *h == n);
+    let cat_col = col("cat_id").ok_or("no cat_id column")?;
+    let score_cols: Vec<(usize, usize)> =
+        SCORE_COLS.iter().enumerate().filter_map(|(j, n)| col(n).map(|i| (j, i))).collect();
+    let mut param_cols = Vec::new();
+    for (i, h) in header.iter().enumerate() {
+        if let Some(k) = h.strip_prefix("CFE.") {
+            param_cols.push((i, param_for_key(k)?));
+        } else if h.contains('.') {
+            return Err(format!("history column {h}: only CFE parameters can be replayed"));
+        }
+    }
+    let mut rows = Vec::new();
+    for (ln, line) in lines.enumerate() {
+        let f: Vec<&str> = line.split(',').collect();
+        let cat = b.index_of(f[cat_col]).ok_or_else(|| format!("{}: not in bundle", f[cat_col]))?;
+        let mut p = Params::from_config(&b.catchments[cat].cfg);
+        for &(i, param) in &param_cols {
+            // calibrate.py wrote these into realization JSON as numbers, which bmi-driver parsed
+            // with serde_json's default float parser: parse them the same way
+            let v: f64 = serde_json::from_str(f[i]).map_err(|e| format!("line {}: {}: {e}", ln + 2, header[i]))?;
+            p.set_param(param, v);
+        }
+        let expect = score_cols
+            .iter()
+            .map(|&(j, i)| f[i].parse::<f64>().map(|v| (j, v)).map_err(|e| format!("line {}: {e}", ln + 2)))
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.push(Row { cat, params: p, expect, line: ln + 2 });
+    }
+
+    let t0 = Instant::now();
+    let got: Vec<Scores> = rows
+        .par_iter()
+        .map_init(
+            || None::<Cfe>,
+            |m, r| {
+                let c = &b.catchments[r.cat];
+                let model = m.get_or_insert_with(|| Cfe::new(&c.cfg, &r.params, Options::default()));
+                scorer.evaluate(c, &prep[r.cat], &r.params, Options::default(), model)
+            },
+        )
+        .collect();
+    let wall = t0.elapsed().as_secs_f64();
+
+    let mut worst = vec![(0.0f64, 0usize); SCORE_COLS.len()];
+    let mut n_bad = 0;
+    for (ri, (r, s)) in rows.iter().zip(&got).enumerate() {
+        let mut bad = false;
+        for &(j, v) in &r.expect {
+            let d = diff(score_value(s, j), v);
+            if d > worst[j].0 || d.is_nan() {
+                worst[j] = (if d.is_nan() { f64::INFINITY } else { d }, ri);
+            }
+            bad |= !(d <= tol);
+        }
+        n_bad += bad as usize;
+    }
+    println!(
+        "replay {} ({} rows, {} catchments){}: {:.2} s",
+        history.display(),
+        rows.len(),
+        b.catchments.len(),
+        if csv { ", CSV emulation" } else { ", exact f64" },
+        wall
+    );
+    for &(j, _) in &score_cols {
+        let (d, ri) = worst[j];
+        let r = &rows[ri];
+        let py = r.expect.iter().find(|e| e.0 == j).unwrap().1;
+        println!(
+            "  {:<11} max |rust - python| = {:.3e}  (line {}, {}: rust {:.17e}, python {:.17e})",
+            SCORE_COLS[j], d, r.line, b.catchments[r.cat].id, score_value(&got[ri], j), py
+        );
+    }
+    println!("  rows with any |difference| > {tol:e}: {n_bad} / {}", rows.len());
+    Ok(n_bad == 0)
+}
+
+/// splitmix64
+struct Rng(u64);
+impl Rng {
+    fn u(&mut self) -> f64 {
+        self.0 = self.0.wrapping_add(0x9E3779B97F4A7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58476D1CE4E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D049BB133111EB);
+        ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+fn bench(bundle: PathBuf, config: PathBuf, n: usize, seed: u64) -> Result<(), String> {
+    let b = Bundle::load(&bundle)?;
+    let cfg = read_config(&config)?;
+    let run = cfg.get("run").ok_or("config has no [run]")?;
+    let space = ParamSpace::from_toml(cfg.get("params").ok_or("config has no [params]")?)?;
+    let scorer = Scorer::new(objective_from_run(run)?, &b);
+    let t0 = Instant::now();
+    let best: Vec<f64> = b
+        .catchments
+        .par_iter()
+        .enumerate()
+        .map(|(i, c)| {
+            let prep = scorer.prepare(c);
+            let mut rng = Rng(seed ^ (i as u64).wrapping_mul(0x9E3779B97F4A7C15));
+            let mut p = Params::from_config(&c.cfg);
+            let mut model = Cfe::new(&c.cfg, &p, Options::default());
+            let mut best = f64::NEG_INFINITY;
+            for _ in 0..n {
+                for j in 0..space.dim() {
+                    p.set_param(space.params[j], space.from_unit(j, rng.u()));
+                }
+                best = best.max(scorer.evaluate(c, &prep, &p, Options::default(), &mut model).score);
+            }
+            best
+        })
+        .collect();
+    let wall = t0.elapsed().as_secs_f64();
+    let evals = (b.catchments.len() * n) as f64;
+    let threads = rayon::current_num_threads();
+    let steps = (scorer.k1 + 1) as f64;
+    println!(
+        "bench {}: {} catchments x {n} candidates, {} steps each ({:.2} simulated years), {threads} threads",
+        bundle.display(),
+        b.catchments.len(),
+        scorer.k1 + 1,
+        steps / 8766.0
+    );
+    println!(
+        "  wall {wall:.2} s; {:.0} catchment-iterations/s; {:.3} ms wall per catchment-iteration; {:.3} core-ms per catchment-iteration ({:.4} us/step)",
+        evals / wall,
+        wall / evals * 1e3,
+        wall * threads as f64 / evals * 1e3,
+        wall * threads as f64 / evals / steps * 1e6
+    );
+    let mut s = best.clone();
+    s.sort_by(|a, b| a.total_cmp(b));
+    println!("  (best random-search score per catchment: median {:.3})", s[s.len() / 2]);
+    Ok(())
+}
+
+fn main() {
+    let cli = Cli::parse();
+    let res = match cli.cmd {
+        Cmd::Replay { bundle, config, history, csv_emulation, tol, threads } => {
+            pool(threads);
+            replay(bundle, config, history, csv_emulation, tol).map(|ok| if !ok { std::process::exit(1) })
+        }
+        Cmd::Bench { bundle, config, candidates, threads, seed } => {
+            pool(threads);
+            bench(bundle, config, candidates, seed)
+        }
+    };
+    if let Err(e) = res {
+        eprintln!("error: {e}");
+        std::process::exit(2);
+    }
+}

@@ -302,8 +302,13 @@ impl Cfe {
         // x * 1.0 == x for every x)
         let rain_input = precip_mm_per_h / 1000.0;
         self.massbal.volin += rain_input;
-        // PET multiplier on the coupled input; at 1.0, x * 1.0 == x exactly
-        let pet_m_per_s = evapotrans * self.pet_multiplier;
+        // PET multiplier, as bmi-driver >= 7dd77ad applies `input_scale:` (folded into the
+        // conversion: in * factor + 0.0, and skipped when the factor is exactly 1.0)
+        let pet_m_per_s = if self.pet_multiplier == 1.0 {
+            evapotrans
+        } else {
+            evapotrans * self.pet_multiplier + 0.0
+        };
         self.cfe(rain_input, pet_m_per_s)
     }
 
