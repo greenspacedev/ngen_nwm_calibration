@@ -126,11 +126,12 @@ def main():
     ap.add_argument("--bundles", type=Path, required=True)
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--procs", type=int, default=16)
+    ap.add_argument("--force", action="store_true", help="re-score runs that already have eval_run3.csv")
     ap.add_argument("--windows", default=None, help='"start,end;start,end" (default WY2018-19;WY2020-21)')
     a = ap.parse_args()
     win = [tuple(w.split(",")) for w in a.windows.split(";")] if a.windows else WINDOWS
     for r in sorted(a.runs, key=lambda p: p.name.split("_")[-1]):
-        if (r / "eval_run3.csv").exists():
+        if (r / "eval_run3.csv").exists() and not a.force:
             continue
         evaluate(r.resolve(), a.bundles.resolve(), a.work.resolve(), a.procs, win)
 
