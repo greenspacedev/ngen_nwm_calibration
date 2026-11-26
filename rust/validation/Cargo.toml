@@ -1,0 +1,16 @@
+[package]
+name = "cfe-validation"
+version = "0.1.0"
+description = "Bit-for-bit comparison of cfe-core against golden C CFE output (runs/golden_cfe_v1)"
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "golden"
+path = "src/main.rs"
+
+[dependencies]
+cfe-core.workspace = true
+serde_json.workspace = true
+rayon.workspace = true
