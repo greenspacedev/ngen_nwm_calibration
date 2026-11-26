@@ -246,6 +246,15 @@ semantics: `rust/validation/REFERENCE.md`; decisions taken overnight, and how to
 - [ ] **VPU targets.** Build a VPU crosswalk and do chunk-aligned bulk pulls of NWM CHRTOUT
       (flow) and LDASOUT (ET). `load_target` / `load_land` should then read the VPU files; the
       bundle format doesn't change.
+      - In progress (2026-11-26): `scripts/fetch_nwm_vpu.py` (region → pull-flow → pull-land →
+        extract) and `scripts/compare_nwm_extract.py`. Extract writes the per-basin folder format,
+        so no reader changes. VPU 16: 34,401 catchments, 94,900 NWM reaches (4 not in the zarr),
+        25 of 93 CHRTOUT reach chunks and 9 LDASOUT tiles over 66 time chunks; ~30 GB flow +
+        ~40 GB land to download.
+      - Test on Provo (`runs/vpu_targets_test/10154200/region`): flow pulled 66/66; land paused at
+        28/66 when the laptop went offline. Resume with `pull-land` (it skips finished chunks),
+        then `extract --basin basins/gage-10154200_5yr` and compare with `data/nwm/gage-10154200`.
+      - Not yet validated. Then Black R VT (split reach) and the full VPU 16 pull, here or on the VM.
 - [ ] **Noah parameters.** The bundle records the config's `fixed_params`, and `calibrate` refuses
       a mismatch. For two-stage runs, make the stage-2 bundle from a Noah pass with the stage-1
       `best_params.csv`.
