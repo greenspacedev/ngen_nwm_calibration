@@ -41,6 +41,8 @@ pub struct Prepared {
     so: f64,
     /// Noah's losses over the ET window [mm] (0 for scope "cfe")
     pub et_noah_mm: f64,
+    /// NWM ET over the window's steps (k0, k1] [mm]
+    pub et_obs_mm: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -76,19 +78,38 @@ pub struct Scorer {
     pub objective: Objective,
     pub k0: usize,
     pub k1: usize,
+    /// the bundle's calibration window
+    cal_window: (usize, usize),
     /// emulate the CSV round trip of the Python harness (replay only)
     pub csv_emulation: bool,
 }
 
 impl Scorer {
+    /// Scorer for the bundle's calibration window (the config's score_start..score_end).
     pub fn new(objective: Objective, bundle: &Bundle) -> Scorer {
-        Scorer { objective, k0: bundle.k0, k1: bundle.k1, csv_emulation: false }
+        Scorer { objective, k0: bundle.k0, k1: bundle.k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false }
     }
 
-    pub fn prepare(&self, c: &Catchment) -> Prepared {
-        let n = c.obs.len() as f64;
-        let mo = c.obs.iter().sum::<f64>() / n;
-        let d: Vec<f64> = c.obs.iter().map(|o| o - mo).collect();
+    /// Scorer for another window of steps k0..=k1 (e.g. the held-out years).
+    pub fn with_window(objective: Objective, bundle: &Bundle, k0: usize, k1: usize) -> Result<Scorer, String> {
+        if !(k0 < k1 && k1 < bundle.n_steps) {
+            return Err(format!("window {k0}..{k1} outside the bundle's {} steps", bundle.n_steps));
+        }
+        Ok(Scorer { objective, k0, k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false })
+    }
+
+    pub fn prepare(&self, c: &Catchment) -> Result<Prepared, String> {
+        let obs = &c.obs[self.k0..=self.k1];
+        if obs.iter().any(|v| !v.is_finite()) {
+            return Err(format!("{}: NWM target has gaps in the scoring window", c.id));
+        }
+        let at_cal = (self.k0, self.k1) == self.cal_window;
+        // the calibration window uses calibrate.py's own sums (exact); other windows sum the series
+        let et_obs_mm = if at_cal { c.et_obs_mm } else { c.et_nwm[self.k0 + 1..=self.k1].iter().sum() };
+        let p_win_mm = if at_cal { c.p_win_mm } else { c.precip[self.k0..self.k1].iter().sum() };
+        let n = obs.len() as f64;
+        let mo = obs.iter().sum::<f64>() / n;
+        let d: Vec<f64> = obs.iter().map(|o| o - mo).collect();
         let sum_d: f64 = d.iter().sum();
         let var_o = d.iter().map(|x| x * x).sum::<f64>() / n - (sum_d / n) * (sum_d / n);
         let et_noah_mm = match self.objective {
@@ -98,12 +119,12 @@ impl Scorer {
                 for k in self.k0 + 1..=self.k1 {
                     s += q(c.qinsur[k]);
                 }
-                c.p_win_mm - s * 3600.0 * 1000.0 - (q(c.sneqv[self.k1]) - q(c.sneqv[self.k0]))
+                p_win_mm - s * 3600.0 * 1000.0 - (q(c.sneqv[self.k1]) - q(c.sneqv[self.k0]))
             }
             _ => 0.0,
         };
-        let inv = (0..c.obs.len()).map(|i| 1.0 / (i + 1) as f64).collect();
-        Prepared { mo, d, sum_d, so: var_o.max(0.0).sqrt(), inv, et_noah_mm }
+        let inv = (0..obs.len()).map(|i| 1.0 / (i + 1) as f64).collect();
+        Ok(Prepared { mo, d, sum_d, so: var_o.max(0.0).sqrt(), inv, et_noah_mm, et_obs_mm })
     }
 
     /// Run CFE for one parameter set to the end of the window and score it. `model` is scratch
@@ -145,7 +166,7 @@ impl Scorer {
                 if scope == EtScope::Total {
                     et_sim += prep.et_noah_mm;
                 }
-                let et_ratio = et_sim / c.et_obs_mm;
+                let et_ratio = et_sim / prep.et_obs_mm;
                 Scores {
                     score: kge_et(flow_kge, et_ratio, weight, tolerance),
                     flow_kge,

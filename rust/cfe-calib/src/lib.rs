@@ -2,7 +2,10 @@
 //! streaming objectives matching scripts/calibrate.py, parameter space from its TOML configs.
 
 pub mod bundle;
+pub mod dds;
 pub mod objective;
+pub mod realization;
+pub mod run;
 pub mod space;
 
 use objective::{EtScope, Objective};
