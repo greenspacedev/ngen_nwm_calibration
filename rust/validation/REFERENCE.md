@@ -129,3 +129,60 @@ Timing (laptop, AC, `performance` profile, 12 workers): 318 runs in 4.6 min of c
 - Template `model_params` given as JSON numbers go through serde_json's default parser in
   production runs. The golden runs avoid that path (strings). The kernel CLI must parse
   parameters the same way calibrate.py hands them over, or round-trip exactly.
+
+## 7. Phase 1 results (2026-11-25)
+
+`cfe-core` against the golden data (`cargo run --release -p cfe-validation --bin golden`), comparing
+bit patterns with no tolerance:
+
+| Environment | Catchment-runs bit-identical | Values compared |
+|---|---|---|
+| Laptop host (Ubuntu glibc 2.39, rustc 1.100) | 11,925 / 11,925 | 1,596,746,250 |
+| Golden-data image (Rocky 9 glibc 2.34, rustc 1.97) | 11,925 / 11,925 | 1,596,746,250 |
+
+The comparison covers all 14 CFE outputs (13 distinct; GIUH_RUNOFF = DIRECT_RUNOFF) for baseline,
+calib15 and stage2, and Q_OUT, ACTUAL_ET, SOIL_STORAGE and GW_STORAGE for the 50 random/edge draws,
+at every step. The glibc-version question in section 6 is closed for these data: both libms give
+the same bits.
+
+Differential edge-case tests (`cfe-cref/tests/edge_cases.rs`, 18 tests): the C CFE is compiled
+from `external/cfe` and driven through its BMI exactly as bmi-driver drives it. Every output is
+compared bit for bit at every step, and each test asserts its scenario was actually reached:
+- zero-rain dry-down to the wilting point
+- saturated soil overflowing to runoff
+- soil starting above its maximum (the `cfe.c:161` cap)
+- groundwater at capacity (percolation capped)
+- groundwater outflow larger than storage (C's WARNING count equals the Rust counter)
+- PET greater than the available water
+- negative PET (dew)
+- exponents ≠ 1
+- 1 and 3 Nash reservoirs, a 7-ordinate GIUH
+- Kn = 0 and Klf = 0
+- the `max_gw_storage` quirk and its fix
+- the PET multiplier
+- independence from `set_value` order
+- 300 random catchments (wide parameter ranges, storms to 150 mm/h, dew), with mass-balance closure ≤ 1e-12 from valid starts
+
+All pass on the host and in the image.
+
+Findings:
+- **`cfe.c:189` is effectively unreachable.** The branch compares the previous step's
+  percolation with the soil deficit; it fires only if the soil ended the previous step above its
+  maximum. Schaake can't produce that from `soil_storage ≤ 1`. It fired 0 times in the golden data
+  and 2 times (rounding-level) in a saturated, fast-percolating synthetic case, where Rust matched C.
+- **The `max_gw_storage` quirk can push water up from groundwater.** If the initial GW storage
+  (`gw_storage` × the `.ini` max) exceeds the calibrated `max_gw_storage`, the GW deficit is
+  negative at step 0. C then "caps" percolation to that negative value, moving water from GW into
+  the soil (negative `SOIL_TO_GW_FLUX`), which can overfill the soil and break the mass balance.
+  - In the six basins the initial storage is at most 0.0093 m, just below the 0.01 m lower bound
+    of the stage-2 range, so it never happened.
+  - A VPU catchment whose `.ini` `max_gw_storage` is above 0.2 m would hit it at the lower bound.
+  - The phase-3 CLI should warn when `gw_storage_init_m` exceeds a catchment's lower bound
+    (or use `--fix-gw-init`).
+- C prints its groundwater WARNING every time the outflow is capped: 549,922 times in the golden
+  runs. Rust counts it instead (`Counters::gw_flux_capped`).
+
+Kernel speed, single thread, laptop on AC with the performance profile: 0.028 µs per step, which is
+0.25 ms per catchment-year, about 0.75 ms per catchment-iteration for the 3 simulated years of
+calibration. That compares with ~130 ms of physics in bmi-driver and the plan's ≤ 10 ms target.
+This number includes storing every output; phase 2 measures throughput with streaming objectives.
