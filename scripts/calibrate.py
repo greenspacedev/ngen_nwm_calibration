@@ -158,6 +158,10 @@ _CFE_INI_KEYS = {
     "maxsmc": "soil_params.smcmax", "wltsmc": "soil_params.wltsmc", "slope": "soil_params.slop",
     "alpha_fc": "alpha_fc", "refkdt": "refkdt", "max_gw_storage": "max_gw_storage", "Cgw": "Cgw",
     "expon": "expon", "Klf": "K_lf", "Kn": "K_nash_subsurface",
+    # Xinanjiang partitioning (surface_water_partitioning_scheme=Xinanjiang); .ini key = BMI name
+    "a_Xinanjiang_inflection_point_parameter": "a_Xinanjiang_inflection_point_parameter",
+    "b_Xinanjiang_shape_parameter": "b_Xinanjiang_shape_parameter",
+    "x_Xinanjiang_shape_parameter": "x_Xinanjiang_shape_parameter",
 }
 
 
