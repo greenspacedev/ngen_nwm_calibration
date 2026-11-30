@@ -14,6 +14,7 @@
 //! mean(obs), whose error grows only linearly with mean(sim) / std(sim).
 
 use crate::bundle::{Bundle, Catchment};
+use crate::flowmetric::{self, FlowMetric};
 use cfe_core::{Cfe, Options, Params};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +44,8 @@ pub struct Prepared {
     pub et_noah_mm: f64,
     /// NWM ET over the window's steps (k0, k1] [mm]
     pub et_obs_mm: f64,
+    /// observation side of a non-default flow metric (None for the default hourly KGE)
+    flow_obs: Option<flowmetric::ObsSide>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -82,12 +85,14 @@ pub struct Scorer {
     cal_window: (usize, usize),
     /// emulate the CSV round trip of the Python harness (replay only)
     pub csv_emulation: bool,
+    /// the objective's flow term (default: plain hourly KGE, streaming); see flowmetric.rs
+    pub flow: FlowMetric,
 }
 
 impl Scorer {
     /// Scorer for the bundle's calibration window (the config's score_start..score_end).
     pub fn new(objective: Objective, bundle: &Bundle) -> Scorer {
-        Scorer { objective, k0: bundle.k0, k1: bundle.k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false }
+        Scorer { objective, k0: bundle.k0, k1: bundle.k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false, flow: FlowMetric::default() }
     }
 
     /// Scorer for another window of steps k0..=k1 (e.g. the held-out years).
@@ -95,7 +100,7 @@ impl Scorer {
         if !(k0 < k1 && k1 < bundle.n_steps) {
             return Err(format!("window {k0}..{k1} outside the bundle's {} steps", bundle.n_steps));
         }
-        Ok(Scorer { objective, k0, k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false })
+        Ok(Scorer { objective, k0, k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false, flow: FlowMetric::default() })
     }
 
     pub fn prepare(&self, c: &Catchment) -> Result<Prepared, String> {
@@ -124,7 +129,21 @@ impl Scorer {
             _ => 0.0,
         };
         let inv = (0..obs.len()).map(|i| 1.0 / (i + 1) as f64).collect();
-        Ok(Prepared { mo, d, sum_d, so: var_o.max(0.0).sqrt(), inv, et_noah_mm, et_obs_mm })
+        let flow_obs = (!self.flow.is_default()).then(|| flowmetric::prepare(&self.flow, obs));
+        Ok(Prepared { mo, d, sum_d, so: var_o.max(0.0).sqrt(), inv, et_noah_mm, et_obs_mm, flow_obs })
+    }
+
+    /// Simulated flow [m3/s] over the window steps k0..=k1 (diagnostics; no CSV emulation).
+    pub fn simulate(&self, c: &Catchment, p: &Params, opt: Options, model: &mut Cfe) -> Vec<f64> {
+        model.reset(&c.cfg, p, opt);
+        let mut out = Vec::with_capacity(self.k1 - self.k0 + 1);
+        for k in 0..=self.k1 {
+            let o = model.step(c.qinsur[k], c.evapotrans[k]);
+            if k >= self.k0 {
+                out.push(o.q_out * c.area_km2 * 1e6 / 3600.0);
+            }
+        }
+        out
     }
 
     /// Run CFE for one parameter set to the end of the window and score it. `model` is scratch
@@ -135,6 +154,7 @@ impl Scorer {
         let (k0, k1) = (self.k0, self.k1);
         let (mut mean, mut m2, mut sxd, mut et) = (0.0, 0.0, 0.0, 0.0);
         let emu = self.csv_emulation;
+        let mut buf: Vec<f64> = if prep.flow_obs.is_some() { Vec::with_capacity(k1 - k0 + 1) } else { Vec::new() };
         for k in 0..k0 {
             model.step(c.qinsur[k], c.evapotrans[k]);
         }
@@ -148,6 +168,9 @@ impl Scorer {
             mean += dx * prep.inv[i];
             m2 += dx * (sim - mean);
             sxd += sim * prep.d[i];
+            if prep.flow_obs.is_some() {
+                buf.push(sim);
+            }
             if k > k0 {
                 et += aet;
             }
@@ -159,8 +182,13 @@ impl Scorer {
         let r = cov / (ss * prep.so);
         let kge = 1.0 - ((r - 1.0).powi(2) + (ss / prep.so - 1.0).powi(2) + (ms / prep.mo - 1.0).powi(2)).sqrt();
         let flow_kge = if kge.is_finite() { kge } else { f64::NEG_INFINITY };
+        // the objective's flow term: the plain hourly KGE, or a variant (flowmetric.rs)
+        let flow_term = match &prep.flow_obs {
+            None => flow_kge,
+            Some(o) => flowmetric::score(&self.flow, o, &buf),
+        };
         match self.objective {
-            Objective::Kge => Scores { score: flow_kge, flow_kge, et_ratio: f64::NAN, et_noah_mm: 0.0 },
+            Objective::Kge => Scores { score: flow_term, flow_kge, et_ratio: f64::NAN, et_noah_mm: 0.0 },
             Objective::KgeEt { weight, tolerance, scope } => {
                 let mut et_sim = et * 1000.0;
                 if scope == EtScope::Total {
@@ -168,7 +196,7 @@ impl Scorer {
                 }
                 let et_ratio = et_sim / prep.et_obs_mm;
                 Scores {
-                    score: kge_et(flow_kge, et_ratio, weight, tolerance),
+                    score: kge_et(flow_term, et_ratio, weight, tolerance),
                     flow_kge,
                     et_ratio,
                     et_noah_mm: prep.et_noah_mm,
