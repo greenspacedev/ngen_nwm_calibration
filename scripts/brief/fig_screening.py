@@ -28,7 +28,7 @@ import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).parent))
-from collect import CLASS_ORDER, CLASS_SHORT, EPHEMERAL_ZERO_DAYS, GROUP_OVERRIDE, names as basin_names, run_dirs  # noqa: E402
+from collect import CLASS_ORDER, CLASS_SHORT, GROUP_OVERRIDE, basins as basin_table, names as basin_names, run_dirs  # noqa: E402
 
 CFE13 = ["satdk", "maxsmc", "b", "refkdt", "expon", "Cgw", "slope", "Kn", "satpsi", "max_gw_storage", "Klf",
          "wltsmc", "alpha_fc"]
@@ -80,11 +80,13 @@ def main():
     for folder in map(Path, a.run):
         rows.append(from_run(folder, json.loads((folder / "state.json").read_text())))
     if a.root:
+        # same exclusions as the other figures: ephemeral gages (screened against a near-zero target)
+        # and subsets whose area doesn't match the gage's drainage area
+        bt = basin_table(Path(a.root), Path(a.names) if a.names else None, set(a.exclude))
+        skip = set(bt.gage[bt.excluded])
         for folder, st in run_dirs(Path(a.root), set(a.exclude)):
-            zero = json.loads((folder / "classify.json").read_text()).get("usgs_zero_flow_days") or 0
-            if zero >= EPHEMERAL_ZERO_DAYS:
-                continue  # ephemeral gage: screened against a near-zero target, not meaningful
-            rows.append(from_run(folder, st))
+            if st["gage"] not in skip:
+                rows.append(from_run(folder, st))
     df = pd.concat(rows, ignore_index=True)
     df["basin"] = df.gage.map(lambda g: names.get(g, g))
     df.to_csv(a.out + ".csv", index=False)

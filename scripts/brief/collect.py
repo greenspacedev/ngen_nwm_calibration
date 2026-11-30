@@ -19,6 +19,10 @@ CLASS_ORDER = ["snow", "mixed snow/rain", "rain", "flat/ag", "arid (snowmelt)", 
 # fails calibration exactly like Susie Ck (results/arid_mechanism/summary.md section 3). Will, 2026-11-30.
 GROUP_OVERRIDE = {"10329500": "arid-like"}
 EPHEMERAL_ZERO_DAYS = 0.9
+# Subset area vs the gage's USGS drainage area (CAMELS area_gages2). Outside this band the NGIAB subset
+# doesn't drain to the gage as USGS defines it (2026-11-30: West Canyon UT 0.19, Corral Gulch CO 0.56),
+# so NWM-vs-USGS and model-vs-USGS comparisons are invalid. Tabled, left out of figures and medians.
+AREA_RATIO_OK = (0.8, 1.25)
 CLASS_SHORT = {"snow": "snow", "mixed snow/rain": "mixed", "rain": "rain", "flat/ag": "flat/ag",
                "arid (snowmelt)": "arid snowmelt", "arid-like": "arid-like", "arid (rain-fed)": "arid rain-fed"}
 NAMES = {"02450250": "Sipsey Fk AL", "03180500": "Greenbrier WV", "04296000": "Black R VT",
@@ -67,6 +71,10 @@ def run_dirs(root: Path, exclude=()):
 
 def basins(root: Path, sweep_csv: Path | None = None, exclude=()) -> pd.DataFrame:
     nm = names(sweep_csv)
+    usgs_area = {}
+    if sweep_csv and Path(sweep_csv).exists():
+        s = pd.read_csv(sweep_csv, dtype={"gauge_id": str})
+        usgs_area = dict(zip(s.gauge_id, s.area_gages2))
     rows = []
     for d, st in run_dirs(root, exclude):
         g = st["gage"]
@@ -91,6 +99,11 @@ def basins(root: Path, sweep_csv: Path | None = None, exclude=()) -> pd.DataFram
             "screen_selected": len(st["steps"].get("screen", {}).get("selected", [])),
         })
     df = pd.DataFrame(rows)
+    if len(df):
+        df["usgs_area_km2"] = df.gage.map(usgs_area)
+        df["area_ratio"] = df.area_km2 / df.usgs_area_km2
+        df["bad_subset"] = df.area_ratio.notna() & ~df.area_ratio.between(*AREA_RATIO_OK)
+        df["excluded"] = df.ephemeral | df.bad_subset
     if len(df):
         df["class_k"] = df["group"].map(lambda c: CLASS_ORDER.index(c) if c in CLASS_ORDER else 99)
         df = df.sort_values(["class_k", "basin"]).drop(columns="class_k").reset_index(drop=True)
