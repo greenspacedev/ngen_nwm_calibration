@@ -12,7 +12,9 @@ whole-basin bundle. Checked on Provo: merged best_params.csv is byte-identical t
 
 Inputs:
     config     a calibrate.py stage-2 TOML; [run].basin is the NGIAB folder for the whole VPU (or
-               basin): config/realization.json, config/*_subset.gpkg, config/cat_config, forcings/.
+               a shard or basin): config/realization.json, config/*_subset.gpkg, config/cat_config,
+               forcings/. init --cats runs only part of it (scripts/select_cats.py: a HUC, a
+               sub-basin, a sample), so a partial VPU can run end to end before the whole thing.
                fixed_params (stage-1 best_params.csv) is what the Noah pass runs with.
     region     a fetch_nwm_vpu.py region folder covering those catchments, pulled (pull-flow,
                pull-land). Or --nwm-dir: one existing target folder for all blocks (per-basin runs).
@@ -22,10 +24,12 @@ noah/block_NNN/ (Noah series), bundles/block_NNN/. Disk for a 5-year window: ~1 
 of Noah series and ~2 MB of bundle, so ~110 GB for VPU 16 (34,401 catchments), plus the targets;
 --clean-noah deletes each block's Noah series once its bundle is written (~70 GB).
 Run folder (runs/<name>/): blocks/block_NNN/ (cfe-calib run folders), and after merge
-best_params.csv, config.toml, blocks.csv. `score` writes score_<start>_<end>.csv: per catchment
-flow KGE vs the NWM target, CFE ET / NWM ET and the objective over any window (held-out years),
-from the bundles, plus the target check's flag. evaluate.py (ngen + t-route to one outlet) still
-works on the merged run folder for a basin; for a whole VPU, `score` is the per-catchment check.
+best_params.csv, config.toml, blocks.csv. Per-catchment outputs kept for the figures:
+    catchments.csv          `classify`: block, class label (ngencal's rules), NWM P/runoff/ET/peak SWE,
+                            target QA flags
+    best_params.csv         `merge`
+    eval_per_catchment.csv  `evaluate`: held-out evaluation in ngencal's columns (see cmd_evaluate)
+evaluate.py (ngen + t-route to one outlet) also works on the merged run folder for a basin.
 
 Usage (repo root; the targets step needs fetch_nwm_vpu.py's packages):
     PKGS="xarray,zarr>=3,s3fs,dask,netcdf4,pandas,geopandas,pyogrio,pyproj,scipy"
@@ -33,7 +37,8 @@ Usage (repo root; the targets step needs fetch_nwm_vpu.py's packages):
         (--region <region_dir> | --nwm-dir <target folder>) [--block 2000] [--name <run name>]
     ... vpu_run.py all <work> [--procs 24] [--threads 24] [--clean-noah]
     ... vpu_run.py targets|noah|bundle|calibrate|merge|status <work>
-    ... vpu_run.py score <work> --start 2019-10-01 --end "2021-09-30 23:00"
+    ... vpu_run.py classify <work>
+    ... vpu_run.py evaluate <work> --valid-start 2019-10-01 --valid-end "2021-09-30 23:00"
 """
 
 import argparse
@@ -51,6 +56,7 @@ import pandas as pd
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(REPO))  # ngencal (class rules)
 from calibrate import load_template  # noqa: E402
 
 CFE_CALIB = REPO / "rust" / "target" / "release" / "cfe-calib"
@@ -94,6 +100,11 @@ def cmd_init(a):
         sys.exit("stage-1 (select_query) configs run on bmi-driver, not the kernel")
     _, area = load_template(REPO / rc["basin"])
     cats = list(area.index)  # sorted
+    if a.cats:
+        want = set(pd.read_csv(REPO / a.cats, dtype=str)["cat_id"])
+        if want - set(cats):
+            sys.exit(f"{len(want - set(cats))} of --cats aren't in {rc['basin']}")
+        cats = [c for c in cats if c in want]
     (work / "blocks").mkdir(parents=True)
     nb = (len(cats) + a.block - 1) // a.block
     for k in range(nb):
@@ -101,7 +112,7 @@ def cmd_init(a):
     name = a.name or f"{Path(a.config).parent.name if Path(a.config).name == 'config.toml' else Path(a.config).stem}_rust_vpu"
     s = {"config": rel(REPO / a.config), "basin": rc["basin"], "fixed_params": rc.get("fixed_params"),
          "region": rel(REPO / a.region) if a.region else None, "nwm_dir": rel(REPO / a.nwm_dir) if a.nwm_dir else None,
-         "block": a.block, "n_cats": len(cats), "n_blocks": nb, "name": name,
+         "cats": rel(REPO / a.cats) if a.cats else None, "block": a.block, "n_cats": len(cats), "n_blocks": nb, "name": name,
          "created": time.strftime("%Y-%m-%d %H:%M")}
     (work / "vpu_run.json").write_text(json.dumps(s, indent=1))
     log(f"{work}: {len(cats)} catchments in {nb} blocks of <= {a.block}; run folder runs/{name}")
@@ -205,34 +216,91 @@ def cmd_merge(a):
     log(f"merged {len(s['blocks'])} blocks, {n} catchments -> {rel(run_dir / 'best_params.csv')}")
 
 
-def cmd_score(a):
+def cmd_classify(a):
+    """runs/<name>/catchments.csv: per catchment its block, NWM water numbers, target QA flags and
+    class label (ngencal's rules and [classify] thresholds, ngencal/steps/classify.py)."""
+    from ngencal.method import load as load_method
+    from ngencal.steps.classify import _class
+    work = Path(a.work).resolve()
+    s = load(work)
+    c = load_method(None)[0]["classify"]
+    parts = []
+    for b in s["blocks"]:
+        nd = nwm_dir(s, work, b)
+        cats = pd.read_csv(work / "blocks" / f"{b}.csv", dtype=str)["cat_id"]
+        tc = pd.read_csv(nd / "target_check.csv", dtype={"divide_id": str}).set_index("divide_id")
+        land = pd.read_csv(nd / "land_check.csv", dtype={"divide_id": str}).set_index("divide_id")
+        peak = land[[k for k in land.columns if k.startswith("peak_swe_WY")]].mean(axis=1)
+        d = tc.reindex(cats).join(peak.rename("peak_swe_mm"))
+        d.insert(0, "block", b)
+        parts.append(d)
+    d = pd.concat(parts)
+    need = ["precip_mm_yr", "runoff_mm_yr", "nwm_et_mm_yr", "peak_swe_mm"]
+    miss = [k for k in need if k not in d]
+    if miss:
+        sys.exit(f"target_check.csv/land_check.csv lack {miss} (extract with --forcings and a land pull)")
+    d["class"] = [_class(r.peak_swe_mm, r.runoff_mm_yr / r.precip_mm_yr, r.nwm_et_mm_yr / r.precip_mm_yr, c)
+                  for r in d.itertuples()]
+    keep = ["block", "class", "area_km2", "precip_mm_yr", "runoff_mm_yr", "nwm_et_mm_yr", "peak_swe_mm",
+            "flag"] + [k for k in ("flag_budget",) if k in d]
+    out = REPO / "runs" / s["name"] / "catchments.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    d[keep].rename_axis("cat_id").sort_index().to_csv(out)
+    log(f"classes: {d['class'].value_counts().to_dict()} -> {rel(out)}")
+
+
+def cmd_evaluate(a):
+    """Held-out evaluation with the kernel (CFE is bit-identical to the C model), per block, merged:
+    eval_per_catchment.csv  ngencal's columns (variant, window, cat_id, kge): flow KGE vs the NWM
+                            target; variants calibrated and baseline_cfe (template CFE parameters on
+                            the same Noah series, i.e. stage-1 Noah, unlike ngencal's baseline,
+                            which is the uncalibrated model throughout); windows calib (the config's
+                            score window) and valid (--valid-start .. --valid-end)
+    eval_kernel_<window>.csv  calibrated: kge, et_ratio_cfe, score, et_nwm_mm, as ngencal keeps them
+    """
     work = Path(a.work).resolve()
     s = load(work)
     run_dir = REPO / "runs" / s["name"]
-    tag = f"{a.start}_{a.end}".replace(" ", "T").replace(":", "")
-    parts = []
+    rc = tomllib.loads((REPO / s["config"]).read_text())["run"]
+    windows = {"calib": (rc["score_start"], rc["score_end"]), "valid": (a.valid_start, a.valid_end)}
+    rows, kern = [], {w: [] for w in windows}
     for b in s["blocks"]:
-        out = run_dir / "blocks" / b / f"score_{tag}.csv"
-        if not out.exists():
-            cmd = [CFE_CALIB, "score", "--bundle", work / "bundles" / b, "--config", s["config"],
-                   "--params", run_dir / "blocks" / b / "best_params.csv", "--start", a.start, "--end", a.end,
-                   "--out", out]
-            if a.fix_gw_init:
-                cmd.append("--fix-gw-init")
-            run(cmd, work / "logs" / f"{b}.log")
-        t = pd.read_csv(out, dtype={"cat_id": str})
-        chk = nwm_dir(s, work, b) / "target_check.csv"
-        if chk.exists():
-            f = pd.read_csv(chk, dtype={"divide_id": str}).set_index("divide_id")["flag"]
-            t["flag"] = t["cat_id"].map(f).fillna(False).astype(bool)
-        t.insert(1, "block", b)
-        parts.append(t)
-    t = pd.concat(parts).sort_values("cat_id")
-    t.to_csv(run_dir / f"score_{tag}.csv", index=False)
-    ok = t[~t["flag"]] if "flag" in t else t
-    log(f"{len(t)} catchments scored {a.start} .. {a.end}; median over {len(ok)} unflagged: "
-        f"flow KGE {ok['kge'].median():.3f}, CFE ET / NWM ET {ok['et_ratio_cfe'].median():.3f} "
-        f"-> {rel(run_dir / f'score_{tag}.csv')}")
+        bd = run_dir / "blocks" / b
+        if not (bd / "best_params.csv").exists():
+            sys.exit(f"{b} not calibrated yet")
+        base = bd / "baseline_params.csv"  # no CFE columns: the bundle's template values
+        base.write_text("cat_id\n" + "\n".join(pd.read_csv(work / "blocks" / f"{b}.csv", dtype=str)["cat_id"]) + "\n")
+        for w, (t0, t1) in windows.items():
+            for variant, params in (("calibrated", bd / "best_params.csv"), ("baseline_cfe", base)):
+                out = bd / f"eval_{variant}_{w}.csv"
+                cmd = [CFE_CALIB, "score", "--bundle", work / "bundles" / b, "--config", s["config"],
+                       "--params", params, "--start", t0, "--end", t1, "--out", out]
+                if a.fix_gw_init:
+                    cmd.append("--fix-gw-init")
+                run(cmd, work / "logs" / f"{b}.log")
+                t = pd.read_csv(out, dtype={"cat_id": str})
+                rows.append(pd.DataFrame({"variant": variant, "window": w, "cat_id": t["cat_id"], "kge": t["kge"]}))
+                if variant == "calibrated":
+                    kern[w].append(t)
+    per = pd.concat(rows)
+    per["order"] = per["variant"].map({"baseline_cfe": 0, "calibrated": 1})
+    per = per.sort_values(["order", "window", "cat_id"]).drop(columns="order")
+    per.to_csv(run_dir / "eval_per_catchment.csv", index=False)
+    for w, ts in kern.items():
+        pd.concat(ts).sort_values("cat_id").to_csv(run_dir / f"eval_kernel_{w}.csv", index=False)
+    ok = None
+    cc = run_dir / "catchments.csv"
+    if cc.exists():
+        f = pd.read_csv(cc, dtype={"cat_id": str}).set_index("cat_id")["flag"].astype(bool)
+        ok = set(f.index[~f])
+    def med(v, w):
+        x = per[(per.variant == v) & (per.window == w)]
+        return x[x.cat_id.isin(ok)].kge.median() if ok is not None else x.kge.median()
+    et = pd.concat(kern["valid"]).set_index("cat_id")["et_ratio_cfe"]
+    et = et[et.index.isin(ok)] if ok is not None else et
+    log(f"median flow KGE vs NWM ({'unflagged' if ok is not None else 'all'}): calib {med('baseline_cfe', 'calib'):.3f} -> "
+        f"{med('calibrated', 'calib'):.3f}, valid {med('baseline_cfe', 'valid'):.3f} -> {med('calibrated', 'valid'):.3f}; "
+        f"valid CFE ET / NWM ET {et.median():.3f} -> {rel(run_dir / 'eval_per_catchment.csv')}")
 
 
 def cmd_status(a):
@@ -255,12 +323,14 @@ def main():
     g.add_argument("--region", help="fetch_nwm_vpu.py region folder (pulled)")
     g.add_argument("--nwm-dir", help="one target folder for all blocks")
     i.add_argument("--block", type=int, default=2000, help="catchments per block")
+    i.add_argument("--cats", help="run only these catchments of the basin (CSV with cat_id; scripts/select_cats.py)")
     i.add_argument("--name", help="run folder under runs/ (default: <config folder or stem>_rust_vpu)")
-    sc = sub.add_parser("score")
-    sc.add_argument("work")
-    sc.add_argument("--start", required=True)
-    sc.add_argument("--end", required=True)
-    sc.add_argument("--fix-gw-init", action="store_true")
+    sub.add_parser("classify").add_argument("work")
+    ev = sub.add_parser("evaluate")
+    ev.add_argument("work")
+    ev.add_argument("--valid-start", required=True)
+    ev.add_argument("--valid-end", required=True)
+    ev.add_argument("--fix-gw-init", action="store_true")
     for name in STEPS + ["all", "merge", "status"]:
         p = sub.add_parser(name)
         p.add_argument("work")
@@ -275,8 +345,10 @@ def main():
         cmd_merge(a)
     elif a.cmd == "status":
         cmd_status(a)
-    elif a.cmd == "score":
-        cmd_score(a)
+    elif a.cmd == "classify":
+        cmd_classify(a)
+    elif a.cmd == "evaluate":
+        cmd_evaluate(a)
     elif a.cmd == "all":
         cmd_steps(a, STEPS)
     else:
