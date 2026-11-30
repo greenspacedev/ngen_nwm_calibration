@@ -36,6 +36,30 @@ rust/target/release/cfe-calib score --bundle runs/bundles/stage2_10154200 --conf
 The output folder is calibrate.py's layout (history.csv, best_params.csv, best_realization.json,
 config.toml, run.log), so `scripts/evaluate.py runs/<name> ...` works on it.
 
+`--cats ids.csv` (calibrate, score) runs only part of a bundle; per-catchment results don't change.
+
+### VPU scale (phase 4)
+
+`validation/vpu_run.py` runs stage 2 in catchment blocks: NWM targets cut from a VPU pull
+(`scripts/fetch_nwm_vpu.py`), a Noah-only bmi-driver pass (`validation/noah_pass.py`, stage 1's
+`noah_only` path), a bundle per block, per-class screening on gaged sample basins, `cfe-calib
+calibrate` per (block, class), then merged outputs. Every step resumes.
+
+```bash
+PKGS="xarray,zarr>=3,s3fs,dask,netcdf4,pandas,geopandas,pyogrio,pyproj,scipy,shapely"
+uv run --no-project --with "$PKGS" python scripts/select_cats.py runs/vpu06/cats.csv --vpu 06 [--huc 0601 | --upstream gage-03469000]
+uv run --no-project --with "$PKGS" python scripts/fetch_nwm_vpu.py region runs/vpu06/region --cats runs/vpu06/cats.csv
+uv run --no-project --with "$PKGS" python scripts/fetch_nwm_vpu.py pull-flow runs/vpu06/region   # then pull-land
+uv run --no-project --with "$PKGS" python rust/validation/vpu_run.py init <stage-2 config> runs/vpu06/work \
+    --region runs/vpu06/region [--cats runs/vpu06/cats.csv] [--block 2000] [--name vpu06_stage2]
+uv run --no-project --with "$PKGS" python rust/validation/vpu_run.py all runs/vpu06/work --procs 24 --threads 24 [--clean-noah]
+uv run --no-project --with "$PKGS" python rust/validation/vpu_run.py evaluate runs/vpu06/work \
+    --valid-start 2019-10-01 --valid-end "2021-09-30 23:00"
+```
+
+Outputs in `runs/<name>/`: `catchments.csv` (class labels), `screen/screen_mu_star.csv`,
+`best_params.csv`, `eval_per_catchment.csv` (ngencal's columns).
+
 The same inside the golden-data image (glibc 2.34, the libm the golden data came from):
 
 ```bash

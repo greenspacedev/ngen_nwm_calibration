@@ -252,10 +252,13 @@ and 8 blocks; a block's bundle is ~4 GB for a 5-year period.
 - [x] **Results don't depend on blocking.** Provo in 4 blocks of 16 gives `best_params.csv`
       byte-identical to the one-bundle phase-3 run, and `evaluate.py` on the merged folder gives
       output identical to that run's evaluation.
-- [ ] **VPU targets** (`scripts/fetch_nwm_vpu.py`, region → pull-flow → pull-land → extract).
-      `region --cats` takes a partial VPU. Provo test pull: flow 66/66, land resumed 2026-11-30.
-      Then: extract and compare with `data/nwm/gage-10154200`, then Black R VT (split reach), then
-      VPU 06 and 16 (~30 GB flow + ~40 GB land for 16: on the VM, the laptop has 124 GB free).
+- [x] **VPU targets** (`scripts/fetch_nwm_vpu.py`, region → pull-flow → pull-land → extract;
+      `region --cats` takes a partial VPU). Provo, against `data/nwm/gage-10154200`: CHRTOUT and the
+      flow target (`load_target`, every hour) bit-identical; SNEQV/SNOWH/ACCET/ACSNOM bit-identical;
+      ET_3h within 1.5e-5 mm per step (5-year ET sums within 2.4e-6 relative): float64 summation
+      order before differencing ACCET. The targets step also runs `check_budget.py` per block.
+      - [ ] Black R VT (split reach), then VPU 06 and 16 (~30 GB flow + ~40 GB land for 16: on the VM,
+            the laptop has 124 GB free).
 - [x] **Subset mode** (`scripts/select_cats.py` → `vpu_run.py init --cats`, `fetch_nwm_vpu.py region --cats`):
       `--vpu`, `--huc` (divide centroids in the WBD polygon from the USGS map service; the hydrofabric
       has HUC12 outlet points but no per-divide HUC), `--upstream` (wb/cat/nex/gage; matches
@@ -288,9 +291,12 @@ and 8 blocks; a block's bundle is ~4 GB for a 5-year period.
       upward-percolation quirk at the 0.01 m lower bound. `cfe-calib calibrate` logs a WARNING with
       the count. Decided (Will, 2026-11-26): keep the C behaviour as the default, with the warning;
       `--fix-gw-init` stays available.
-- [ ] **Done when:** one basin runs end to end from raw inputs (VPU-path targets → Noah pass →
-      bundle → calibrate → evaluate). Provo runs end to end through the block pipeline from the
-      per-basin targets; the VPU-path targets are the remaining piece.
+- [x] **Done when:** one basin runs end to end from raw inputs. Provo (`runs/vpu_test_provo_region`,
+      4 blocks): VPU-path targets → Noah pass → bundles → classify → screen → calibrate → evaluate.
+      Held-out flow KGE vs NWM 0.212 → 0.804, CFE ET / NWM ET 0.845, as with the per-basin targets.
+      51 of 53 catchments get identical parameters; 2 take another DDS path from the 1e-6 ET
+      difference, with held-out KGE unchanged (3e-16). `evaluate.py` on the block-merged run
+      (per-basin targets) is identical to the phase-3 run's.
 - [ ] `ngencal vpu <id>` (v2 in `docs/cli_plan.md`) on top of `vpu_run.py`.
 
 ### Phase 5: VM packaging (checklist)

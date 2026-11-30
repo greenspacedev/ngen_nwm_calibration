@@ -124,7 +124,7 @@ def nwm_dir(s, work, b) -> Path:
 
 def done(s, work, b, step) -> bool:
     if step == "targets":
-        return s["nwm_dir"] is not None or (work / "nwm" / b / "land_check.csv").exists()
+        return s["nwm_dir"] is not None or (work / "nwm" / b / "targets.done").exists()
     if step == "noah":
         return (work / "noah" / b / "noah_pass.json").exists() or done(s, work, b, "bundle")
     if step == "bundle":
@@ -140,6 +140,10 @@ def step_targets(s, work, b, a):
     forc = REPO / s["basin"] / "forcings" / "forcings.nc"
     run([sys.executable, REPO / "scripts" / "fetch_nwm_vpu.py", "extract", REPO / s["region"], out,
          "--cats", work / "blocks" / f"{b}.csv", "--forcings", forc], work / "logs" / f"{b}.log")
+    # budget QA (nwm_et_mm_yr, flag_budget), as the per-basin targets have; its "basin" residual is
+    # the block's area-weighted residual here
+    run([sys.executable, REPO / "scripts" / "check_budget.py", REPO / s["basin"], out], work / "logs" / f"{b}.log")
+    (out / "targets.done").write_text(time.strftime("%Y-%m-%d %H:%M") + "\n")
 
 
 def step_noah(s, work, b, a):
