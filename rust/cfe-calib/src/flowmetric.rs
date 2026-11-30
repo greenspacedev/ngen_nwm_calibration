@@ -14,6 +14,10 @@
 //!   flow score = (1 - w) * M(Q) + w * M(T(Q)), T = sqrt(Q) or ln(Q + eps), eps = mean(obs) / 100
 //!   (Pushpalatha et al. 2012), after the block aggregation.
 //!
+//! - `split_wy` = false (default) | true: Split KGE (Fowler et al. 2018): the flow score is the mean
+//!   of the score of each water-year segment of the window (segments split at each Oct 1), so dry
+//!   and wet years weigh the same.
+//!
 //! The objective's other parts (ET band) are unchanged. The reported `flow_kge` stays the plain
 //! hourly KGE, so evaluation metrics don't depend on the variant.
 
@@ -37,18 +41,22 @@ pub struct FlowMetric {
     pub step_hours: usize,
     pub transform: Transform,
     pub weight: f64,
+    pub split_wy: bool,
 }
 
 impl Default for FlowMetric {
     fn default() -> Self {
-        FlowMetric { metric: Metric::Kge, step_hours: 1, transform: Transform::None, weight: 0.0 }
+        FlowMetric { metric: Metric::Kge, step_hours: 1, transform: Transform::None, weight: 0.0, split_wy: false }
     }
 }
 
 impl FlowMetric {
     /// true when the objective's flow term is the plain hourly KGE (streaming path)
     pub fn is_default(&self) -> bool {
-        self.metric == Metric::Kge && self.step_hours == 1 && (self.transform == Transform::None || self.weight == 0.0)
+        self.metric == Metric::Kge
+            && self.step_hours == 1
+            && (self.transform == Transform::None || self.weight == 0.0)
+            && !self.split_wy
     }
 
     pub fn from_run(run: &toml::Value) -> Result<FlowMetric, String> {
@@ -74,7 +82,8 @@ impl FlowMetric {
         if step_hours < 1.0 || step_hours.fract() != 0.0 {
             return Err(format!("score_step_hours {step_hours} must be a positive integer"));
         }
-        Ok(FlowMetric { metric, step_hours: step_hours as usize, transform, weight })
+        let split_wy = run.get("split_wy").and_then(|v| v.as_bool()).unwrap_or(false);
+        Ok(FlowMetric { metric, step_hours: step_hours as usize, transform, weight, split_wy })
     }
 }
 
@@ -201,7 +210,35 @@ pub fn prepare(f: &FlowMetric, obs: &[f64]) -> ObsSide {
     ObsSide { agg, tr, eps, np, np_tr }
 }
 
-/// The flow term of the objective for a simulated window series.
+/// Observation side, per water-year segment when split_wy (segment starts are window-relative).
+pub struct ObsSegments {
+    starts: Vec<usize>,
+    sides: Vec<ObsSide>,
+}
+
+pub fn prepare_segments(f: &FlowMetric, obs: &[f64], starts: &[usize]) -> ObsSegments {
+    let starts: Vec<usize> = if f.split_wy { starts.to_vec() } else { vec![0] };
+    let sides = (0..starts.len())
+        .map(|i| {
+            let b = if i + 1 < starts.len() { starts[i + 1] } else { obs.len() };
+            prepare(f, &obs[starts[i]..b])
+        })
+        .collect();
+    ObsSegments { starts, sides }
+}
+
+/// The flow term for a simulated window series: one segment, or the mean over water-year segments.
+pub fn score_segments(f: &FlowMetric, o: &ObsSegments, sim: &[f64]) -> f64 {
+    let n = o.starts.len();
+    let mut s = 0.0;
+    for i in 0..n {
+        let b = if i + 1 < n { o.starts[i + 1] } else { sim.len() };
+        s += score(f, &o.sides[i], &sim[o.starts[i]..b]);
+    }
+    finite_or_neg_inf(s / n as f64)
+}
+
+/// The flow term of the objective for a simulated window series (one segment).
 pub fn score(f: &FlowMetric, o: &ObsSide, sim: &[f64]) -> f64 {
     let s = aggregate(sim, f.step_hours);
     let main = metric(f.metric, &s, &o.agg, o.np.as_ref());
@@ -256,6 +293,22 @@ mod tests {
         assert!(f.is_default());
         let f = FlowMetric { step_hours: 24, ..Default::default() };
         assert!(!f.is_default());
+        let f = FlowMetric { split_wy: true, ..Default::default() };
+        assert!(!f.is_default());
+    }
+
+    #[test]
+    fn split_segments_average() {
+        // two segments: perfect in the first, a constant offset in the second
+        let o: Vec<f64> = (0..200).map(|i| 1.0 + ((i as f64) * 0.2).sin().abs()).collect();
+        let mut s = o.clone();
+        for v in s[100..].iter_mut() {
+            *v *= 1.5;
+        }
+        let f = FlowMetric { split_wy: true, ..Default::default() };
+        let seg = prepare_segments(&f, &o, &[0, 100]);
+        let k2 = metric(Metric::Kge, &s[100..], &o[100..], None);
+        assert!((score_segments(&f, &seg, &s) - (1.0 + k2) / 2.0).abs() < 1e-12);
     }
 
     #[test]
