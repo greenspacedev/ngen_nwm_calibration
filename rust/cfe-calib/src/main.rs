@@ -311,7 +311,8 @@ fn score(
     }
     let cfg = read_config(&config)?;
     let objective = objective_from_run(cfg.get("run").ok_or("config has no [run]")?)?;
-    let scorer = Scorer::with_window(objective, &b, b.step_of(start)?, b.step_of(end)?)?;
+    let mut scorer = Scorer::with_window(objective, &b, b.step_of(start)?, b.step_of(end)?)?;
+    scorer.flow = cfe_calib::flowmetric::FlowMetric::from_run(cfg.get("run").unwrap())?;
     let text = std::fs::read_to_string(&params).map_err(|e| format!("{}: {e}", params.display()))?;
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().ok_or("empty params")?.split(',').collect();
@@ -350,17 +351,27 @@ fn score(
                 &b, scorer.k0, scorer.k1,
             )?
             .evaluate(c, &prep, &p, opt, &mut m2);
+            // diagnostics: daily KGE, KGE of sqrt(flow) (hourly), simulated / NWM volume
+            use cfe_calib::flowmetric as fm;
+            let sim = scorer.simulate(c, &p, opt, &mut m2);
+            let obs = &c.obs[scorer.k0..=scorer.k1];
+            let kd = fm::metric(fm::Metric::Kge, &fm::aggregate(&sim, 24), &fm::aggregate(obs, 24), None);
+            let ks = fm::metric(fm::Metric::Kge, &fm::transform(&sim, fm::Transform::Sqrt, 0.0), &fm::transform(obs, fm::Transform::Sqrt, 0.0), None);
+            let vr = sim.iter().sum::<f64>() / obs.iter().sum::<f64>();
             Ok(format!(
-                "{},{},{},{},{}",
+                "{},{},{},{},{},{},{},{}",
                 c.id,
                 cfe_calib::run::py_float(s.flow_kge),
                 cfe_calib::run::py_float(s_cfe.et_ratio),
                 cfe_calib::run::py_float(s.score),
-                cfe_calib::run::py_float(prep.et_obs_mm)
+                cfe_calib::run::py_float(prep.et_obs_mm),
+                cfe_calib::run::py_float(kd),
+                cfe_calib::run::py_float(ks),
+                cfe_calib::run::py_float(vr)
             ))
         })
         .collect();
-    let mut csv = String::from("cat_id,kge,et_ratio_cfe,score,et_nwm_mm\n");
+    let mut csv = String::from("cat_id,kge,et_ratio_cfe,score,et_nwm_mm,kge_daily,kge_sqrt,vol_ratio\n");
     for r in rows {
         csv.push_str(&r?);
         csv.push('\n');
