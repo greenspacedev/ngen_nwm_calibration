@@ -66,7 +66,7 @@ def main():
         "Params kept": b.screen_selected.astype(str),
         "Subset / USGS area": b.area_ratio.map(lambda x: "" if np.isnan(x) else f"{x:.2f}"),
         "Note": np.where(b.ephemeral, "ephemeral gage: KGE undefined",
-                         np.where(b.bad_subset, "subset area mismatch: excluded",
+                         np.where(b.bad_subset, "subset area mismatch: no USGS comparison",
                                   np.where(b.group != b["class"], "classifier: " + b["class"], ""))),
     })
     t.to_csv(a.out + "_basins.csv", index=False)
@@ -86,7 +86,7 @@ def main():
     c = pd.DataFrame(rows)
     eph = b[b.excluded]
     c.to_csv(a.out + "_classes.csv", index=False)
-    note = ("" if eph.empty else "\nNot in medians (ephemeral gage or subset area mismatch): " +
+    note = ("" if eph.empty else "\nNot in medians (ephemeral gage): " +
             ", ".join(eph.basin) + "\n")
     Path(a.out + "_classes.md").write_text(md(c) + note)
     print(md(c) + note)

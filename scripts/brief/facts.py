@@ -44,8 +44,8 @@ def main():
     other = ok[~ok.group.isin(ARID)]
     f = {
         "n_run": int(len(b)), "n_scored": int(len(ok)), "n_catchments": int(ok.scored.sum()),
-        "excluded": [{"basin": r.basin, "why": "ephemeral gage" if r.ephemeral else
-                      f"subset area {r.area_ratio:.2f}x the gage's drainage area"} for r in b[b.excluded].itertuples()],
+        "excluded": [{"basin": r.basin, "why": "ephemeral gage"} for r in b[b.excluded].itertuples()],
+        "no_usgs": [f"{r.basin} ({r.area_ratio:.2f}x)" for r in b[b.bad_subset & ~b.excluded].itertuples()],
         "n_camels": int((ok.origin == "CAMELS").sum()), "n_test": int((ok.origin != "CAMELS").sum()),
         "non_arid": summary(other), "arid": summary(arid),
         "groups": {CLASS_SHORT.get(g, g): summary(d) for g, d in ok.groupby("group", sort=False)},
