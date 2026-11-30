@@ -1,0 +1,9 @@
+bench runs/bundles/stage2_10154200: 53 catchments x 200 candidates, 26280 steps each (3.00 simulated years), 1 threads
+  wall 7.11 s; 1491 catchment-iterations/s; 0.671 ms wall per catchment-iteration; 0.671 core-ms per catchment-iteration (0.0255 us/step)
+  (best random-search score per catchment: median 0.676)
+bench runs/bundles/stage2_10154200: 53 catchments x 200 candidates, 26280 steps each (3.00 simulated years), 6 threads
+  wall 1.34 s; 7911 catchment-iterations/s; 0.126 ms wall per catchment-iteration; 0.758 core-ms per catchment-iteration (0.0289 us/step)
+  (best random-search score per catchment: median 0.676)
+bench runs/bundles/stage2_10154200: 53 catchments x 200 candidates, 26280 steps each (3.00 simulated years), 12 threads
+  wall 1.24 s; 8545 catchment-iterations/s; 0.117 ms wall per catchment-iteration; 1.404 core-ms per catchment-iteration (0.0534 us/step)
+  (best random-search score per catchment: median 0.676)
