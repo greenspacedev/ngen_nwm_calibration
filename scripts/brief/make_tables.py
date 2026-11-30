@@ -20,7 +20,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent))
 from collect import CLASS_SHORT, basins  # noqa: E402
 
-GOOD = 0.5  # "reproduces NWM" bar for the class summary: held-out catchment median KGE >= this
+# Mean-flow benchmark (Knoben et al. 2019): a model that predicts the observed mean every step scores
+# KGE = 1 - sqrt(2) = -0.41. The only principled fixed reference point for KGE; the goal vs NWM is 1.
+MEAN_FLOW_KGE = 1 - 2 ** 0.5
 
 
 def f2(x):
@@ -75,7 +77,7 @@ def main():
             "Group": CLASS_SHORT.get(g, g), "Basins": len(grp), "Catchments": int(grp.scored.sum()),
             "Held-out KGE vs NWM, median (range)":
                 f"{grp.kge_valid_after.median():.2f} ({kge_txt(grp.kge_valid_after.min())} to {grp.kge_valid_after.max():.2f})",
-            f"Basins >= {GOOD}": f"{(grp.kge_valid_after >= GOOD).sum()}/{len(grp)}",
+            "Basins beating mean-flow benchmark": f"{(grp.kge_valid_after > MEAN_FLOW_KGE).sum()}/{len(grp)}",
             "NWM vs USGS daily, median": kge_txt(grp.usgs_valid_nwm.median()),
             "Calibrated vs USGS daily, median": kge_txt(grp.usgs_valid_after.median()),
         })
