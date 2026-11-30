@@ -30,13 +30,17 @@ ORIGINAL_TEST = set(NAMES)
 def short_name(n: str) -> str:
     """'LITTLE RIVER NEAR MARYVILLE, TN' -> 'Little River TN'."""
     n = n.replace(".", "")
-    state = n.rsplit(",", 1)[-1].strip().split()[0][:2].upper() if "," in n else ""
+    if "," in n:
+        state = n.rsplit(",", 1)[-1].strip().split()[0][:2].upper()
+    else:  # e.g. 'LOS GATOS C AB NUNEZ CYN NR COALINGA CA': state code as the last word
+        last = n.split()[-1]
+        state = last.upper() if len(last) == 2 and last.isalpha() else ""
     head = n
     for sep in (" NEAR ", " NR ", " AT ", " AB ", " ABV ", " BLW ", " BL ", " BELOW ", " ABOVE "):
         i = head.upper().find(sep)
         if i > 0:
             head = head[:i]
-    head = head.title().replace("River", "R").replace("Creek", "Ck").replace(" C ", " Ck ").replace("Fork", "Fk").replace(" Rv", " R")
+    head = head.title().replace("River", "R").replace("Creek", "Ck").replace(" C ", " Ck ").replace("Fork", "Fk").replace(" Rv", " R").replace(" Cr ", " Ck ")
     if head.endswith(" C"):
         head = head[:-2] + " Ck"
     return f"{head} {state}".strip()
