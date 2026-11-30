@@ -1,0 +1,172 @@
+//! The calibratable parameters, by their CFE BMI names (`set_value` names used in
+//! realization `model_params` and in calibrate.py's `[params.CFE]`).
+
+use crate::config::CfeConfig;
+use std::fmt;
+
+/// One calibratable parameter. `PetMultiplier` is not in C CFE: it scales the PET input
+/// (Noah EVAPOTRANS) before CFE uses it; at 1.0 the model is exactly C CFE.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Param {
+    B,
+    Satpsi,
+    Satdk,
+    Maxsmc,
+    Refkdt,
+    Slope,
+    MaxGwStorage,
+    Expon,
+    Cgw,
+    Klf,
+    Kn,
+    Wltsmc,
+    AlphaFc,
+    PetMultiplier,
+}
+
+impl Param {
+    pub const ALL: [Param; 14] = [
+        Param::B,
+        Param::Satpsi,
+        Param::Satdk,
+        Param::Maxsmc,
+        Param::Refkdt,
+        Param::Slope,
+        Param::MaxGwStorage,
+        Param::Expon,
+        Param::Cgw,
+        Param::Klf,
+        Param::Kn,
+        Param::Wltsmc,
+        Param::AlphaFc,
+        Param::PetMultiplier,
+    ];
+
+    /// The CFE BMI name (`pet_multiplier` for the extra parameter).
+    pub fn name(self) -> &'static str {
+        match self {
+            Param::B => "b",
+            Param::Satpsi => "satpsi",
+            Param::Satdk => "satdk",
+            Param::Maxsmc => "maxsmc",
+            Param::Refkdt => "refkdt",
+            Param::Slope => "slope",
+            Param::MaxGwStorage => "max_gw_storage",
+            Param::Expon => "expon",
+            Param::Cgw => "Cgw",
+            Param::Klf => "Klf",
+            Param::Kn => "Kn",
+            Param::Wltsmc => "wltsmc",
+            Param::AlphaFc => "alpha_fc",
+            Param::PetMultiplier => "pet_multiplier",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Result<Param, UnknownParam> {
+        Param::ALL
+            .into_iter()
+            .find(|p| p.name() == name)
+            .ok_or_else(|| UnknownParam(name.to_string()))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownParam(pub String);
+
+impl fmt::Display for UnknownParam {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unknown CFE parameter '{}'", self.0)
+    }
+}
+
+impl std::error::Error for UnknownParam {}
+
+/// Parameter values. Start from [`Params::from_config`] (the `.ini` values, i.e. what C CFE has
+/// after `Initialize`), then override like `set_value` does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Params {
+    pub b: f64,
+    pub satpsi: f64,
+    pub satdk: f64,
+    pub maxsmc: f64,
+    pub refkdt: f64,
+    pub slope: f64,
+    pub max_gw_storage: f64,
+    pub expon: f64,
+    pub cgw: f64,
+    pub klf: f64,
+    pub kn: f64,
+    pub wltsmc: f64,
+    pub alpha_fc: f64,
+    pub pet_multiplier: f64,
+}
+
+impl Params {
+    pub fn from_config(c: &CfeConfig) -> Params {
+        Params {
+            b: c.b,
+            satpsi: c.satpsi,
+            satdk: c.satdk,
+            maxsmc: c.smcmax,
+            refkdt: c.refkdt,
+            slope: c.slop,
+            max_gw_storage: c.max_gw_storage,
+            expon: c.gw_expon,
+            cgw: c.cgw,
+            klf: c.k_lf,
+            kn: c.k_nash,
+            wltsmc: c.wltsmc,
+            alpha_fc: c.alpha_fc,
+            pet_multiplier: 1.0,
+        }
+    }
+
+    pub fn get_param(&self, p: Param) -> f64 {
+        match p {
+            Param::B => self.b,
+            Param::Satpsi => self.satpsi,
+            Param::Satdk => self.satdk,
+            Param::Maxsmc => self.maxsmc,
+            Param::Refkdt => self.refkdt,
+            Param::Slope => self.slope,
+            Param::MaxGwStorage => self.max_gw_storage,
+            Param::Expon => self.expon,
+            Param::Cgw => self.cgw,
+            Param::Klf => self.klf,
+            Param::Kn => self.kn,
+            Param::Wltsmc => self.wltsmc,
+            Param::AlphaFc => self.alpha_fc,
+            Param::PetMultiplier => self.pet_multiplier,
+        }
+    }
+
+    pub fn set_param(&mut self, p: Param, v: f64) {
+        let slot = match p {
+            Param::B => &mut self.b,
+            Param::Satpsi => &mut self.satpsi,
+            Param::Satdk => &mut self.satdk,
+            Param::Maxsmc => &mut self.maxsmc,
+            Param::Refkdt => &mut self.refkdt,
+            Param::Slope => &mut self.slope,
+            Param::MaxGwStorage => &mut self.max_gw_storage,
+            Param::Expon => &mut self.expon,
+            Param::Cgw => &mut self.cgw,
+            Param::Klf => &mut self.klf,
+            Param::Kn => &mut self.kn,
+            Param::Wltsmc => &mut self.wltsmc,
+            Param::AlphaFc => &mut self.alpha_fc,
+            Param::PetMultiplier => &mut self.pet_multiplier,
+        };
+        *slot = v;
+    }
+
+    /// Set by BMI name.
+    pub fn set(&mut self, name: &str, v: f64) -> Result<(), UnknownParam> {
+        self.set_param(Param::from_name(name)?, v);
+        Ok(())
+    }
+
+    pub fn get(&self, name: &str) -> Result<f64, UnknownParam> {
+        Ok(self.get_param(Param::from_name(name)?))
+    }
+}

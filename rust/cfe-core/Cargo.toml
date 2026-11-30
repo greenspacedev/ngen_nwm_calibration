@@ -1,0 +1,9 @@
+[package]
+name = "cfe-core"
+version = "0.1.0"
+description = "Port of NOAA-OWP CFE (a349a95), Schaake + GIUH configuration, for calibration"
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
