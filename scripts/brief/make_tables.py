@@ -1,0 +1,91 @@
+"""Tables for the brief, from synced sweep runs (collect.py).
+
+<out>_basins.csv/.md   one row per basin (T1)
+<out>_classes.csv/.md  one row per basin group (page-1 summary)
+
+KGE: held-out WY2020-21, median over QA-passing catchments, vs NWM inflow. USGS columns: daily KGE at
+the gage of the unrouted basin sum (NWM inflow, and the calibrated model). Ephemeral basins (gage dry
+>= 90% of days) are listed but left out of class medians.
+
+usage: make_tables.py <results folder> --sweep-csv <basin list> --out results/brief/tables
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).parent))
+from collect import CLASS_SHORT, basins  # noqa: E402
+
+GOOD = 0.5  # "reproduces NWM" bar for the class summary: held-out catchment median KGE >= this
+
+
+def f2(x):
+    return "" if x is None or (isinstance(x, float) and np.isnan(x)) else f"{x:.2f}"
+
+
+def kge_txt(x):
+    if x is None or (isinstance(x, float) and np.isnan(x)):
+        return "n/a"
+    return "< -10" if x < -10 else f"{x:.2f}"
+
+
+def md(df: pd.DataFrame) -> str:
+    cols = list(df.columns)
+    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
+    lines += ["| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False)]
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("root")
+    ap.add_argument("--sweep-csv")
+    ap.add_argument("--exclude", nargs="*", default=[])
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    b = basins(Path(a.root), a.sweep_csv, set(a.exclude))
+    b.to_csv(a.out + "_basins_raw.csv", index=False)
+
+    t = pd.DataFrame({
+        "Group": b.group.map(lambda g: CLASS_SHORT.get(g, g)),
+        "Basin": b.basin + " (" + b.gage + ")",
+        "Catch. (scored)": b.catchments.astype(str) + " (" + b.scored.astype(str) + ")",
+        "NWM runoff / P": b.runoff_ratio.map(lambda x: f"{x:.0%}"),
+        "KGE vs NWM held-out, before -> after": [f"{kge_txt(x)} -> {kge_txt(y)}"
+                                                 for x, y in zip(b.kge_valid_before, b.kge_valid_after)],
+        "Calib. years after": b.kge_calib_after.map(kge_txt),
+        "USGS daily: NWM": b.usgs_valid_nwm.map(kge_txt),
+        "USGS daily: calibrated": b.usgs_valid_after.map(kge_txt),
+        "ET / NWM": b.et_ratio_valid.map(f2),
+        "Params kept": b.screen_selected.astype(str),
+        "Note": np.where(b.ephemeral, "ephemeral gage: KGE undefined",
+                         np.where(b.group != b["class"], "classifier: " + b["class"], "")),
+    })
+    t.to_csv(a.out + "_basins.csv", index=False)
+    Path(a.out + "_basins.md").write_text(md(t))
+
+    ok = b[~b.ephemeral]
+    rows = []
+    for g, grp in ok.groupby("group", sort=False):
+        rows.append({
+            "Group": CLASS_SHORT.get(g, g), "Basins": len(grp), "Catchments": int(grp.scored.sum()),
+            "Held-out KGE vs NWM, median (range)":
+                f"{grp.kge_valid_after.median():.2f} ({kge_txt(grp.kge_valid_after.min())} to {grp.kge_valid_after.max():.2f})",
+            f"Basins >= {GOOD}": f"{(grp.kge_valid_after >= GOOD).sum()}/{len(grp)}",
+            "NWM vs USGS daily, median": kge_txt(grp.usgs_valid_nwm.median()),
+            "Calibrated vs USGS daily, median": kge_txt(grp.usgs_valid_after.median()),
+        })
+    c = pd.DataFrame(rows)
+    eph = b[b.ephemeral]
+    c.to_csv(a.out + "_classes.csv", index=False)
+    note = ("" if eph.empty else "\nNot in medians (ephemeral gage): " + ", ".join(eph.basin) + "\n")
+    Path(a.out + "_classes.md").write_text(md(c) + note)
+    print(md(c) + note)
+
+
+if __name__ == "__main__":
+    main()
