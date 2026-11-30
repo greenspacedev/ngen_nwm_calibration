@@ -1,0 +1,106 @@
+"""evaluate: score the calibrated parameters on the held-out years, with the real model.
+
+1. Rerun the full model (bmi-driver: Noah + C CFE) over the whole period, uncalibrated and
+   calibrated, and score each catchment's flow against its NWM target (KGE), in the calibration
+   and held-out windows. Medians leave out catchments whose target failed QA (`flag`).
+2. Basin total (sum of catchment flows, not routed) against NWM's summed targets, daily.
+3. Against the USGS gauge at the outlet, daily and monthly, with NWM's summed targets scored the
+   same way as the reference. Unrouted, so hourly timing is not compared (--route: planned).
+4. ET: calibrated CFE ET / NWM ET per catchment (Rust kernel, same parameters).
+Also checks that the kernel and the C model agree on the held-out KGE (they should, closely).
+"""
+
+import json
+
+import numpy as np
+import pandas as pd
+
+from .. import ui
+from ..engine import calib_lib
+from ..pipeline import Run
+from .kernel import score
+from .model import model_pass, snow_fixed
+
+
+def kge(s, o) -> float:
+    s, o = np.asarray(s, float), np.asarray(o, float)
+    ok = np.isfinite(s) & np.isfinite(o)
+    s, o = s[ok], o[ok]
+    if len(s) < 3 or o.std() == 0 or s.std() == 0 or o.mean() == 0:
+        return float("nan")
+    r = np.corrcoef(s, o)[0, 1]
+    return float(1 - np.sqrt((r - 1) ** 2 + (s.std() / o.std() - 1) ** 2 + (s.mean() / o.mean() - 1) ** 2))
+
+
+def evaluate(run: Run):
+    C = calib_lib(run.engine)
+    p = run.method["period"]
+    w = run.dir / "work"
+    _, area = C.load_template(w)
+    cats = list(area.index)
+    windows = {"calib": (p["calib_start"], p["calib_end"]), "valid": (p["valid_start"], p["valid_end"])}
+    full = pd.date_range(p["calib_start"], p["valid_end"], freq="h")
+    obs = pd.DataFrame(C.load_target(run.nwm_targets, cats, full), index=full, columns=cats)
+    tc = pd.read_csv(run.nwm / "target_check.csv").set_index("divide_id")
+    qa_ok = ~tc["flag"].reindex(cats).fillna(True).astype(bool)
+
+    best = pd.read_csv(run.dir / "best_params.csv").set_index("cat_id").reindex(cats)
+    names = [c.split(".", 1)[1] for c in best.columns if c.startswith("CFE.")]
+    space = C.ParamSpace({"CFE": {n: run.method["calibrate"]["params"]["CFE"][n] for n in names}})
+    values = best[[f"CFE.{n}" for n in names]].to_numpy()
+    fixed = snow_fixed(run, cats)
+
+    sims = {}
+    for tag, kw in {"baseline": {}, "calibrated": dict(space=space, values=values, fixed=fixed)}.items():
+        model_pass(run, f"eval_{tag}", ("Q_OUT",), f64=False, **kw)
+        sims[tag] = pd.DataFrame(C.read_sim(w, cats, area, full, engine="bmi-driver"), index=full, columns=cats)
+        ui.progress(f"evaluate: {tag} model run done")
+
+    rows = []
+    for tag, sim in sims.items():
+        for win, (a, b) in windows.items():
+            for c in cats:
+                rows.append({"variant": tag, "window": win, "cat_id": c, "kge": kge(sim.loc[a:b, c], obs.loc[a:b, c])})
+    per = pd.DataFrame(rows)
+    per.to_csv(run.dir / "eval_per_catchment.csv", index=False)
+    ok = list(qa_ok[qa_ok].index)
+    def med(v, win):
+        sel = per[(per.variant == v) & (per.window == win) & per.cat_id.isin(ok)]
+        return float(sel.kge.median())
+
+    # kernel scores (ET ratio; agreement check with the C model)
+    cfg = run.dir / "stage2.toml"
+    ks = {win: score(run, cfg, run.dir / "best_params.csv", a, b, run.dir / f"eval_kernel_{win}.csv").set_index("cat_id")
+          for win, (a, b) in windows.items()}
+    c_valid = per.query("variant == 'calibrated' and window == 'valid'").set_index("cat_id").kge
+    agree = float(np.nanmedian(np.abs(ks["valid"]["kge"].reindex(cats) - c_valid.reindex(cats))))
+    et_ratio = float(ks["valid"]["et_ratio_cfe"].reindex(ok).median())
+
+    # basin totals (unrouted) vs NWM and USGS
+    basin = {"nwm": obs.sum(1)} | {k: v.sum(1) for k, v in sims.items()}
+    out = {"catchment_kge_median": {f"{win}_{v}": round(med(v, win), 3) for v in sims for win in windows},
+           "catchments_scored": len(ok), "catchments_excluded": len(cats) - len(ok),
+           "et_ratio_valid_median": round(et_ratio, 3), "kernel_vs_model_kge_diff_median": round(agree, 5)}
+    for win, (a, b) in windows.items():
+        d = {k: v.loc[a:b].resample("D").mean() for k, v in basin.items()}
+        out[f"basin_daily_kge_vs_nwm_{win}"] = {k: round(kge(d[k], d["nwm"]), 3) for k in sims}
+    usgs_f = run.ws.usgs_daily(run.gid)
+    if usgs_f.exists():
+        u = pd.read_csv(usgs_f, index_col=0, parse_dates=True)["q_cms"]
+        for win, (a, b) in windows.items():
+            uw = u.loc[a:b]
+            d = {k: v.loc[a:b].resample("D").mean().reindex(uw.index) for k, v in basin.items()}
+            out[f"usgs_daily_kge_{win}"] = {k: round(kge(d[k], uw), 3) for k in basin}
+            mo = {k: v.resample("MS").mean() for k, v in d.items()}
+            out[f"usgs_monthly_kge_{win}"] = {k: round(kge(mo[k], uw.resample("MS").mean()), 3) for k in basin}
+            out[f"usgs_coverage_{win}"] = round(float(uw.notna().sum() / len(pd.date_range(a, b, freq="D"))), 3)
+    (run.dir / "eval.json").write_text(json.dumps(out, indent=1))
+    if agree > 0.01:
+        ui.warn(f"kernel and model disagree on held-out KGE by {agree:.3f} (median): check the bundle")
+    cm = out["catchment_kge_median"]
+    s = (f"held-out catchment KGE vs NWM {cm['valid_baseline']:.2f} -> {cm['valid_calibrated']:.2f} "
+         f"(calibration years {cm['calib_baseline']:.2f} -> {cm['calib_calibrated']:.2f}); ET/NWM {et_ratio:.2f}")
+    if "usgs_daily_kge_valid" in out:
+        uv = out["usgs_daily_kge_valid"]
+        s += f"; outlet vs USGS daily {uv['calibrated']:.2f} (NWM {uv['nwm']:.2f})"
+    return "done", s, {"eval": out}

@@ -1,0 +1,285 @@
+"""ngencal: calibrate NextGen (Noah-OWP-Modular + CFE) to NWM Retrospective v3.0.
+
+    uv run ngencal basin 10154200            one basin, end to end
+    uv run ngencal classify 10154200         what kind of basin is this? (prep + targets + qa only)
+    uv run ngencal status [RUN]              what a run has done
+    uv run ngencal doctor                    check the machine
+    uv run ngencal setup                     one-time setup (Rust kernel; engine check)
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Annotated, Optional
+
+import typer
+
+from . import method as M
+from . import ui
+from .engine import (DEFAULT_NATIVE, build_cfe_calib, cfe_calib, docker_image_ok, find_engine, native_ok,
+                     prep_command)
+from .paths import REPO, Workspace
+
+app = typer.Typer(add_completion=False, no_args_is_help=True,
+                  help="Calibrate NextGen (Noah-OWP-Modular + CFE) to NWM Retrospective v3.0, per catchment.")
+
+STEP_NAMES = ["prep", "targets", "qa", "baseline", "snow", "bundle", "screen", "calibrate", "evaluate", "report"]
+DATA_STEPS = ["prep", "targets", "qa"]
+
+# option groups (shown as panels in --help)
+G_WHERE, G_METHOD, G_STEPS = "Where and how", "Method overrides", "Steps"
+
+Workspace_ = Annotated[Optional[Path], typer.Option("--workspace", "-w", help="data and runs folder [default: <repo>/workspace or $NGENCAL_WORKSPACE]", rich_help_panel=G_WHERE)]
+Verbose = Annotated[bool, typer.Option("--verbose", "-v", help="more detail while running")]
+
+
+def _steps():
+    from .steps import data, evaluate, kernel, model, report
+    return [("prep", data.prep), ("targets", data.targets), ("qa", data.qa), ("baseline", model.baseline),
+            ("snow", model.snow), ("bundle", model.bundle), ("screen", kernel.screen), ("calibrate", kernel.calibrate),
+            ("evaluate", evaluate.evaluate), ("report", report.report)]
+
+
+def _csv(v: Optional[str]) -> list:
+    return [x.strip() for x in v.split(",") if x.strip()] if v else []
+
+
+@app.command()
+def basin(
+    gage: Annotated[str, typer.Argument(help="USGS gage ID, e.g. 10154200")],
+    workspace: Workspace_ = None,
+    name: Annotated[Optional[str], typer.Option(help="run name; rerunning a name resumes it [default: gage-<id>]", rich_help_panel=G_WHERE)] = None,
+    engine: Annotated[str, typer.Option(help="auto, native or docker", rich_help_panel=G_WHERE)] = "auto",
+    threads: Annotated[int, typer.Option(help="parallel threads [default: all cores]", rich_help_panel=G_WHERE)] = 0,
+    method: Annotated[Optional[Path], typer.Option(help="method file; merged over the default (ngencal/method_default.toml)", rich_help_panel=G_METHOD)] = None,
+    iterations: Annotated[Optional[int], typer.Option(help="DDS iterations for the CFE calibration", rich_help_panel=G_METHOD)] = None,
+    seeds: Annotated[Optional[int], typer.Option(help="independent calibrations; per catchment the best is kept", rich_help_panel=G_METHOD)] = None,
+    params: Annotated[Optional[str], typer.Option(help="calibrate these CFE parameters (comma list) instead of screening", rich_help_panel=G_METHOD)] = None,
+    keep_frac: Annotated[Optional[float], typer.Option(help="screening: keep params with mu* >= this x the top one's", rich_help_panel=G_METHOD)] = None,
+    keep_min: Annotated[Optional[int], typer.Option(help="screening: keep at least this many params", rich_help_panel=G_METHOD)] = None,
+    screen: Annotated[Optional[bool], typer.Option("--screen/--no-screen", help="Morris screening of the CFE params", rich_help_panel=G_METHOD)] = None,
+    snow: Annotated[Optional[bool], typer.Option("--snow/--no-snow", help="stage 1 (Noah snow vs NWM SWE) where gated in", rich_help_panel=G_METHOD)] = None,
+    snow_iterations: Annotated[Optional[int], typer.Option(help="DDS iterations for stage 1", rich_help_panel=G_METHOD)] = None,
+    targets: Annotated[str, typer.Option(help="nwm (per catchment), budget (budget-scaled) or clusters (planned)", rich_help_panel=G_METHOD)] = "nwm",
+    route: Annotated[bool, typer.Option(help="also route with t-route and score the outlet hourly (planned; Docker)", rich_help_panel=G_METHOD)] = False,
+    prep_from: Annotated[Optional[Path], typer.Option(help="copy an existing NGIAB folder instead of running ngiab-prep", rich_help_panel=G_STEPS)] = None,
+    steps: Annotated[Optional[str], typer.Option(help=f"only these steps (comma list of {','.join(STEP_NAMES)})", rich_help_panel=G_STEPS)] = None,
+    from_step: Annotated[Optional[str], typer.Option("--from", help="start at this step (earlier steps must be done)", rich_help_panel=G_STEPS)] = None,
+    force: Annotated[Optional[str], typer.Option(help="redo these steps even if done (comma list)", rich_help_panel=G_STEPS)] = None,
+    restart: Annotated[bool, typer.Option(help="start this run over (keeps the shared basin data)", rich_help_panel=G_STEPS)] = False,
+    verbose: Verbose = False,
+):
+    """Calibrate one basin: prep, targets, qa, baseline, snow, bundle, screen, calibrate, evaluate, report."""
+    m, overrides = _method(method, iterations, seeds, params, keep_frac, keep_min, screen, snow, snow_iterations)
+    _run_basin(gage, workspace, name, engine, threads, m, targets, route, prep_from, steps, from_step, force,
+               restart, verbose, STEP_NAMES)
+
+
+@app.command()
+def classify(
+    gage: Annotated[str, typer.Argument(help="USGS gage ID")],
+    workspace: Workspace_ = None,
+    method: Annotated[Optional[Path], typer.Option(help="method file (period and class thresholds)", rich_help_panel=G_METHOD)] = None,
+    prep_from: Annotated[Optional[Path], typer.Option(help="copy an existing NGIAB folder instead of running ngiab-prep", rich_help_panel=G_STEPS)] = None,
+    threads: Annotated[int, typer.Option(help="parallel threads [default: all cores]", rich_help_panel=G_WHERE)] = 0,
+    verbose: Verbose = False,
+):
+    """What kind of basin is this? Runs prep, targets and qa (cached for a later `basin` run) and
+    prints the class, target checks and warnings."""
+    import json
+    m, _ = _method(method)
+    run = _run_basin(gage, workspace, f"classify-{gage}", "auto", threads, m, "nwm", False, prep_from, None, None,
+                     None, False, verbose, DATA_STEPS, engine_needed=False, final=False)
+    from .steps.classify import describe
+    c = json.loads((run.dir / "classify.json").read_text())
+    ui.info("")
+    for line in describe(c):
+        ui.info("  " + line)
+
+
+@app.command()
+def vpu(vpu_id: Annotated[str, typer.Argument(help="VPU ID, e.g. 16")]):
+    """Calibrate a whole VPU (planned)."""
+    raise SystemExit("ngencal vpu: planned. It needs bulk VPU data prep (Rust phase 4, branch cfe-rust) and "
+                     "per-class screening on example basins; see docs/cli_plan.md.")
+
+
+@app.command()
+def conus():
+    """Calibrate CONUS (planned)."""
+    raise SystemExit("ngencal conus: planned, after `ngencal vpu`; see docs/cli_plan.md.")
+
+
+@app.command()
+def status(run: Annotated[Optional[str], typer.Argument(help="run name; omit to list runs")] = None,
+           workspace: Workspace_ = None):
+    """What a run has done (or a list of runs)."""
+    import json
+    ws = Workspace.resolve(workspace)
+    if not run:
+        for d in sorted((ws.root / "runs").iterdir()):
+            f = d / "state.json"
+            if f.exists():
+                st = json.loads(f.read_text())["steps"]
+                done = [k for k in STEP_NAMES if st.get(k, {}).get("status") in ("done", "skipped")]
+                failed = [k for k, v in st.items() if v.get("status") == "failed"]
+                tag = f"failed at {failed[0]}" if failed else ("complete" if "report" in done else f"{len(done)}/{len(STEP_NAMES)} steps")
+                ui.info(f"{d.name:<28} {tag}")
+        return
+    f = ws.run(run) / "state.json"
+    if not f.exists():
+        raise SystemExit(f"no run {run} in {ws.root / 'runs'}")
+    st = json.loads(f.read_text())["steps"]
+    for k in STEP_NAMES:
+        v = st.get(k)
+        if v:
+            ui.info(f"  {k:<10} {v['status']:<8} {ui.fmt_s(v['seconds']):>6}  {v.get('summary', '')}")
+        else:
+            ui.info(f"  {k:<10} -")
+
+
+@app.command()
+def doctor(workspace: Workspace_ = None):
+    """Check that this machine can run ngencal, and say what's missing."""
+    m, _ = _method(None)
+    ok = True
+
+    def line(good, what, detail=""):
+        nonlocal ok
+        ok &= bool(good) or good is None
+        mark = "ok  " if good else ("--  " if good is None else "MISS")
+        ui.info(f"  {mark} {what}" + (f"  ({detail})" if detail else ""))
+
+    line(sys.version_info >= (3, 11), "Python >= 3.11", sys.version.split()[0])
+    nat = Path(os.environ.get("NGENCAL_ENGINE", DEFAULT_NATIVE)).expanduser()
+    nat_missing = native_ok(nat) if nat.exists() else [str(nat)]
+    img = m["engine"]["bmi_driver_image"]
+    dock = docker_image_ok(img)
+    line(not nat_missing or dock, "model engine",
+         f"native {nat}" if not nat_missing else (f"docker {img}" if dock else
+         f"no native engine at {nat} and no Docker image {img}; see docs/cli_plan.md 'Engine'"))
+    x = cfe_calib()
+    line(bool(x), "Rust kernel (cfe-calib)", str(x) if x else "run `ngencal setup` (needs cargo)")
+    try:
+        prep = prep_command(m["prep"]["ngiab_version"])
+        line(True, "ngiab-prep", " ".join(prep[:1] + prep[-3:]))
+    except SystemExit as e:
+        line(False, "ngiab-prep", str(e))
+    hf = Path("~/.ngiab/hydrofabric/v2.2/conus_nextgen.gpkg").expanduser()
+    line(True if hf.exists() else None, "hydrofabric", str(hf) if hf.exists() else "ngiab-prep downloads it on first use (~5 GB)")
+    try:
+        import s3fs
+        s3fs.S3FileSystem(anon=True).ls("noaa-nwm-retrospective-3-0-pds/CONUS/zarr")
+        line(True, "NWM Retrospective v3.0 (S3)")
+    except Exception as e:  # noqa: BLE001
+        line(False, "NWM Retrospective v3.0 (S3)", f"{type(e).__name__}")
+    ws = Workspace.resolve(workspace)
+    free = shutil.disk_usage(ws.root).free / 1e9
+    line(free > 20, "workspace", f"{ws.root}, {free:.0f} GB free")
+    if sys.platform == "darwin":
+        batt = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout
+        line(True if "AC Power" in batt else None, "power", "AC" if "AC Power" in batt else "on battery: timings will be slow")
+    ui.info("ready" if ok else "not ready: fix the MISS lines")
+    raise typer.Exit(0 if ok else 1)
+
+
+@app.command()
+def setup(engine_from: Annotated[Optional[Path], typer.Option(help="link an existing native engine folder to ~/.ngencal/engine")] = None):
+    """One-time setup: build the Rust kernel; link or check the model engine."""
+    Path("~/.ngencal").expanduser().mkdir(exist_ok=True)
+    if engine_from:
+        src = engine_from.expanduser().resolve()
+        miss = native_ok(src)
+        if miss:
+            raise SystemExit(f"{src} is not a complete engine: missing {', '.join(miss)}")
+        if DEFAULT_NATIVE.is_symlink() or not DEFAULT_NATIVE.exists():
+            if DEFAULT_NATIVE.is_symlink():
+                DEFAULT_NATIVE.unlink()  # an older link (a link only; the engine it pointed to stays)
+            DEFAULT_NATIVE.symlink_to(src)
+            ui.info(f"engine: {DEFAULT_NATIVE} -> {src}")
+        else:
+            raise SystemExit(f"{DEFAULT_NATIVE} exists and is not a link; move it away first")
+    if cfe_calib():
+        ui.info(f"Rust kernel: {cfe_calib()}")
+    else:
+        ui.info("Rust kernel: building (cargo build --release -p cfe-calib) ...")
+        ui.info(f"Rust kernel: {build_cfe_calib(Path('~/.ngencal/cfe-calib-build.log').expanduser())}")
+    ui.info("now run `ngencal doctor`")
+
+
+# ---------------------------------------------------------------- shared
+def _method(path, iterations=None, seeds=None, params=None, keep_frac=None, keep_min=None, screen=None, snow=None,
+            snow_iterations=None):
+    m, _ = M.load(path)
+    over = {}
+    for sect, key, v in (("calibrate", "iterations", iterations), ("calibrate", "seeds", seeds),
+                         ("screen", "keep_frac", keep_frac), ("screen", "keep_min", keep_min),
+                         ("screen", "enabled", screen), ("snow", "enabled", snow), ("snow", "iterations", snow_iterations)):
+        if v is not None:
+            m[sect][key] = v
+            over[f"{sect}.{key}"] = v
+    if params:
+        m["screen"]["params"] = _csv(params)
+        over["screen.params"] = m["screen"]["params"]
+    return m, over
+
+
+def _run_basin(gage, workspace, name, engine, threads, m, targets, route, prep_from, steps, from_step, force,
+               restart, verbose, allowed, engine_needed=True, final=True):
+    from .engine import Engine
+    from .pipeline import Run, run_steps
+    from .steps.report import final_lines
+    ui.VERBOSE = verbose
+    if targets not in ("nwm", "budget", "clusters"):
+        raise SystemExit("--targets must be nwm, budget or clusters")
+    if targets == "clusters":
+        raise SystemExit("--targets clusters: planned (true grouped calibration, option (a)); use nwm or budget for now")
+    ws = Workspace.resolve(workspace)
+    eng = find_engine(engine, m["engine"]["bmi_driver_image"]) if engine_needed else Engine("none")
+    run = Run(gid=gage, name=name or f"gage-{gage}", ws=ws, method=m, engine=eng,
+              threads=threads or os.cpu_count() or 4, targets=targets, route=route, prep_from=prep_from)
+    if restart and run.dir.exists():
+        shutil.rmtree(run.dir)  # --restart: this run's own folder only; basins/ and data/ are kept
+    run.load_state(force_new_method=False)
+    ui.set_log(run.dir / "run.log")
+    selected = [s for s in allowed if not steps or s in _csv(steps)]
+    if from_step:
+        if from_step not in allowed:
+            raise SystemExit(f"--from: unknown step {from_step}")
+        selected = [s for s in selected if allowed.index(s) >= allowed.index(from_step)]
+    bad = [s for s in _csv(steps) + _csv(force) if s not in allowed]
+    if bad:
+        raise SystemExit(f"unknown step(s): {', '.join(bad)}; steps are {', '.join(allowed)}")
+    ui.info(f"{gage}: run {run.name} | {eng.describe() if engine_needed else 'data steps only'} | "
+            f"{run.threads} threads | workspace {ws.root}")
+    if route:
+        ui.warn("--route is planned for v1 (t-route through Docker); this run scores the summed inflow only")
+    t0 = time.time()
+    try:
+        times = run_steps(run, [s for s in _steps() if s[0] in allowed], selected, set(_csv(force)))
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        ui.detail(traceback.format_exc())
+        ui.info(f"\nfailed: {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")
+        ui.info(f"  full error in {run.dir / 'run.log'}; fix and rerun the same command to resume")
+        ui.set_log(None)
+        raise typer.Exit(1)
+    if final:
+        ui.info("")
+        for line in final_lines(run, times, time.time() - t0):
+            ui.info(line)
+    ui.set_log(None)
+    return run
+
+
+def main():
+    app()
+
+
+if __name__ == "__main__":
+    main()

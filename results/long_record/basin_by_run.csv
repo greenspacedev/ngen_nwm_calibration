@@ -1,0 +1,649 @@
+window,step,pair,n,kge,vol_ratio,variant,seed,gage,basin
+calibration,hourly,sim_vs_nwm,61344,0.8642405755393033,1.0078161269684023,basin,1,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.7111087042239381,0.9750137673457867,basin,1,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,basin,1,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.8796564436699809,1.0078161269684025,basin,1,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.7201724807855194,0.973646707008599,basin,1,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,basin,1,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.869643458305362,1.006844826764284,basin,1,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.44090213570632164,0.8922914388321617,basin,1,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,basin,1,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7949911255586569,1.0563074889696473,basin,1,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.6881433244144484,1.121975071512968,basin,1,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,basin,1,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.825352793186362,1.0563074889696473,basin,1,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.7076311086029287,1.1219750715129677,basin,1,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,basin,1,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7418905111819509,1.0564371358584217,basin,1,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.3785076306395573,1.121407240394854,basin,1,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,basin,1,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.8927880475727188,1.0314445487858654,basin,1,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8501339948703227,0.9439450704164224,basin,1,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,basin,1,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.899156034119996,1.0314445487858652,basin,1,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8567708991763439,0.9441283975501342,basin,1,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,basin,1,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.934676423107778,1.031323228631499,basin,1,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.899942058283578,0.9431392726985305,basin,1,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,basin,1,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.5872996163089411,1.2857700365006983,basin,1,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.6718140521137131,1.2724920705971836,basin,1,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,basin,1,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.5885701932544098,1.285770036500698,basin,1,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.6724254360030212,1.2724920705971838,basin,1,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,basin,1,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.5901538741668865,1.2820356123592522,basin,1,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.6671114129983619,1.2720983827700192,basin,1,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,basin,1,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.5537790401289829,1.1258684814468478,basin,1,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.3219195718264083,1.0558580758495277,basin,1,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,basin,1,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.3925715158678844,1.125868481446848,basin,1,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.4073365900399072,0.9697628341432885,basin,1,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,basin,1,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.33923339137470954,1.1436191516134613,basin,1,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.28125008021112996,0.9555417084643127,basin,1,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,basin,1,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-0.2459142434375774,0.34278233677979497,basin,1,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-2.359807320562099,0.44997538206128895,basin,1,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,basin,1,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.1330620826729283,0.342782336779795,basin,1,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-0.44839417800852877,0.4214310764153074,basin,1,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,basin,1,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,-0.18986782676262903,0.34152175333904067,basin,1,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.04846434018233314,0.4125762235707506,basin,1,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,basin,1,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.8731216288171657,0.9675406952823787,basin,2,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.7146073362296497,0.9404234093404921,basin,2,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,basin,2,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.9005774107519937,0.9675406952823788,basin,2,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.7231498691882303,0.9392049900409126,basin,2,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,basin,2,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.8719548773641849,0.9667506757010642,basin,2,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.44435868264942646,0.860465164350944,basin,2,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,basin,2,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.8012624138362752,1.024231399643248,basin,2,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.7021295436851178,1.087904904453045,basin,2,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,basin,2,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.8539541740294232,1.024231399643248,basin,2,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.7373103634353826,1.087904904453045,basin,2,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,basin,2,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7626924181974546,1.024606202722289,basin,2,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.3982056707330094,1.0876187283520822,basin,2,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,basin,2,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.8501114760313048,1.0650133957767802,basin,2,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8879962423876591,0.9769248788249323,basin,2,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,basin,2,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.8530069730895252,1.0650133957767802,basin,2,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8888101361451023,0.9771465078249497,basin,2,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,basin,2,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.8680666109841981,1.0645703773471924,basin,2,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.9109334957895775,0.9752041730334337,basin,2,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,basin,2,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.4769196972550991,1.3143181542246003,basin,2,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.5906168099680718,1.300745375933966,basin,2,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,basin,2,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.4779752341148724,1.3143181542246003,basin,2,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.5896526940196465,1.3007453759339664,basin,2,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,basin,2,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.47529265277694344,1.3099210672551993,basin,2,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.5730666003691225,1.299767693773527,basin,2,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,basin,2,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.3140211339655893,0.9949608967796463,basin,2,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.1386764339371559,0.8699333194434071,basin,2,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,basin,2,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.4087891722259347,0.9949608967796464,basin,2,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.4450525682069525,0.8088540760384573,basin,2,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,basin,2,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.6529663784008728,1.0105354433502818,basin,2,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.5478600396728024,0.8045840258214633,basin,2,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,basin,2,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-2.036393133485313,0.8818879022508038,basin,2,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-8.85997847603769,1.1619639388563414,basin,2,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,basin,2,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-1.0265166665394392,0.8818879022508039,basin,2,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-3.258479643244895,1.0842302185539585,basin,2,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,basin,2,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.22520927337476426,0.8787788324063781,basin,2,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.3855937067038667,1.0616110056925354,basin,2,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,basin,2,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.8123634062355325,0.9947519379064315,basin,3,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.6852774712222931,0.963435892983807,basin,3,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,basin,3,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.8478555265438429,0.9947519379064313,basin,3,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.7050393503071348,0.9621613577433819,basin,3,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,basin,3,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.8718882178107255,0.9939826381239597,basin,3,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.44660493719215644,0.8811815037346283,basin,3,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,basin,3,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7622901285521975,1.0478007390049167,basin,3,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.659796269094673,1.1129394814980458,basin,3,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,basin,3,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.7940013117304158,1.0478007390049167,basin,3,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.6865637058359824,1.1129394814980456,basin,3,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,basin,3,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.726205821786623,1.0478457049740701,basin,3,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.37888642713091814,1.112287442848893,basin,3,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,basin,3,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.8610331379338452,1.071250947004318,basin,3,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8968195808404136,0.9831605412662121,basin,3,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,basin,3,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.8628054169940507,1.071250947004318,basin,3,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8981183901308916,0.9833228140021881,basin,3,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,basin,3,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.875940399638527,1.0706364338799483,basin,3,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.919804564917846,0.9815837575837904,basin,3,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,basin,3,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.5126713747681508,1.3167338427601594,basin,3,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.6155273827826411,1.3031361179945737,basin,3,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,basin,3,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.512920351843259,1.3167338427601591,basin,3,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.6143517457997443,1.3031361179945742,basin,3,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,basin,3,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.5133446950441076,1.312187009037755,basin,3,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.6027417794878154,1.3020160719381053,basin,3,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,basin,3,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.06036493464139758,0.6857279155259913,basin,3,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,-0.23914557296523387,0.42942925903327034,basin,3,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,basin,3,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.14739549327342039,0.6857279155259915,basin,3,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,-0.022249458460014804,0.4328414229333309,basin,3,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,basin,3,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,-0.011461840755146113,0.6810793100871069,basin,3,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,-0.1146136694525679,0.4252048799257953,basin,3,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,basin,3,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-3.2653101552749897,1.1912832527580304,basin,3,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-12.642241589070776,1.5804256738157914,basin,3,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,basin,3,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-1.9211566006620373,1.1912832527580302,basin,3,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-5.031858762614387,1.4646139245146133,basin,3,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,basin,3,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.23564530752562962,1.1869311408950753,basin,3,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.022014056080462363,1.4338751864595594,basin,3,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,basin,3,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.8049506704292975,0.9790751771602675,budget,1,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.6286013621745453,0.9501749965355528,budget,1,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,budget,1,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.7991957528599642,0.9790751771602677,budget,1,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.6464251983934028,0.9484995859129431,budget,1,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,budget,1,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.861316579737647,0.9782359584469263,budget,1,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.44032599776944104,0.8698311258516473,budget,1,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,budget,1,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7156802048685319,1.0346142445664488,budget,1,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.6047663214923664,1.0989332208257518,budget,1,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,budget,1,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.7538622516922076,1.0346142445664488,budget,1,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.6382530989205756,1.0989332208257516,budget,1,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,budget,1,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7569825448936858,1.0349985809731397,budget,1,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.3781376727717346,1.0986502301990484,budget,1,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,budget,1,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.8888601835902126,0.9004461273451007,budget,1,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8037950566970165,0.8370140205556561,budget,1,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,budget,1,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.8892409768799646,0.9004461273451008,budget,1,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8058849049528513,0.8370321513394585,budget,1,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,budget,1,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.8968005547632908,0.9001196323296876,budget,1,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.8279500478018123,0.8358379689721327,budget,1,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,budget,1,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.9522222008921996,1.022364412386376,budget,1,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.8831942342085339,1.0118065992290728,budget,1,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,budget,1,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.9532451942893014,1.0223644123863758,budget,1,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8884308144744045,1.011806599229073,budget,1,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,budget,1,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.9603890884066523,1.0204745641481456,budget,1,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.9167514929166245,1.0125647292448459,budget,1,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,budget,1,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.44568143112245173,0.7965909480003116,budget,1,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.24470889626077874,0.6455174045076064,budget,1,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,budget,1,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.5817178451250653,0.7965909480003119,budget,1,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.4348857938167907,0.610193334220088,budget,1,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,budget,1,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.5655797262924533,0.8007701355727944,budget,1,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.48084594536981606,0.5991109068626587,budget,1,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,budget,1,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-1.6924618324173202,0.8875071393776767,budget,1,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-8.613738404886876,1.2152693230943596,budget,1,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,budget,1,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.8445324158674554,0.8875071393776767,budget,1,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-2.9254532095293366,1.0911387459105828,budget,1,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,budget,1,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.3623368923991347,0.8836254272000887,budget,1,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.38012412622504166,1.0674659468715875,budget,1,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,budget,1,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.8028106227917844,0.9829431388660907,budget,2,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.6283971156734611,0.9534769115987183,budget,2,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,budget,2,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.8000747607644008,0.9829431388660909,budget,2,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.6466026754165197,0.9517917276173278,budget,2,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,budget,2,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.8610545946082807,0.9820713365296208,budget,2,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.4413857765867498,0.8728072250160659,budget,2,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,budget,2,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7170191670973296,1.0400846840732996,budget,2,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.606437620851994,1.1047437417403512,budget,2,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,budget,2,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.7541275636351414,1.0400846840732993,budget,2,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.6374193489050075,1.104743741740351,budget,2,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,budget,2,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7524367084392488,1.0403522744721097,budget,2,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.3769941265280302,1.1043331718988603,budget,2,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,budget,2,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.891103014275093,0.9015481382438736,budget,2,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8043720335210831,0.8386919639536623,budget,2,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,budget,2,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.8915463645087833,0.9015481382438737,budget,2,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8065386046743933,0.8387107791292382,budget,2,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,budget,2,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.8985824399211859,0.9010731183672731,budget,2,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.8299810707431707,0.8374416904802919,budget,2,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,budget,2,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.9466116946572234,1.0263921159473197,budget,2,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.885042804386516,1.0157927092631542,budget,2,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,budget,2,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.94745515390497,1.0263921159473193,budget,2,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8903042079772508,1.0157927092631545,budget,2,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,budget,2,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.9530178179795802,1.024383845095873,budget,2,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.9215554140810922,1.0164437088328204,budget,2,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,budget,2,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.46390187714234277,0.8328731599702038,budget,2,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.29588323007326,0.6800653875379247,budget,2,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,budget,2,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.6112931692583083,0.832873159970204,budget,2,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.4762224982347165,0.6396799780911447,budget,2,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,budget,2,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.6323380839139104,0.8378288817670307,budget,2,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.5433732831584138,0.6285402776917131,budget,2,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,budget,2,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-1.5682061540081862,0.8641260388245482,budget,2,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-8.250168715587808,1.1832785474325966,budget,2,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,budget,2,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.7671718998551151,0.8641260388245483,budget,2,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-2.7664471822904697,1.0623930337877046,budget,2,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,budget,2,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.35839524059641714,0.8601511247611019,budget,2,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.3834937388697781,1.0391077560490536,budget,2,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,budget,2,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.8113550915167581,0.9823726591699292,budget,3,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.6373331989211595,0.952506111725566,budget,3,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,budget,3,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.8080850970596763,0.9823726591699292,budget,3,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.6537797420156379,0.9508719142940186,budget,3,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,budget,3,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.8610669831123013,0.9815068502992191,budget,3,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.4404363545319019,0.8720137600787256,budget,3,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,budget,3,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7265540133873054,1.0374590066664588,budget,3,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.6153985224619819,1.1019548335606093,budget,3,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,budget,3,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.7658986374818196,1.037459006666459,budget,3,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.6480966305499801,1.1019548335606093,budget,3,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,budget,3,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7543593282727994,1.0377775302636632,budget,3,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.3760431718574019,1.1016000828209471,budget,3,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,budget,3,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.8888295941984107,0.9003978360261723,budget,3,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8048120791134077,0.838842906089938,budget,3,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,budget,3,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.8892788725761661,0.9003978360261724,budget,3,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8069451951591001,0.8388627511967806,budget,3,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,budget,3,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.8972633498979604,0.9000297053086199,budget,3,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.8303270812100982,0.8378934996819125,budget,3,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,budget,3,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.949833218377459,1.0252363705216487,budget,3,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.8837337654305982,1.0146488990575613,budget,3,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,budget,3,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.9504860223540459,1.0252363705216485,budget,3,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8889100176499893,1.0146488990575615,budget,3,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,budget,3,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.9576763713058357,1.0231964367429676,budget,3,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.9186602724613179,1.015265504240953,budget,3,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,budget,3,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.5075761741658905,0.8568999494900942,budget,3,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.3442872913009529,0.7148753800770873,budget,3,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,budget,3,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.6733982093554185,0.8568999494900943,budget,3,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.5230111747894454,0.6672382555030449,budget,3,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,budget,3,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.6757245255603931,0.8603874164544966,budget,3,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.5745422309456278,0.6528326249193362,budget,3,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,budget,3,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-1.3913584790243068,0.8146900029316619,budget,3,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-7.4868902260476045,1.1091330834502762,budget,3,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,budget,3,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.6416380722531789,0.814690002931662,budget,3,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-2.487562902635161,1.0016142841713596,budget,3,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,budget,3,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.3256805570966267,0.8112165268573667,budget,3,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.43338607959166964,0.9799921904732536,budget,3,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,budget,3,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.842849625456334,0.9664015275300245,clusters,1,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.6998885072066268,0.9396045630745827,clusters,1,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,clusters,1,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.8635482893496322,0.9664015275300246,clusters,1,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.7098487671902671,0.9382021828957173,clusters,1,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,clusters,1,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.8680049241367737,0.9657320141889658,clusters,1,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.443744565864718,0.8593281128435606,clusters,1,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,clusters,1,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7846449704583076,1.0245873583013365,clusters,1,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.6862450194888167,1.088282992031743,clusters,1,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,clusters,1,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.8187837690480159,1.0245873583013365,clusters,1,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.7091370817891456,1.0882829920317427,clusters,1,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,clusters,1,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.756402806190036,1.024783557837898,clusters,1,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.3892938607428734,1.0878069906764687,clusters,1,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,clusters,1,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.9372015018316524,0.9626066667555386,clusters,1,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8545560271662818,0.8942690874259145,clusters,1,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,clusters,1,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.93950699691103,0.9626066667555386,clusters,1,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8574679538541664,0.8943608713958051,clusters,1,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,clusters,1,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.948092742125045,0.9623074661727947,clusters,1,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.8822121711327674,0.8923719996618903,clusters,1,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,clusters,1,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.7689293179732862,1.1426870221339895,clusters,1,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.8330296318347438,1.1308866543484895,clusters,1,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,clusters,1,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.7694603628186591,1.1426870221339893,clusters,1,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8343823333896925,1.1308866543484897,clusters,1,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,clusters,1,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.7637651016327909,1.139960055332471,clusters,1,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.8322199617858034,1.1311240723978417,clusters,1,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,clusters,1,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.5450401990001739,0.9457596821250496,clusters,1,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.42421405890585595,0.82125940830463,clusters,1,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,clusters,1,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.7319672489381472,0.94575968212505,clusters,1,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.6414789755214023,0.7706241690051834,clusters,1,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,clusters,1,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.8488239944121861,0.9530605409777905,clusters,1,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.7264844802658386,0.7548281204781749,clusters,1,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,clusters,1,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-1.274214636382497,0.6689371718835053,clusters,1,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-6.11467047481313,0.8792138323310469,clusters,1,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,clusters,1,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.5062674992179692,0.6689371718835053,clusters,1,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-2.088946867024289,0.8224196002904842,clusters,1,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,clusters,1,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.13248589785413456,0.6664357212869717,clusters,1,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.41126888339125833,0.8050893697195036,clusters,1,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,clusters,1,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.8384860352191977,0.9550692322173017,clusters,2,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.7065502830838886,0.9299892227085144,clusters,2,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,clusters,2,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.8531191946636367,0.9550692322173018,clusters,2,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.7103294513352062,0.9285497537863845,clusters,2,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,clusters,2,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.8708300649987728,0.954479147463496,clusters,2,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.44607587792689185,0.850380845696591,clusters,2,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,clusters,2,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7906884563729621,1.0172922253421273,clusters,2,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.6991102915064251,1.0805343417484914,clusters,2,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,clusters,2,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.8123154605512524,1.0172922253421273,clusters,2,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.7094465696708199,1.080534341748491,clusters,2,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,clusters,2,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7521761067628323,1.017500103388325,clusters,2,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.39942236142451126,1.0800756091511492,clusters,2,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,clusters,2,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.9410192459245156,0.96779136953698,clusters,2,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8632823228183835,0.8995418732149043,clusters,2,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,clusters,2,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.9438887924825785,0.96779136953698,clusters,2,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8658006861502168,0.8996450146615831,clusters,2,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,clusters,2,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.9475256563390186,0.9672906976176392,clusters,2,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.8867083792700342,0.8977032045381749,clusters,2,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,clusters,2,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.7736844442788295,1.1494537706189862,clusters,2,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.8326138161340176,1.1375835235758345,clusters,2,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,clusters,2,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.7744096287910047,1.1494537706189865,clusters,2,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8340059731594744,1.1375835235758351,clusters,2,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,clusters,2,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.7709192090948905,1.1465408148198832,clusters,2,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.8345291432007085,1.137653823537851,clusters,2,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,clusters,2,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.5383422275396841,0.9226501897399724,clusters,2,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.36411249387295375,0.7899256905184248,clusters,2,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,clusters,2,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.6991440220495174,0.9226501897399727,clusters,2,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.5849060275035642,0.7483494346023283,clusters,2,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,clusters,2,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.8127195513909652,0.9313245735078198,clusters,2,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.6924288771838288,0.7358548812537322,clusters,2,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,clusters,2,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-1.4911200188318672,0.7377178261482692,clusters,2,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-6.991000328722471,0.9767530709067815,clusters,2,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,clusters,2,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.6177608435335766,0.7377178261482691,clusters,2,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-2.4005918105305093,0.9069814404239489,clusters,2,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,clusters,2,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.2365696375449492,0.7343897158768918,clusters,2,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.4069434219704552,0.8871813658818211,clusters,2,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,clusters,2,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.8603521530375086,0.9667190508357816,clusters,3,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.7147775708150523,0.9397984949522344,clusters,3,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,clusters,3,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.8801683153303475,0.9667190508357816,clusters,3,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.7216560009831031,0.9384383985136008,clusters,3,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,clusters,3,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.8725544132253367,0.9660069986151743,clusters,3,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.44597430495613355,0.8595992123248528,clusters,3,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,clusters,3,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.8008670286500917,1.0250143389186284,clusters,3,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.7041747466573898,1.0887365167995051,clusters,3,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,clusters,3,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.8340154890191974,1.0250143389186281,clusters,3,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.7232865347145696,1.088736516799505,clusters,3,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,clusters,3,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.754064578793093,1.0252318698166454,clusters,3,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.39696335545548,1.0882828735111956,clusters,3,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,clusters,3,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.9347145451954484,0.9604669964495955,clusters,3,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.8592214991897122,0.8946777867950106,clusters,3,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,clusters,3,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.9393722659879571,0.9604669964495954,clusters,3,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.8624412610411947,0.8947460824784983,clusters,3,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,clusters,3,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.9434628309364491,0.9600003062605925,clusters,3,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.883255508404362,0.8930540986739118,clusters,3,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,clusters,3,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.7733390954115769,1.1421266949320728,clusters,3,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.8360473772732734,1.1303321135665938,clusters,3,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,clusters,3,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.7741687300360474,1.1421266949320725,clusters,3,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8376627591579657,1.130332113566594,clusters,3,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,clusters,3,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.7716188378325615,1.1390007531377122,clusters,3,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.8388122269039356,1.1301722058827652,clusters,3,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,clusters,3,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.6016060600618922,0.9386358066939284,clusters,3,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.48246419517855177,0.8490131455143277,clusters,3,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,clusters,3,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.7197784924192191,0.9386358066939285,clusters,3,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.6546498288972911,0.7815502650386407,clusters,3,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,clusters,3,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.8372582510563631,0.9482397267787657,clusters,3,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.7094575002245871,0.7675242456478785,clusters,3,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,clusters,3,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-0.6526407609948652,0.5431150180033242,clusters,3,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-4.562924995799537,0.7167332955119124,clusters,3,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,clusters,3,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.22440736598816868,0.5431150180033241,clusters,3,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-1.248402412530003,0.6677285323528707,clusters,3,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,clusters,3,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,-0.01038626543568788,0.5411709292545728,clusters,3,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.34486628143144626,0.6537629188043939,clusters,3,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,clusters,3,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.750462275011886,0.8045266625531272,ref,1,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.6435916954108465,0.7919241213544606,ref,1,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,ref,1,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.7727078236752525,0.8045266625531273,ref,1,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.651036602570955,0.7906028926324694,ref,1,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,ref,1,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.7307553166496037,0.8043908799506121,ref,1,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.38359208713824244,0.7254024593315658,ref,1,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,ref,1,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7805641295060544,0.8969594368151341,ref,1,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.7037646326449175,0.952720811670596,ref,1,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,ref,1,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.8105712144126089,0.8969594368151341,ref,1,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.7263721755186949,0.9527208116705959,ref,1,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,ref,1,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7621109096294143,0.8976388016550172,ref,1,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.41627954645610543,0.9528429257812443,ref,1,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,ref,1,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.8792589809560276,0.8995629118164884,ref,1,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.7922495687560277,0.8368580357062453,ref,1,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,ref,1,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.8793534702492223,0.8995629118164883,ref,1,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.794474500691313,0.8368812742923506,ref,1,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,ref,1,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.8907031663740846,0.8990065903766611,ref,1,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.8206620461902948,0.8358684891493339,ref,1,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,ref,1,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.9499707875894663,1.032536861909757,ref,1,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.8787593336523353,1.0218739993003028,ref,1,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,ref,1,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.950903834670056,1.0325368619097568,ref,1,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8837950227925021,1.021873999300303,ref,1,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,ref,1,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.9558224807360804,1.0305343617621254,ref,1,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.9132194223559078,1.0225465520213504,ref,1,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,ref,1,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.41806130751433546,0.7986621549225951,ref,1,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.23775123203176807,0.6301494495009154,ref,1,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,ref,1,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.55150490414894,0.7986621549225955,ref,1,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.4240468086233766,0.6044262318047728,ref,1,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,ref,1,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.5514236079192942,0.8033260332865755,ref,1,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.4716221180210213,0.5942509886699107,ref,1,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,ref,1,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-1.6351735317195777,0.8734683271150501,ref,1,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-8.652250892026455,1.2047392927263565,ref,1,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,ref,1,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.8321080014102689,0.8734683271150501,ref,1,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-2.903876573909293,1.0738788374245984,ref,1,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,ref,1,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.36767953654393504,0.8690875790708413,ref,1,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.36206638528294843,1.0499034624284498,ref,1,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,ref,1,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.7482267163053631,0.8016276675193647,ref,2,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.6414661868021854,0.7883430691290482,ref,2,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,ref,2,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.7698749020625135,0.8016276675193649,ref,2,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.6475633893945303,0.7869435391648519,ref,2,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,ref,2,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.7211860149202436,0.8014659101957936,ref,2,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.3738768409079827,0.7219783452358602,ref,2,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,ref,2,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.776802516322737,0.8949778108202142,ref,2,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.7028649286151585,0.9506159937169423,ref,2,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,ref,2,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.8077080484147281,0.8949778108202143,ref,2,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.724044060370847,0.9506159937169423,ref,2,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,ref,2,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7552516284304368,0.8955948743511446,ref,2,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.40593033124215283,0.95067329845596,ref,2,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,ref,2,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.8835178996741881,0.8999295279369388,ref,2,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.7967064577070089,0.8355330861388264,ref,2,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,ref,2,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.883768911276723,0.8999295279369389,ref,2,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.7988808370284449,0.8355563204839731,ref,2,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,ref,2,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.8941126191177743,0.899459131059346,ref,2,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.8230181862495978,0.8341413284099473,ref,2,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,ref,2,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.9322416197322763,1.0340551043503707,ref,2,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.8919605744569469,1.0233765630652687,ref,2,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,ref,2,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.932926681511808,1.0340551043503703,ref,2,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8971565590458299,1.0233765630652687,ref,2,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,ref,2,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.9344677674290369,1.0319746747367857,ref,2,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.9299014556972776,1.023975700937406,ref,2,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,ref,2,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.48581097568962806,0.8286968616925512,ref,2,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.30768088218076206,0.680988692035956,ref,2,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,ref,2,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.6253534088658458,0.8286968616925516,ref,2,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.5100126240500338,0.6515829218672168,ref,2,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,ref,2,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.6451957877833031,0.8348839655162537,ref,2,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.5611523678883289,0.6405533098684764,ref,2,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,ref,2,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-1.3373555944275504,0.824818762016954,ref,2,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-7.547071432075565,1.1243890313639389,ref,2,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,ref,2,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.6298664028447776,0.824818762016954,ref,2,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-2.4663582193467763,1.0140670082065775,ref,2,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,ref,2,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.3306769174788081,0.821227270309218,ref,2,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.44081396290485453,0.9920856945857143,ref,2,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,ref,2,10321590,Susie Ck NV
+calibration,hourly,sim_vs_nwm,61344,0.7485877646858291,0.8059379993462091,ref,3,03180500,Greenbrier WV
+calibration,hourly,sim_vs_usgs,25915,0.640715321550019,0.7927512162760977,ref,3,03180500,Greenbrier WV
+calibration,hourly,nwm_vs_usgs,25915,0.7783565145003899,0.9381967316777782,ref,3,03180500,Greenbrier WV
+calibration,daily,sim_vs_nwm,2556,0.7715688452828554,0.8059379993462094,ref,3,03180500,Greenbrier WV
+calibration,daily,sim_vs_usgs,1083,0.6480624643274566,0.7913533381055728,ref,3,03180500,Greenbrier WV
+calibration,daily,nwm_vs_usgs,1083,0.7957232912492102,0.9371332692227073,ref,3,03180500,Greenbrier WV
+calibration,monthly,sim_vs_nwm,84,0.727839954282082,0.8058001718524811,ref,3,03180500,Greenbrier WV
+calibration,monthly,sim_vs_usgs,37,0.3796685170483154,0.7259778187559155,ref,3,03180500,Greenbrier WV
+calibration,monthly,nwm_vs_usgs,37,0.5406462856240558,0.8630852174954956,ref,3,03180500,Greenbrier WV
+validation,hourly,sim_vs_nwm,17544,0.7751574035714173,0.8985934874238192,ref,3,03180500,Greenbrier WV
+validation,hourly,sim_vs_usgs,17544,0.6991391353449854,0.954456446481179,ref,3,03180500,Greenbrier WV
+validation,hourly,nwm_vs_usgs,17544,0.8275281487690996,1.0621671087529396,ref,3,03180500,Greenbrier WV
+validation,daily,sim_vs_nwm,731,0.8059202557248257,0.898593487423819,ref,3,03180500,Greenbrier WV
+validation,daily,sim_vs_usgs,731,0.7206851223581121,0.9544564464811787,ref,3,03180500,Greenbrier WV
+validation,daily,nwm_vs_usgs,731,0.8553949798210941,1.0621671087529394,ref,3,03180500,Greenbrier WV
+validation,monthly,sim_vs_nwm,24,0.7562821057127012,0.8992270779672258,ref,3,03180500,Greenbrier WV
+validation,monthly,sim_vs_usgs,24,0.4074354796536913,0.9545288799150046,ref,3,03180500,Greenbrier WV
+validation,monthly,nwm_vs_usgs,24,0.6833819677157668,1.061499262314023,ref,3,03180500,Greenbrier WV
+calibration,hourly,sim_vs_nwm,61344,0.8763125016514869,0.8974807856925673,ref,3,10154200,Provo UT
+calibration,hourly,sim_vs_usgs,26298,0.7926543723347874,0.8362704316643359,ref,3,10154200,Provo UT
+calibration,hourly,nwm_vs_usgs,26298,0.8172533694078254,0.8601322972296845,ref,3,10154200,Provo UT
+calibration,daily,sim_vs_nwm,2556,0.8763884741559044,0.8974807856925671,ref,3,10154200,Provo UT
+calibration,daily,sim_vs_usgs,1096,0.7948950587499048,0.8362948907427233,ref,3,10154200,Provo UT
+calibration,daily,nwm_vs_usgs,1096,0.8191639083161412,0.8601128051284395,ref,3,10154200,Provo UT
+calibration,monthly,sim_vs_nwm,84,0.8889669675765108,0.8971727763435485,ref,3,10154200,Provo UT
+calibration,monthly,sim_vs_usgs,37,0.8219985329084227,0.8357501761388572,ref,3,10154200,Provo UT
+calibration,monthly,nwm_vs_usgs,37,0.8382878991989217,0.8580983086940116,ref,3,10154200,Provo UT
+validation,hourly,sim_vs_nwm,17544,0.948031465826265,1.026546469033548,ref,3,10154200,Provo UT
+validation,hourly,sim_vs_usgs,17544,0.8829015681853049,1.0159454683668214,ref,3,10154200,Provo UT
+validation,hourly,nwm_vs_usgs,17544,0.8378255266159168,0.9896731409765531,ref,3,10154200,Provo UT
+validation,daily,sim_vs_nwm,731,0.9491493918082164,1.0265464690335477,ref,3,10154200,Provo UT
+validation,daily,sim_vs_usgs,731,0.8880799207863632,1.0159454683668214,ref,3,10154200,Provo UT
+validation,daily,nwm_vs_usgs,731,0.8429661609077094,0.9896731409765535,ref,3,10154200,Provo UT
+validation,monthly,sim_vs_nwm,24,0.9561778359526434,1.0244865501953913,ref,3,10154200,Provo UT
+validation,monthly,sim_vs_usgs,24,0.9194604675015133,1.0165456178513683,ref,3,10154200,Provo UT
+validation,monthly,nwm_vs_usgs,24,0.8727532346066071,0.9922488661832521,ref,3,10154200,Provo UT
+calibration,hourly,sim_vs_nwm,61344,0.4981318962006671,0.8489015701868281,ref,3,10321590,Susie Ck NV
+calibration,hourly,sim_vs_usgs,20728,0.33770801006119944,0.7075441255566488,ref,3,10321590,Susie Ck NV
+calibration,hourly,nwm_vs_usgs,20728,0.3552050947001114,1.0425890702436118,ref,3,10321590,Susie Ck NV
+calibration,daily,sim_vs_nwm,2556,0.6549377697831218,0.8489015701868285,ref,3,10321590,Susie Ck NV
+calibration,daily,sim_vs_usgs,1096,0.51612346398233,0.6671394876662408,ref,3,10321590,Susie Ck NV
+calibration,daily,nwm_vs_usgs,1096,0.7402222541114468,0.9419745747558687,ref,3,10321590,Susie Ck NV
+calibration,monthly,sim_vs_nwm,84,0.6874965752837441,0.8545018740884704,ref,3,10321590,Susie Ck NV
+calibration,monthly,sim_vs_usgs,37,0.5916696410963864,0.6549569683122188,ref,3,10321590,Susie Ck NV
+calibration,monthly,nwm_vs_usgs,37,0.8425106186488951,0.903595101220956,ref,3,10321590,Susie Ck NV
+validation,hourly,sim_vs_nwm,17544,-1.2908078187780743,0.7657057390499497,ref,3,10321590,Susie Ck NV
+validation,hourly,sim_vs_usgs,14598,-7.190748433326318,1.0334602563479354,ref,3,10321590,Susie Ck NV
+validation,hourly,nwm_vs_usgs,14598,-1.4325020647741216,1.4665550993398357,ref,3,10321590,Susie Ck NV
+validation,daily,sim_vs_nwm,731,-0.5909901286309709,0.7657057390499498,ref,3,10321590,Susie Ck NV
+validation,daily,sim_vs_usgs,731,-2.3536632457537356,0.9413909621384541,ref,3,10321590,Susie Ck NV
+validation,daily,nwm_vs_usgs,731,-0.08961420554958255,1.2294422179811346,ref,3,10321590,Susie Ck NV
+validation,monthly,sim_vs_nwm,24,0.26103155059743044,0.7627044479140778,ref,3,10321590,Susie Ck NV
+validation,monthly,sim_vs_usgs,24,0.4551523640427342,0.9213870500032737,ref,3,10321590,Susie Ck NV
+validation,monthly,nwm_vs_usgs,24,0.21597850553458453,1.2080525458100808,ref,3,10321590,Susie Ck NV

@@ -4,26 +4,63 @@ Per-catchment calibration of NextGen (Noah-OWP-Modular + CFE) to reproduce NWM R
 The target for each NextGen catchment is the sum of `qSfcLatRunoff + qBucket` over the NWM reaches
 inside it (`q_lateral` alone doesn't close NWM's water balance).
 
-`basins/`, `data/`, `runs/`, and `external/` are not in git (large or regenerable); see
-[Rebuilding the data](#rebuilding-the-data).
+The main way to use this repo is **`ngencal`**, a command-line tool that runs the whole pipeline for
+a basin: data prep, NWM targets, target checks, a Noah snow stage, parameter screening, calibration
+and evaluation against NWM and USGS. The underlying scripts in `scripts/` and the Rust calibration
+kernel in `rust/` can also be used on their own.
+
+## Quick start
+
+Needs [uv](https://docs.astral.sh/uv/), plus either Docker (Linux) or a native model engine (macOS);
+see [Engine](docs/cli_plan.md#engine).
+
+```
+git clone https://github.com/greenspacedev/ngen_nwm_calibration
+cd ngen_nwm_calibration
+uv run ngencal setup          # one time: builds the Rust kernel (needs cargo), checks the engine
+uv run ngencal doctor         # what's ready and what's missing
+uv run ngencal classify 10154200
+uv run ngencal basin 10154200
+```
+
+`uv run` installs the Python dependencies on first use; nothing else needs installing by hand.
+Rerunning the same command resumes an interrupted run. Data and runs go to `./workspace/`
+(`--workspace` or `$NGENCAL_WORKSPACE` to change it).
+
+## What a basin run does
+
+| Step | |
+|---|---|
+| prep | NGIAB basin folder from `ngiab-prep` (AORC forcing, WY2017-2021 by default) |
+| targets | NWM CHRTOUT (flow) and LDASOUT (snow, ET) per catchment; USGS daily flow |
+| qa | target checks and basin class (snow, mixed, rain, arid); warnings for hard cases |
+| baseline | uncalibrated model run |
+| snow | Noah snow parameters vs NWM snow, only where Noah's snow fits poorly |
+| bundle | saved Noah outputs for the Rust kernel |
+| screen | Morris screening: which CFE parameters matter for this basin |
+| calibrate | DDS per catchment on the Rust kernel, flow + ET objective |
+| evaluate | real model on held-out years vs NWM, and the basin outlet vs USGS |
+| report | `summary.md` / `summary.json` in the run folder |
+
+The default method (time windows, iterations, parameter ranges, thresholds) is
+`ngencal/method_default.toml`; `--method` takes a file of changes, and the common settings have
+command-line options (`uv run ngencal basin --help`). VPU and CONUS runs are planned.
+
+## Repository layout
 
 | Path | Contents |
 |---|---|
-| `scripts/fetch_nwm.py` | crosswalk (gpkg `network.hf_id` → NWM feature_id) + NWM CHRTOUT download |
-| `scripts/fetch_nwm_land.py` | NWM LDASOUT (1 km land grid: SWE, snow depth, ET, melt) averaged onto each NextGen catchment by cell-overlap area; targets for the Noah-first stage |
-| `scripts/compare_noah_swe.py` | Noah-OWP SWE/melt and CFE ET vs the NWM land targets, per parameter variant (bmi-driver) |
-| `scripts/compare_nwm.py` | ngen vs NWM vs USGS comparison |
-| `scripts/calibrate.py` | per-catchment DDS, all catchments in lockstep, resumable |
-| `scripts/evaluate.py` | baseline vs calibrated: full run with t-route, scored vs NWM and USGS, calibration and validation periods |
-| `scripts/screen_morris.py` | Morris parameter screening, per catchment, same lockstep trick; `--analyze-only` for partial results |
-| `config/*.toml` | calibration settings and parameter ranges (placeholders for now) |
-| `basins/` | NGIAB folders used as read-only templates |
-| `data/nwm/`, `data/usgs/` | downloaded targets and observations |
-| `runs/<name>/` | everything a run writes (working NGIAB copy, history, best params, logs) |
-| `external/` | upstream source at the commits in the NGIAB image, for reading only |
-| `docs/` | write-ups (ngen NetCDF forcing bug) |
-| `profiling/` | speed experiments (`profile_components.py`) and Dockerfiles for valgrind and bmi-driver images |
-| `results/` | small result summaries worth keeping in git (e.g. parameter screening) |
+| `ngencal/` | the CLI: commands, steps, default method |
+| `scripts/` | pipeline scripts the CLI calls (`fetch_nwm.py`, `fetch_nwm_land.py`, `check_budget.py`, `calibrate.py`, `screen_morris.py`, ...), plus one-off experiment scripts |
+| `rust/` | Rust CFE calibration kernel (`cfe-calib`): bit-for-bit with C CFE, ~100x faster than the Python loop |
+| `config/` | configs of past experiments (runs 1-7) |
+| `results/` | summaries of past experiments worth keeping in git |
+| `docs/` | `calibration_strategy.md` (living plan and findings), `cli_plan.md` (ngencal design), `cfe_rust_plan.md`, bug write-ups |
+| `engine/`, `profiling/` | Dockerfiles for the bmi-driver engine and the speed experiments |
+| `workspace/` | ngencal's default data and runs folder (not in git) |
+
+`basins/`, `data/`, `runs/` and `external/` hold data from the experiments before ngencal and are
+not in git (large or regenerable).
 
 ## Known issues
 
@@ -32,52 +69,30 @@ inside it (`q_lateral` alone doesn't close NWM's water balance).
   catchment's *internal* index once a process holds a subset of the file's catchments, so most
   catchments get another catchment's forcing (MPI ranks, single-catchment runs). Present in
   CIROH-UA/ngen `aebd1ee` (image) and still on `ngiab` head `a8044482`. `calibrate.py` forces the
-  cache on; verified bit-identical to a serial run of all catchments.
-- `calibrate.py` runs one `ngen-serial` per catchment (12 at a time). With the cache fix this is
-  no longer needed for correctness. 17 s per iteration; MPI with the cache on hasn't been timed
-  yet (it was ~41 s with the cache off).
-- The `awiciroh/ngiab` image segfaults unless the data is mounted at `/ngen/ngen/data`.
-- Runs made before the fix used wrong forcing: `runs/check_it0`, `runs/check_it0_only`,
-  `runs/iso_it0`, `runs/smoke20`. `runs/test_isolation` holds the experiments that found the bug.
-- Noah's BEXP, SMCMAX, DKSAT are per-soil-layer arrays: pass them with `repeat = 4` (see
-  `config/screen_*.toml`). A scalar makes the Fortran BMI bridge read past ngen's buffer.
+  cache on. See `docs/ngen-netcdf-forcing-bug.txt`.
+- NGIAB runs Noah in "PET mode" (`stomatal_resistance_option = 4`, `evap_srfc_resistance_option = 5`):
+  six Noah parameters (MP, VCMX25, RSURF_EXP, DKSAT, REFKDT, SLOPE) have no effect on output.
+- Noah's BEXP, SMCMAX, DKSAT are per-soil-layer arrays: pass them with `repeat = 4`. A scalar makes
+  the Fortran BMI bridge read past ngen's buffer.
+- Noah's deep-soil boundary temperature is hard-coded to 263 K with `soil_temp_boundary_option = 2`.
 - CFE `set_value("max_gw_storage")` changes the maximum but not the initial groundwater storage.
+- The `awiciroh/ngiab` image segfaults unless the data is mounted at `/ngen/ngen/data`.
 
-## Run
+## Using the scripts directly
+
+Each script's docstring has its usage. For example, calibration and Morris screening from a config:
 
 ```
-cd ngen_nwm_calibration
 uv run --no-project --with "pandas,numpy,xarray,netcdf4" python scripts/calibrate.py \
-    config/poc_gage-10154200.toml --name <run_name> [--iterations N] [--resume]
-```
-
-Morris screening:
-
-```
+    config/poc_gage-10154200.toml --name <run_name> [--iterations N] [--resume] [--out-root DIR]
 uv run --no-project --with "pandas,numpy,xarray,netcdf4" python scripts/screen_morris.py \
     config/screen_gage-10154200.toml --name <run_name> [--resume] [--analyze-only]
 ```
 
-## Rebuilding the data
-
-Needs Docker (`docker pull awiciroh/ngiab`, v2.1.0 was used) and `uv`.
+Upstream source at the commits in the NGIAB image, for reading:
 
 ```
-# 1. NGIAB basin, WY2017-2021 with AORC forcing (writes ~/ngiab_preprocess_output/gage-10154200_5yr)
-uvx --from ngiab_data_preprocess ngiab-prep -i gage-10154200 -s -f -r --source aorc \
-    --start 2016-10-01 --end 2021-10-01 -o gage-10154200_5yr
-rsync -a --exclude raw_gridded_data.nc ~/ngiab_preprocess_output/gage-10154200_5yr basins/
-
-# 2. Crosswalk + NWM Retrospective v3.0 target (~2 min)
-uv run --no-project --with "xarray,zarr>=3,s3fs,dask,netcdf4,pandas" python scripts/fetch_nwm.py \
-    basins/gage-10154200_5yr 2016-10-01 2021-10-01 data/nwm/gage-10154200
-
-# 3. Upstream source, for reading (commits used by the awiciroh/ngiab v2.1.0 image)
 git clone https://github.com/CIROH-UA/ngen external/ngen && git -C external/ngen checkout aebd1ee
 git clone https://github.com/NOAA-OWP/noah-owp-modular external/noah-owp-modular && git -C external/noah-owp-modular checkout f80bd28
 git clone https://github.com/NOAA-OWP/cfe external/cfe && git -C external/cfe checkout a349a95
 ```
-
-USGS hourly flow for the outlet (`data/usgs/usgs_10154200_hourly_cms.csv`) came from
-`dataretrieval.nwis.get_iv(sites="10154200", parameterCd="00060")`, converted to m3/s and
-averaged to hourly UTC.
