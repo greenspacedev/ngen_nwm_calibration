@@ -1,0 +1,43 @@
+gage,basin,band,bad_subset,config,cal_years,calib_bkge,blind_bkge,middle_years_bkge
+03500000,Little Tennessee R NC,non-arid,False,dry,2018,0.635,0.635,0.625
+03500000,Little Tennessee R NC,non-arid,False,std,2018+2019,0.654,0.632,0.632
+03500000,Little Tennessee R NC,non-arid,False,wet,2019,0.723,0.558,0.616
+04296000,Black R VT,non-arid,False,dry,2021,0.425,0.323,0.328
+04296000,Black R VT,non-arid,False,std,2018+2019,0.38,0.321,
+04296000,Black R VT,non-arid,False,wet,2019,0.429,0.24,0.31
+06344600,Green R ND,arid,False,dry,2021,-0.945,-0.75,-0.806
+06344600,Green R ND,arid,False,std,2018+2019,-0.322,-0.541,
+06344600,Green R ND,arid,False,wet,2020,0.132,-0.907,-0.64
+06853800,White Rock Ck KS,arid,False,dry,2018,0.299,0.085,0.097
+06853800,White Rock Ck KS,arid,False,std,2018+2019,-0.004,0.252,0.252
+06853800,White Rock Ck KS,arid,False,wet,2019,0.587,-0.057,-0.012
+07315200,E Fk Little Wichita R TX,arid,False,dry,2021,0.024,0.003,0.031
+07315200,E Fk Little Wichita R TX,arid,False,std,2018+2019,0.031,-0.181,
+07315200,E Fk Little Wichita R TX,arid,False,wet,2019,0.215,-0.107,-0.075
+08324000,Jemez R NM,arid,False,dry,2018,-0.441,-0.83,-0.857
+08324000,Jemez R NM,arid,False,std,2018+2019,-0.453,-0.532,-0.532
+08324000,Jemez R NM,arid,False,wet,2019,-0.073,-0.851,-0.538
+09306242,Corral Gulch CO,arid,True,dry,2021,-0.889,-0.976,-0.898
+09306242,Corral Gulch CO,arid,True,std,2018+2019,-0.471,-0.701,
+09306242,Corral Gulch CO,arid,True,wet,2019,-0.217,-0.727,-0.619
+09497980,Cherry Ck AZ,arid,False,dry,2018,0.189,-0.156,-0.131
+09497980,Cherry Ck AZ,arid,False,std,2018+2019,-0.077,-0.077,
+09497980,Cherry Ck AZ,arid,False,wet,2020,0.442,-0.739,-0.585
+10154200,Provo R UT,non-arid,False,dry,2021,0.764,0.547,0.406
+10154200,Provo R UT,non-arid,False,std,2018+2019,0.534,0.616,
+10154200,Provo R UT,non-arid,False,wet,2019,0.884,0.395,0.375
+10166430,West Canyon Ck UT,arid,True,dry,2021,-0.943,-0.192,-0.188
+10166430,West Canyon Ck UT,arid,True,std,2018+2019,-0.089,-0.792,
+10166430,West Canyon Ck UT,arid,True,wet,2019,0.695,-0.693,-0.448
+10172700,Vernon Ck UT,arid,False,dry,2021,-0.303,-0.695,-0.822
+10172700,Vernon Ck UT,arid,False,mixed,2019+2020,-0.17,-0.429,
+10172700,Vernon Ck UT,arid,False,std,2018+2019,-0.173,-0.383,
+10172700,Vernon Ck UT,arid,False,wet,2018,-0.174,-0.181,-0.174
+10321590,Susie Ck NV,arid,False,dry,2021,-0.15,-0.192,-0.182
+10321590,Susie Ck NV,arid,False,mixed,2019+2020,-0.012,-0.402,
+10321590,Susie Ck NV,arid,False,std,2018+2019,0.009,-0.361,
+10321590,Susie Ck NV,arid,False,wet,2019,0.152,-0.177,-0.177
+11224500,Los Gatos Ck CA,arid,False,dry,2020,-0.815,-0.888,-0.883
+11224500,Los Gatos Ck CA,arid,False,mixed,2019+2020,-0.365,-0.286,-0.286
+11224500,Los Gatos Ck CA,arid,False,std,2018+2019,0.091,-0.875,
+11224500,Los Gatos Ck CA,arid,False,wet,2019,0.283,-0.725,-0.321

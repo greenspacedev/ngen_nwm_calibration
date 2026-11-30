@@ -1,0 +1,7 @@
+band,direction,cases,median_bkge,median_kge
+arid,between,11,-0.169,-0.406
+arid,drier,42,-0.612,-3.167
+arid,wetter,33,-0.208,-0.524
+non-arid,between,4,0.632,0.773
+non-arid,drier,11,0.395,0.566
+non-arid,wetter,9,0.547,0.708

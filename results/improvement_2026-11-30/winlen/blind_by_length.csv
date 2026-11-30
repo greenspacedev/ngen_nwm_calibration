@@ -1,0 +1,5 @@
+band,n_years,size,median
+arid,2,48,-0.222
+arid,3,16,-0.494
+non-arid,2,96,0.371
+non-arid,3,32,0.319
