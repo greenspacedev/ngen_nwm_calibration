@@ -269,10 +269,14 @@ and 8 blocks; a block's bundle is ~4 GB for a 5-year period.
             cat_id, kge`), from the kernel; variants `calibrated` and `baseline_cfe` (template CFE on
             the stage-1 Noah series, not ngencal's fully uncalibrated baseline), windows `calib` and
             `valid`; plus `eval_kernel_<window>.csv` (ET ratio, objective)
-      - [ ] screening mu* for each sample basin per class: needs per-class screening (ngencal's
-            rule: screen a few example basins per class, calibrate the rest of the class on that
-            class's kept parameters). Design open: what a sample basin is at VPU scale, and running
-            calibrate per (block, class) (a `--cats` filter in cfe-calib, or blocks grouped by class).
+      - [x] screening mu* for each sample basin per class: `screen/screen_mu_star.csv` (class,
+            gage, n_cats, param, median mu*, rank; gage `all` = the class's pooled ranking) and
+            `screen/gage-<id>/sensitivity_per_catchment.csv`. `vpu_run.py screen` (Will, 2026-11-30:
+            sample basins are gaged basins): gaged sub-basins wholly inside the run, class by
+            area-weighted NWM numbers, up to 3 non-overlapping per class, Morris with ngencal's design
+            and keep rule on a sub-bundle cut from the block bundles. `calibrate` then runs per
+            (block, class) with `cfe-calib --cats` on the class's kept parameters; classes without a
+            gaged sample basin keep all parameters.
 - [ ] **Forcing prep: the long pole.** Time ngiab-prep on a VPU 06 shard first: USGS 03469000,
       French Broad R near Newport TN, `--upstream` = 1,612 catchments (~11% of VPU 06):
       `uvx --python 3.11 --from ngiab_data_preprocess==4.9.4 cli -i gage-03469000 -s -f -r --source aorc
