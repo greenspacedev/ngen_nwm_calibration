@@ -9,3 +9,7 @@ __pycache__/
 .venv/
 rust/target/
 rust/target-image/
+
+# ngencal default workspace (data and runs)
+/workspace/
+.claude/

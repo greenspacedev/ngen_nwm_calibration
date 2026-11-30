@@ -1,0 +1,28 @@
+[project]
+name = "ngencal"
+version = "0.1.0"
+description = "Per-catchment calibration of NextGen (Noah-OWP-Modular + CFE) to NWM Retrospective v3.0"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2",
+    "pandas>=2.2",
+    "xarray>=2024.6",
+    "netcdf4>=1.7",
+    "zarr>=3",
+    "s3fs",
+    "dask",
+    "geopandas>=1.0",
+    "pyogrio",
+    "dataretrieval>=1.4",
+    "typer>=0.12",
+]
+
+[project.scripts]
+ngencal = "ngencal.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ngencal"]

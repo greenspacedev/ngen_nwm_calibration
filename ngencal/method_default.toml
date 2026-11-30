@@ -1,0 +1,78 @@
+# ngencal default method: the run 3 "ref" method (docs/calibration_strategy.md), per catchment
+# against NWM Retrospective v3.0 qSfcLatRunoff + qBucket.
+# Copy this file, edit it and pass it with --method to change the method; command-line options
+# override single values. Every run saves the method it used as runs/<name>/method.toml.
+
+[period]
+start = "2016-10-01"               # forcing and model start (WY2017 is spin-up)
+end = "2021-10-01"                 # forcing end (exclusive)
+calib_start = "2017-10-01"         # calibration window: WY2018-19
+calib_end = "2019-09-30 23:00"
+valid_start = "2019-10-01"         # held-out window: WY2020-21
+valid_end = "2021-09-30 23:00"
+
+[prep]
+source = "aorc"                    # ngiab-prep forcing source
+ngiab_version = "4.9.4"            # ngiab_data_preprocess version run through uvx
+
+[qa]
+# fetch_nwm.py also flags targets outside 1/3-3x the basin median runoff depth, or with more
+# runoff than precipitation (fixed thresholds in that script)
+budget_tol = 0.10                 # check_budget.py: |P - ET - Q| / P vs the basin's, flag beyond this
+
+[classify]
+snow_mm = 150.0                    # NWM mean WY peak SWE: snow-dominated at or above
+mixed_mm = 50.0                    # mixed snow/rain at or above (and below snow_mm)
+arid_runoff_ratio = 0.10           # arid: runoff / precipitation below this ...
+arid_et_ratio = 0.85               # ... or NWM ET / precipitation above this
+budget_fail_warn = 0.25            # warn when this share of catchments fails the budget check
+
+[snow]                             # stage 1, Noah snow vs NWM SWE, only where gated in
+enabled = true
+min_peak_mm = 50.0                 # gate: NWM mean WY peak SWE at least this ...
+max_swe_kge = 0.85                 # ... and baseline SWE KGE below this ...
+max_meltout_days = 5.0             # ... or melt-out more than this many days off
+iterations = 200
+dds_r = 0.2
+seed = 1
+
+[snow.params.NoahOWP]
+MFSNO = [0.5, 4.0]
+SCAMAX = [0.7, 1.0]
+RSURF_SNOW = [0.136, 100.0]
+HVT = { range = [0.5, 20.0], above_table = "HVB" }   # canopy top kept above canopy bottom
+
+[screen]                           # Morris screening of the CFE parameters (Rust kernel)
+enabled = true
+trajectories = 8
+levels = 4
+seed = 1
+keep_frac = 0.05                   # keep parameters with median mu* >= keep_frac x the top one's ...
+keep_min = 5                       # ... and at least this many (top-ranked first)
+
+[calibrate]                        # stage 2, CFE vs flow + ET (Rust kernel)
+iterations = 500
+seeds = 1
+dds_r = 0.2
+objective = "kge_et"
+et_weight = 1.0
+et_tolerance = 0.1
+
+[calibrate.params.CFE]
+b = [1.0, 15.0]
+satpsi = [0.01, 0.955]
+satdk = [1e-7, 7.26e-4, "log"]
+maxsmc = [0.16, 0.70]
+refkdt = [0.1, 4.0]
+slope = [0.0, 1.0]
+max_gw_storage = [0.01, 0.25]
+expon = [1.0, 8.0]
+Cgw = [1.8e-6, 1.0e-2, "log"]
+Klf = [0.0, 1.0]
+Kn = [0.0, 1.0]
+wltsmc = [0.010, 0.138]
+alpha_fc = [0.1, 0.5]
+
+[engine]
+image = "awiciroh/ngiab"                          # NGIAB image (template; t-route for --route)
+bmi_driver_image = "ngiab-bmidriver-fork:f64-86d6b46"   # Docker engine (Linux)
