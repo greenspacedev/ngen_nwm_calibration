@@ -286,12 +286,15 @@ and 8 blocks; a block's bundle is ~4 GB for a 5-year period.
       - WY2017 on the laptop (2026-11-30): 455 s wall = subset 2 s + AORC download and clip 371 s +
         zonal stats 32 s; peak RSS 3.6 GB. Output forcings.nc 565 MB per year (0.35 MB per
         catchment-year). The raw gridded cache is 9.5 GB per year and is deleted after each year.
-      - Rough scaling, if download time scales with area: VPU 06 ≈ 8.8 × 6.2 min ≈ 55 min per year,
-        ~4.5 h for 5 years at the laptop's bandwidth; VPU 16 ≈ 2.4× more. Final forcing: ~25 GB
-        (06) and ~60 GB (16) for 5 years. The raw cache for a whole VPU-year (~80 GB for 06) won't fit
-        on the laptop: prep VPUs in shards × years, on the VM.
-      - WY2018–2021: running; then a 5-year shard folder (concatenate the years' forcings.nc,
-        realization with `-r`) gives the first partial-VPU run end to end.
+      - All five years (2026-11-30): WY2017 455 s, WY2018 331 s, WY2019 313 s, WY2020 297 s, WY2021
+        274 s: 1,670 s (28 min) for 5 years, i.e. ~1.0 s per catchment for 5 years. Peak RSS
+        3.6–3.8 GB per year. Raw cache 47.7 GB in all (deleted per year), forcings.nc 2.7 GB.
+      - Rough scaling, if time scales with catchment count: VPU 06 ≈ 8.8 × 28 min ≈ 4 h, VPU 16 ≈
+        34,401 s ≈ 9.5 h, at the laptop's bandwidth. Final forcing: ~24 GB (06) and ~58 GB (16) for
+        5 years. A whole VPU-year's raw cache (~85 GB for 06) won't fit on the laptop: prep in
+        shards × years, on the VM, and check whether the VM's bandwidth changes the download share.
+      - Next: a 5-year shard folder (concatenate the years' forcings.nc, `-r` realization) for the
+        first partial-VPU run end to end.
 - [ ] **Stage 1 at VPU scale** stays on bmi-driver (calibrate.py, `noah_only`), per block; the
       stage-2 Noah pass then runs with its `best_params.csv` (`fixed_params`; `make_bundle.py` checks).
 - [x] **GW quirk check.** VPU 16 `.ini` files with `max_gw_storage > 0.2 m` would trigger the
