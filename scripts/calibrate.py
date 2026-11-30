@@ -539,6 +539,7 @@ def main():
     ap.add_argument("--name", help="run folder name under runs/ (default: config stem + timestamp)")
     ap.add_argument("--iterations", type=int, help="override [run].iterations")
     ap.add_argument("--resume", action="store_true", help="continue runs/<name> from state.npz")
+    ap.add_argument("--out-root", help="folder that holds the run folder (default: the repo's runs/)")
     args = ap.parse_args()
 
     cfg_path = Path(args.config).resolve()
@@ -546,7 +547,7 @@ def main():
     rc = cfg["run"]
     n_iter = args.iterations if args.iterations is not None else rc["iterations"]
     name = args.name or f"{cfg_path.stem}_{time.strftime('%Y%m%d-%H%M')}"
-    run_dir = ROOT / "runs" / name
+    run_dir = (Path(args.out_root).resolve() if args.out_root else ROOT / "runs") / name
     work = run_dir / "ngiab"
     basin = ROOT / rc["basin"]
 
