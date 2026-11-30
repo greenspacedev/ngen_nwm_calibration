@@ -141,6 +141,7 @@ def snow(run: Run):
         "iterations": int(sm["iterations"]), "seed": int(sm["seed"]), "procs": run.threads,
         "engine": "bmi-driver", "engine_image": run.method["engine"]["bmi_driver_image"],
         "image": run.method["engine"]["image"], "objective": "kge", "dds_r": float(sm["dds_r"]),
+        "noah_only": True, "output_format": "f64",
         "select_metrics": str(run.dir / "baseline_swe.csv"), "select_query": q},
         "params": sm["params"]}
     cfg_path = run.dir / "stage1.toml"
