@@ -108,7 +108,8 @@ def prep_command(version: str) -> list:
     nothing needs installing (the package needs Python <= 3.12)."""
     if os.environ.get("NGENCAL_PREP_CMD"):
         return os.environ["NGENCAL_PREP_CMD"].split()
-    uvx = shutil.which("uvx") or (str(Path("~/.local/bin/uvx").expanduser()) if Path("~/.local/bin/uvx").expanduser().exists() else None)
+    local = Path("~/.local/bin/uvx").expanduser()  # uv's own user install, preferred over a system copy
+    uvx = str(local) if local.exists() else shutil.which("uvx")
     if not uvx:
         raise SystemExit("ngiab-prep needs uv (https://docs.astral.sh/uv/) or NGENCAL_PREP_CMD")
     return [uvx, "--python", "3.11", "--from", f"ngiab_data_preprocess=={version}", "cli"]
