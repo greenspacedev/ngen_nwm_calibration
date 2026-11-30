@@ -45,7 +45,7 @@ pub struct Prepared {
     /// NWM ET over the window's steps (k0, k1] [mm]
     pub et_obs_mm: f64,
     /// observation side of a non-default flow metric (None for the default hourly KGE)
-    flow_obs: Option<flowmetric::ObsSide>,
+    flow_obs: Option<flowmetric::ObsSegments>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -87,12 +87,29 @@ pub struct Scorer {
     pub csv_emulation: bool,
     /// the objective's flow term (default: plain hourly KGE, streaming); see flowmetric.rs
     pub flow: FlowMetric,
+    /// window-relative starts of the water-year segments (0, then every Oct 1 00:00 inside)
+    wy_starts: Vec<usize>,
+}
+
+/// Window-relative starts of the water-year segments of steps k0..=k1.
+fn wy_starts(bundle: &Bundle, k0: usize, k1: usize) -> Vec<usize> {
+    let mut out = vec![0];
+    let y0: i32 = bundle.start_time.get(0..4).and_then(|y| y.parse().ok()).unwrap_or(1970);
+    for y in y0..y0 + 200 {
+        match bundle.step_of(&format!("{y}-10-01")) {
+            Ok(k) if k > k0 && k <= k1 => out.push(k - k0),
+            Ok(k) if k > k1 => break,
+            _ => {}
+        }
+    }
+    out
 }
 
 impl Scorer {
     /// Scorer for the bundle's calibration window (the config's score_start..score_end).
     pub fn new(objective: Objective, bundle: &Bundle) -> Scorer {
-        Scorer { objective, k0: bundle.k0, k1: bundle.k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false, flow: FlowMetric::default() }
+        let wy = wy_starts(bundle, bundle.k0, bundle.k1);
+        Scorer { objective, k0: bundle.k0, k1: bundle.k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false, flow: FlowMetric::default(), wy_starts: wy }
     }
 
     /// Scorer for another window of steps k0..=k1 (e.g. the held-out years).
@@ -100,7 +117,7 @@ impl Scorer {
         if !(k0 < k1 && k1 < bundle.n_steps) {
             return Err(format!("window {k0}..{k1} outside the bundle's {} steps", bundle.n_steps));
         }
-        Ok(Scorer { objective, k0, k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false, flow: FlowMetric::default() })
+        Ok(Scorer { objective, k0, k1, cal_window: (bundle.k0, bundle.k1), csv_emulation: false, flow: FlowMetric::default(), wy_starts: wy_starts(bundle, k0, k1) })
     }
 
     pub fn prepare(&self, c: &Catchment) -> Result<Prepared, String> {
@@ -129,7 +146,7 @@ impl Scorer {
             _ => 0.0,
         };
         let inv = (0..obs.len()).map(|i| 1.0 / (i + 1) as f64).collect();
-        let flow_obs = (!self.flow.is_default()).then(|| flowmetric::prepare(&self.flow, obs));
+        let flow_obs = (!self.flow.is_default()).then(|| flowmetric::prepare_segments(&self.flow, obs, &self.wy_starts));
         Ok(Prepared { mo, d, sum_d, so: var_o.max(0.0).sqrt(), inv, et_noah_mm, et_obs_mm, flow_obs })
     }
 
@@ -185,7 +202,7 @@ impl Scorer {
         // the objective's flow term: the plain hourly KGE, or a variant (flowmetric.rs)
         let flow_term = match &prep.flow_obs {
             None => flow_kge,
-            Some(o) => flowmetric::score(&self.flow, o, &buf),
+            Some(o) => flowmetric::score_segments(&self.flow, o, &buf),
         };
         match self.objective {
             Objective::Kge => Scores { score: flow_term, flow_kge, et_ratio: f64::NAN, et_noah_mm: 0.0 },
