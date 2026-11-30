@@ -41,7 +41,7 @@ def clipped(ax, x, y, color, size, zorder, label=None, hollow=False):
     ax.scatter(x[lo], np.full(lo.sum(), FLOOR), marker="v", color=face, edgecolors=color if hollow else "white",
                **kw)
     for xi, yi in zip(x[lo], y[lo]):
-        ax.annotate(f"{yi:.1f}", (xi, FLOOR), xytext=(0, -9), textcoords="offset points", ha="center",
+        ax.annotate("≪ −1" if yi < -10 else f"{yi:.1f}", (xi, FLOOR), xytext=(0, -9), textcoords="offset points", ha="center",
                     va="top", fontsize=6, color=INK2)
 
 
@@ -55,6 +55,12 @@ def main():
 
     df = basins(Path(a.root), a.sweep_csv, set(a.exclude))
     df.to_csv(a.out + ".csv", index=False)
+    eph = df[df.ephemeral]
+    df = df[~df.ephemeral].reset_index(drop=True)
+    if len(eph):
+        Path(a.out + ".caption.txt").write_text(
+            "Not shown (ephemeral gage, dry on >= 90% of days, KGE undefined): " +
+            ", ".join(f"{b} ({g})" for b, g in zip(eph.basin, eph.group)) + "\n")
     # x positions: basins in class order, a gap between classes
     xs, x, groups = [], 0.0, []
     for c, grp in df.groupby("group", sort=False):

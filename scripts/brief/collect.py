@@ -18,6 +18,7 @@ CLASS_ORDER = ["snow", "mixed snow/rain", "rain", "flat/ag", "arid (snowmelt)", 
 # Martin Ck: NWM runoff is 17% of P (classifier: mixed), but NWM's inflow there is 91% bucket and it
 # fails calibration exactly like Susie Ck (results/arid_mechanism/summary.md section 3). Will, 2026-11-30.
 GROUP_OVERRIDE = {"10329500": "arid-like"}
+EPHEMERAL_ZERO_DAYS = 0.9
 CLASS_SHORT = {"snow": "snow", "mixed snow/rain": "mixed", "rain": "rain", "flat/ag": "flat/ag",
                "arid (snowmelt)": "arid snowmelt", "arid-like": "arid-like", "arid (rain-fed)": "arid rain-fed"}
 NAMES = {"02450250": "Sipsey Fk AL", "03180500": "Greenbrier WV", "04296000": "Black R VT",
@@ -35,7 +36,7 @@ def short_name(n: str) -> str:
         i = head.upper().find(sep)
         if i > 0:
             head = head[:i]
-    head = head.title().replace("River", "R").replace("Creek", "Ck").replace(" C ", " Ck ").replace("Fork", "Fk")
+    head = head.title().replace("River", "R").replace("Creek", "Ck").replace(" C ", " Ck ").replace("Fork", "Fk").replace(" Rv", " R")
     if head.endswith(" C"):
         head = head[:-2] + " Ck"
     return f"{head} {state}".strip()
@@ -71,7 +72,10 @@ def basins(root: Path, sweep_csv: Path | None = None, exclude=()) -> pd.DataFram
         rows.append({
             "gage": g, "basin": nm.get(g, g), "class": c["class"], "group": GROUP_OVERRIDE.get(g, c["class"]), "origin": "test basin" if g in ORIGINAL_TEST else "CAMELS",
             "catchments": c["catchments"], "area_km2": c["area_km2"], "scored": e["catchments_scored"],
-            "runoff_ratio": c["runoff_ratio"], "peak_swe_mm": c["nwm_peak_swe_mm"],
+            "runoff_ratio": c["runoff_ratio"], "usgs_zero_days": c.get("usgs_zero_flow_days"),
+            # ephemeral: the gage is dry almost always, so KGE (vs USGS, and vs NWM's near-zero target)
+            # is undefined or meaningless; such basins are tabled but left out of KGE figures/medians
+            "ephemeral": bool((c.get("usgs_zero_flow_days") or 0) >= EPHEMERAL_ZERO_DAYS), "peak_swe_mm": c["nwm_peak_swe_mm"],
             "kge_calib_before": k["calib_baseline"], "kge_calib_after": k["calib_calibrated"],
             "kge_valid_before": k["valid_baseline"], "kge_valid_after": k["valid_calibrated"],
             "et_ratio_valid": e.get("et_ratio_valid_median"),
