@@ -160,15 +160,64 @@ def step_bundle(s, work, b, a):
         shutil.rmtree(work / "noah" / b)
 
 
-def step_calibrate(s, work, b, a):
-    root = REPO / "runs" / s["name"] / "blocks"
-    cmd = [CFE_CALIB, "calibrate", s["config"], "--bundle", work / "bundles" / b, "--name", b,
-           "--out-root", root, "--threads", a.threads]
+def calib_cmd(config, bundle, root, name, a, cats=None):
+    cmd = [CFE_CALIB, "calibrate", config, "--bundle", bundle, "--name", name, "--out-root", root, "--threads", a.threads]
+    if cats is not None:
+        cmd += ["--cats", cats]
     if a.fix_gw_init:
         cmd.append("--fix-gw-init")
-    if (root / b / "checkpoint").exists():
+    if (root / name / "checkpoint").exists():
         cmd.append("--resume")
-    run(cmd, work / "logs" / f"{b}.log")
+    return cmd
+
+
+def step_calibrate(s, work, b, a):
+    """One cfe-calib run per block; after `screen`, one per (block, class) on the class's kept
+    parameters (blank columns in best_params.csv: not calibrated, the template value applies)."""
+    root = REPO / "runs" / s["name"] / "blocks"
+    classes = screened_classes(s)
+    if classes is None:
+        run(calib_cmd(s["config"], work / "bundles" / b, root, b, a), work / "logs" / f"{b}.log")
+        return
+    cc = pd.read_csv(REPO / "runs" / s["name"] / "catchments.csv", dtype={"cat_id": str})
+    cc = cc[cc.block == b]
+    croot = root / b / "classes"
+    files = []
+    for cls, g in cc.groupby("class"):
+        info = classes[cls] if cls in classes else classes["_default"]
+        name = slug(cls)
+        cats = croot / f"{name}.cats.csv"
+        croot.mkdir(parents=True, exist_ok=True)
+        g[["cat_id"]].to_csv(cats, index=False)
+        if not (croot / name / "best_params.csv").exists():
+            run(calib_cmd(info["config"], work / "bundles" / b, croot, name, a, cats), work / "logs" / f"{b}.log")
+        files.append(croot / name / "best_params.csv")
+    union_csv(files, root / b / "best_params.csv", first=["cat_id", "kge"])
+
+
+def slug(c: str) -> str:
+    return "".join(ch if ch.isalnum() else "_" for ch in c).strip("_").replace("__", "_")
+
+
+def union_csv(files, out: Path, first=()):
+    """Rows of several CSVs with overlapping columns, as text (exact digits), blanks where a file
+    lacks a column; sorted by the first column."""
+    heads, rows = [], []
+    for f in files:
+        lines = Path(f).read_text().splitlines()
+        h = lines[0].split(",")
+        heads.append(h)
+        rows += [dict(zip(h, ln.split(","))) for ln in lines[1:]]
+    cols = list(first)
+    for h in heads:
+        cols += [c for c in h if c not in cols]
+    rows.sort(key=lambda r: r[cols[0]])
+    out.write_text("\n".join([",".join(cols)] + [",".join(r.get(c, "") for c in cols) for r in rows]) + "\n")
+
+
+def screened_classes(s):
+    p = REPO / "runs" / s["name"] / "screen" / "classes.json"
+    return json.loads(p.read_text()) if p.exists() else None
 
 
 def cmd_steps(a, steps):
@@ -190,6 +239,194 @@ def cmd_steps(a, steps):
         cmd_merge(a)
 
 
+def cmd_all(a):
+    cmd_steps(a, ["targets", "noah", "bundle"])
+    cmd_classify(a)
+    if not a.no_screen:
+        cmd_screen(a)
+    cmd_steps(a, ["calibrate"])
+    cmd_merge(a)
+
+
+# ---------------------------------------------------------------- per-class screening
+def sub_bundle(work: Path, s: dict, cats: list, out: Path):
+    """A bundle holding only `cats`, cut byte for byte from the block bundles."""
+    want, meta0, entries = set(cats), None, {}
+    for b in s["blocks"]:
+        bd = work / "bundles" / b
+        m = json.loads((bd / "meta.json").read_text())
+        meta0 = meta0 or m
+        n = m["n_steps"] * len(m["noah_vars"]) * 8
+        ns = m["n_steps"] * 3 * 8
+        hit = [i for i, c in enumerate(m["catchments"]) if c["id"] in want]
+        if not hit:
+            continue
+        with open(bd / "noah.f64", "rb") as fn, open(bd / "series.f64", "rb") as fs:
+            for i in hit:
+                fn.seek(i * n)
+                fs.seek(i * ns)
+                entries[m["catchments"][i]["id"]] = (m["catchments"][i], fn.read(n), fs.read(ns))
+    if set(entries) != want:
+        sys.exit(f"sub-bundle: {len(want - set(entries))} catchments not in any block bundle")
+    out.mkdir(parents=True)
+    order = [c for c in sorted(want)]
+    (out / "noah.f64").write_bytes(b"".join(entries[c][1] for c in order))
+    (out / "series.f64").write_bytes(b"".join(entries[c][2] for c in order))
+    meta = {**meta0, "catchments": [entries[c][0] for c in order], "cats_file": None, "subset_of": rel(work / "bundles")}
+    (out / "meta.json").write_text(json.dumps(meta, indent=1))
+
+
+def sample_basins(s: dict, work: Path, a) -> pd.DataFrame:
+    """Gaged sub-basins lying wholly inside the run, with their area-weighted class."""
+    import sqlite3
+    from ngencal.method import load as load_method
+    from ngencal.steps.classify import _class
+    from select_cats import graph, upstream
+    c = load_method(None)[0]["classify"]
+    cc = pd.read_csv(REPO / "runs" / s["name"] / "catchments.csv", dtype={"cat_id": str}).set_index("cat_id")
+    run_cats = set(cc.index)
+    gpkg = next((REPO / s["basin"] / "config").glob("*_subset.gpkg"))
+    con = sqlite3.connect(gpkg)
+    into = graph(con, None)
+    g = pd.read_sql("SELECT id, gage FROM 'flowpath-attributes' WHERE gage IS NOT NULL AND gage != ''", con)
+    con.close()
+    rows = []
+    for wb, gage in g.drop_duplicates("gage").itertuples(index=False):
+        cat = "cat-" + wb.split("-", 1)[1]
+        if cat not in run_cats:
+            continue
+        up = upstream(into, cat)
+        if not (a.basin_min <= len(up) <= a.basin_max) or not set(up) <= run_cats:
+            continue
+        d = cc.loc[up]
+        w = d.area_km2
+        wm = lambda x: float((x * w).sum() / w[x.notna()].sum())  # noqa: E731
+        P, Q, ET, pk = wm(d.precip_mm_yr), wm(d.runoff_mm_yr), wm(d.nwm_et_mm_yr), wm(d.peak_swe_mm)
+        rows.append({"gage": str(gage).strip(), "outlet": cat, "n_cats": len(up), "area_km2": float(w.sum()),
+                     "class": _class(pk, Q / P, ET / P, c), "cats": " ".join(up)})
+    return pd.DataFrame(rows)
+
+
+def morris(sub: Path, d: Path, config: str, space, sc: dict, window):
+    """ngencal's screening (ngencal/steps/kernel.py) on one bundle: mu* per catchment and parameter."""
+    import numpy as np
+    import screen_morris as SM
+    cats = [c["id"] for c in json.loads((sub / "meta.json").read_text())["catchments"]]
+    k, r = len(space.names), int(sc["trajectories"])
+    pts, order, sign, delta = SM.make_design(len(cats), k, r, int(sc["levels"]), np.random.default_rng(int(sc["seed"])))
+    np.savez(d / "design.npz", points=pts, order=order, sign=sign, delta=delta, names=np.array(space.columns()))
+    SM.METRICS = ["kge_b", "kge"]
+    m = np.full((r * (k + 1), len(cats), 2), np.nan)
+    for st in range(r * (k + 1)):
+        t, j = divmod(st, k + 1)
+        pc = d / "point.csv"
+        pd.DataFrame(space.from_unit(pts[:, t, j, :]), columns=space.columns(),
+                     index=pd.Index(cats, name="cat_id")).to_csv(pc)
+        cmd = [CFE_CALIB, "score", "--bundle", sub, "--config", config, "--params", pc,
+               "--start", window[0], "--end", window[1], "--out", d / "point_score.csv"]
+        res = subprocess.run([str(x) for x in cmd], capture_output=True, text=True)
+        if res.returncode != 0:
+            sys.exit(f"cfe-calib score failed: {res.stderr[-400:]}")
+        kge = pd.read_csv(d / "point_score.csv", dtype={"cat_id": str}).set_index("cat_id")["kge"].reindex(cats).to_numpy(float)
+        m[st, :, 0] = np.where(np.isfinite(kge), kge / (2 - kge), -1.0)
+        m[st, :, 1] = kge
+    np.savez(d / "metrics.npz", m=m)
+    for f in ("point.csv", "point_score.csv"):
+        (d / f).unlink()
+    SM.analyze(d, space, cats)  # writes sensitivity_per_catchment.csv, sensitivity_summary.csv
+    return pd.read_csv(d / "sensitivity_per_catchment.csv", dtype={"cat_id": str})
+
+
+def keep_rule(per: pd.DataFrame, sc: dict) -> tuple[list, pd.DataFrame]:
+    """ngencal's rule on median mu* (bounded KGE): >= keep_frac x the top one's, at least keep_min."""
+    rank = (per[per.metric == "kge_b"].groupby("param").mu_star.median().rename("median_mu_star")
+            .sort_values(ascending=False).reset_index())
+    top = float(rank.median_mu_star.iloc[0])
+    keep = rank[rank.median_mu_star >= float(sc["keep_frac"]) * top].param.tolist()
+    for prm in rank.param:
+        if len(keep) >= int(sc["keep_min"]):
+            break
+        if prm not in keep:
+            keep.append(prm)
+    rank["rank"] = range(1, len(rank) + 1)
+    return [c.split(".", 1)[1] for c in keep], rank
+
+
+def cmd_screen(a):
+    """Per class: Morris screening on a few gaged sample basins of that class (non-overlapping,
+    picked at random with --seed), then the class keeps ngencal's selection over the pooled
+    per-catchment mu*. Classes without a sample basin keep every parameter of the config.
+    Writes screen/basins.csv (eligible basins, class, picked), screen/<gage>/ (Morris files,
+    sensitivity_per_catchment.csv), screen/screen_mu_star.csv (class, gage, param, median mu*, rank;
+    gage "all" = the class's pooled ranking), screen/stage2_<class>.toml and classes.json."""
+    import numpy as np
+    from calibrate import ParamSpace
+    from ngencal.method import load as load_method, to_toml
+    work = Path(a.work).resolve()
+    s = load(work)
+    run_dir = REPO / "runs" / s["name"]
+    d = run_dir / "screen"
+    if (d / "classes.json").exists():
+        log(f"already screened: {rel(d / 'classes.json')} (delete screen/ to redo)")
+        return
+    if not (run_dir / "catchments.csv").exists():
+        sys.exit("run `classify` first")
+    sc = load_method(None)[0]["screen"]
+    cfg = tomllib.loads((REPO / s["config"]).read_text())
+    allp = cfg["params"]["CFE"]
+    space = ParamSpace({"CFE": allp})
+    window = (cfg["run"]["score_start"], cfg["run"]["score_end"])
+    if d.exists():
+        shutil.rmtree(d)  # an unfinished screening
+    d.mkdir(parents=True)
+    bas = sample_basins(s, work, a)
+    rng = np.random.default_rng(a.seed)
+    picked = set()
+    for cls, g in (bas.groupby("class") if len(bas) else []):
+        used = set()
+        for i in rng.permutation(g.index.to_numpy()):
+            up = set(bas.at[i, "cats"].split())
+            if len([j for j in picked if bas.at[j, "class"] == cls]) >= a.basins_per_class:
+                break
+            if not up & used:
+                picked.add(i)
+                used |= up
+    if len(bas):
+        bas.assign(picked=bas.index.isin(picked)).drop(columns="cats").to_csv(d / "basins.csv", index=False)
+    mu_rows, classes = [], {}
+    cc = pd.read_csv(run_dir / "catchments.csv", dtype={"cat_id": str})
+    for cls in sorted(cc["class"].unique()):
+        pool = []
+        for i in sorted(j for j in picked if bas.at[j, "class"] == cls):
+            gage, up = bas.at[i, "gage"], bas.at[i, "cats"].split()
+            gd = d / f"gage-{gage}"
+            gd.mkdir()
+            sub_bundle(work, s, up, gd / "bundle")
+            t0 = time.time()
+            per = morris(gd / "bundle", gd, s["config"], space, sc, window)
+            shutil.rmtree(gd / "bundle")
+            pool.append(per)
+            _, rank = keep_rule(per, sc)
+            mu_rows.append(rank.assign(**{"class": cls, "gage": gage, "n_cats": len(up)}))
+            log(f"screen {cls}: gage {gage}, {len(up)} catchments, {time.time() - t0:.0f} s")
+        if pool:
+            names, rank = keep_rule(pd.concat(pool), sc)
+            mu_rows.append(rank.assign(**{"class": cls, "gage": "all", "n_cats": sum(p.cat_id.nunique() for p in pool)}))
+        else:
+            names = list(allp)
+        path = d / f"stage2_{slug(cls)}.toml"
+        cfg_c = {"run": cfg["run"], "params": {"CFE": {n: allp[n] for n in allp if n in names}}}
+        path.write_text(f"# generated by vpu_run.py screen: class {cls}, from {s['config']}\n" + to_toml(cfg_c))
+        classes[cls] = {"config": rel(path), "selected": names,
+                        "sample_gages": [bas.at[i, "gage"] for i in sorted(picked) if bas.at[i, "class"] == cls]}
+        log(f"class {cls}: {len(classes[cls]['sample_gages'])} sample basins; keeps {', '.join(names)}")
+    classes["_default"] = {"config": s["config"], "selected": list(allp), "sample_gages": []}
+    if mu_rows:
+        cols = ["class", "gage", "n_cats", "param", "median_mu_star", "rank"]
+        pd.concat(mu_rows)[cols].to_csv(d / "screen_mu_star.csv", index=False)
+    (d / "classes.json").write_text(json.dumps(classes, indent=1))
+
+
 def cmd_merge(a):
     work = Path(a.work).resolve()
     s = load(work)
@@ -198,16 +435,9 @@ def cmd_merge(a):
     if missing:
         sys.exit(f"{len(missing)} blocks not calibrated yet, e.g. {missing[0]}")
     bp = [pd.read_csv(run_dir / "blocks" / b / "best_params.csv", dtype={"cat_id": str}) for b in s["blocks"]]
-    cols = list(bp[0].columns)
-    if any(list(t.columns) != cols for t in bp):
-        sys.exit("blocks have different best_params.csv columns")
-    # concatenate the files' own text so values keep their exact digits
-    lines = [(run_dir / "blocks" / s["blocks"][0] / "best_params.csv").read_text().splitlines()[0]]
-    rows = []
-    for b in s["blocks"]:
-        rows += (run_dir / "blocks" / b / "best_params.csv").read_text().splitlines()[1:]
-    rows.sort(key=lambda r: r.split(",", 1)[0])
-    (run_dir / "best_params.csv").write_text("\n".join(lines + rows) + "\n")
+    # the files' own text, so values keep their exact digits; blanks where a class didn't calibrate a column
+    union_csv([run_dir / "blocks" / b / "best_params.csv" for b in s["blocks"]], run_dir / "best_params.csv",
+              first=list(bp[0].columns))
     shutil.copy(REPO / s["config"], run_dir / "config.toml")
     pd.DataFrame([(b, len(t)) for b, t in zip(s["blocks"], bp)], columns=["block", "n_cats"]).to_csv(run_dir / "blocks.csv", index=False)
     n = sum(len(t) for t in bp)
@@ -331,8 +561,13 @@ def main():
     ev.add_argument("--valid-start", required=True)
     ev.add_argument("--valid-end", required=True)
     ev.add_argument("--fix-gw-init", action="store_true")
-    for name in STEPS + ["all", "merge", "status"]:
+    for name in STEPS + ["all", "merge", "status", "screen"]:
         p = sub.add_parser(name)
+        p.add_argument("--no-screen", action="store_true", help="all: calibrate every parameter of the config")
+        p.add_argument("--basins-per-class", type=int, default=3, help="screen: gaged sample basins per class")
+        p.add_argument("--basin-min", type=int, default=5, help="screen: smallest sample basin (catchments)")
+        p.add_argument("--basin-max", type=int, default=500, help="screen: largest sample basin (catchments)")
+        p.add_argument("--seed", type=int, default=1, help="screen: sample basin choice")
         p.add_argument("work")
         p.add_argument("--procs", type=int, default=os.cpu_count(), help="Noah pass processes")
         p.add_argument("--threads", type=int, default=0, help="cfe-calib threads (0: all)")
@@ -350,7 +585,9 @@ def main():
     elif a.cmd == "evaluate":
         cmd_evaluate(a)
     elif a.cmd == "all":
-        cmd_steps(a, STEPS)
+        cmd_all(a)
+    elif a.cmd == "screen":
+        cmd_screen(a)
     else:
         cmd_steps(a, [a.cmd])
 
