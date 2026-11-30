@@ -56,6 +56,9 @@ enum Cmd {
         block: usize,
         #[arg(long, default_value_t = 0)]
         threads: usize,
+        /// only these catchments of the bundle (CSV with a cat_id column, or one id per line)
+        #[arg(long)]
+        cats: Option<PathBuf>,
     },
     /// Score a best_params.csv (CFE.* columns) over a window, per catchment: flow KGE, CFE ET /
     /// NWM ET, and the config's objective. Writes CSV to stdout or --out.
@@ -75,6 +78,9 @@ enum Cmd {
         fix_gw_init: bool,
         #[arg(long)]
         out: Option<PathBuf>,
+        /// only these catchments of the bundle (CSV with a cat_id column, or one id per line)
+        #[arg(long)]
+        cats: Option<PathBuf>,
     },
     /// Re-score every row of a calibrate.py history.csv with the kernel and compare kge,
     /// flow_kge, et_ratio (and et_noah_mm) with the Python values.
@@ -289,8 +295,20 @@ fn bench(bundle: PathBuf, config: PathBuf, n: usize, seed: u64) -> Result<(), St
     Ok(())
 }
 
-fn score(bundle: PathBuf, config: PathBuf, params: PathBuf, start: &str, end: &str, fix: bool, out: Option<PathBuf>) -> Result<(), String> {
-    let b = Bundle::load(&bundle)?;
+fn score(
+    bundle: PathBuf,
+    config: PathBuf,
+    params: PathBuf,
+    start: &str,
+    end: &str,
+    fix: bool,
+    out: Option<PathBuf>,
+    cats: Option<PathBuf>,
+) -> Result<(), String> {
+    let mut b = Bundle::load(&bundle)?;
+    if let Some(p) = &cats {
+        b.keep_only(p)?;
+    }
     let cfg = read_config(&config)?;
     let objective = objective_from_run(cfg.get("run").ok_or("config has no [run]")?)?;
     let scorer = Scorer::with_window(objective, &b, b.step_of(start)?, b.step_of(end)?)?;
@@ -363,14 +381,14 @@ fn main() {
             pool(threads);
             replay(bundle, config, history, csv_emulation, tol).map(|ok| if !ok { std::process::exit(1) })
         }
-        Cmd::Calibrate { config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, threads } => {
+        Cmd::Calibrate { config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, threads, cats } => {
             pool(threads);
             cfe_calib::run::calibrate(cfe_calib::run::RunArgs {
-                config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block,
+                config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, cats,
             })
         }
-        Cmd::Score { bundle, config, params, start, end, fix_gw_init, out } => {
-            score(bundle, config, params, &start, &end, fix_gw_init, out)
+        Cmd::Score { bundle, config, params, start, end, fix_gw_init, out, cats } => {
+            score(bundle, config, params, &start, &end, fix_gw_init, out, cats)
         }
         Cmd::Bench { bundle, config, candidates, threads, seed } => {
             pool(threads);

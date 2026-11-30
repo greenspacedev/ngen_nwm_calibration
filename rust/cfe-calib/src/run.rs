@@ -39,6 +39,8 @@ pub struct RunArgs {
     pub resume: bool,
     pub fix_gw_init: bool,
     pub block: usize,
+    /// only these catchments of the bundle (CSV with cat_id, or one id per line)
+    pub cats: Option<PathBuf>,
 }
 
 /// Python `repr`-like float text (round-trips exactly; pandas reads it back to the same value);
@@ -114,7 +116,10 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     let n_iter = a.iterations.or(x("iterations").map(|v| v as usize)).ok_or("no iterations")?;
     let seed = a.seed.or(x("seed").map(|v| v as u64)).unwrap_or(1);
     let dds_r = x("dds_r").unwrap_or(0.2);
-    let b = Bundle::load(&a.bundle)?;
+    let mut b = Bundle::load(&a.bundle)?;
+    if let Some(p) = &a.cats {
+        b.keep_only(p)?;
+    }
     // the bundle must match the config: window, basin, Noah's fixed parameters
     let (k0, k1) = (b.step_of(s("score_start").ok_or("no score_start")?)?, b.step_of(s("score_end").ok_or("no score_end")?)?);
     if (k0, k1) != (b.k0, b.k1) {

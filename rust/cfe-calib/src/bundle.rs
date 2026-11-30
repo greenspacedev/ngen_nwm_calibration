@@ -135,6 +135,36 @@ impl Bundle {
     pub fn index_of(&self, id: &str) -> Option<usize> {
         self.catchments.iter().position(|c| c.id == id)
     }
+
+    /// Keep only the catchments listed in `path` (a CSV with a cat_id column, or one id per line),
+    /// in bundle order. Every listed id must be in the bundle. Results per catchment don't change:
+    /// catchments are independent and DDS streams are seeded by catchment id.
+    pub fn keep_only(&mut self, path: &Path) -> Result<(), String> {
+        let ids = read_ids(path)?;
+        let have: std::collections::HashSet<&str> = self.catchments.iter().map(|c| c.id.as_str()).collect();
+        if let Some(m) = ids.iter().find(|i| !have.contains(i.as_str())) {
+            return Err(format!("{}: {m} is not in the bundle", path.display()));
+        }
+        let want: std::collections::HashSet<String> = ids.into_iter().collect();
+        self.catchments.retain(|c| want.contains(&c.id));
+        if self.catchments.is_empty() {
+            return Err(format!("{}: no catchments", path.display()));
+        }
+        Ok(())
+    }
+}
+
+/// Catchment ids from a CSV with a cat_id column, or one id per line.
+pub fn read_ids(path: &Path) -> Result<Vec<String>, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut lines = text.lines().map(str::trim).filter(|l| !l.is_empty());
+    let first = lines.next().ok_or_else(|| format!("{}: empty", path.display()))?;
+    if first.contains(',') || first == "cat_id" {
+        let ci = first.split(',').position(|h| h == "cat_id").ok_or_else(|| format!("{}: no cat_id column", path.display()))?;
+        Ok(lines.map(|l| l.split(',').nth(ci).unwrap_or("").to_string()).collect())
+    } else {
+        Ok(std::iter::once(first).chain(lines).map(String::from).collect())
+    }
 }
 
 /// Seconds since 1970-01-01 for "YYYY-MM-DD[ HH[:MM[:SS]]]" (UTC, proleptic Gregorian).
