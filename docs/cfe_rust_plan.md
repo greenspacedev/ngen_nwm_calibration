@@ -280,11 +280,18 @@ and 8 blocks; a block's bundle is ~4 GB for a 5-year period.
             and keep rule on a sub-bundle cut from the block bundles. `calibrate` then runs per
             (block, class) with `cfe-calib --cats` on the class's kept parameters; classes without a
             gaged sample basin keep all parameters.
-- [ ] **Forcing prep: the long pole.** Time ngiab-prep on a VPU 06 shard first: USGS 03469000,
-      French Broad R near Newport TN, `--upstream` = 1,612 catchments (~11% of VPU 06):
-      `uvx --python 3.11 --from ngiab_data_preprocess==4.9.4 cli -i gage-03469000 -s -f -r --source aorc
-      --start 2016-10-01 --end 2021-10-01 -o vpu06_shard_03469000`. VPU 16 forcing is ~60 GB at
-      Provo's 1.7 MB per catchment.
+- [ ] **Forcing prep: the long pole.** Timed on a VPU 06 shard: USGS 03469000, French Broad R near
+      Newport TN, 1,612 catchments (~11% of VPU 06), ngiab-prep 4.9.4, AORC, one water year per run
+      (`runs/prep_timing/run_years.sh`, resumable by year; ngiab-prep can't resume mid-download).
+      - WY2017 on the laptop (2026-11-30): 455 s wall = subset 2 s + AORC download and clip 371 s +
+        zonal stats 32 s; peak RSS 3.6 GB. Output forcings.nc 565 MB per year (0.35 MB per
+        catchment-year). The raw gridded cache is 9.5 GB per year and is deleted after each year.
+      - Rough scaling, if download time scales with area: VPU 06 ≈ 8.8 × 6.2 min ≈ 55 min per year,
+        ~4.5 h for 5 years at the laptop's bandwidth; VPU 16 ≈ 2.4× more. Final forcing: ~25 GB
+        (06) and ~60 GB (16) for 5 years. The raw cache for a whole VPU-year (~80 GB for 06) won't fit
+        on the laptop: prep VPUs in shards × years, on the VM.
+      - WY2018–2021: running; then a 5-year shard folder (concatenate the years' forcings.nc,
+        realization with `-r`) gives the first partial-VPU run end to end.
 - [ ] **Stage 1 at VPU scale** stays on bmi-driver (calibrate.py, `noah_only`), per block; the
       stage-2 Noah pass then runs with its `best_params.csv` (`fixed_params`; `make_bundle.py` checks).
 - [x] **GW quirk check.** VPU 16 `.ini` files with `max_gw_storage > 0.2 m` would trigger the
