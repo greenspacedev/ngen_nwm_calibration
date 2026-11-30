@@ -41,8 +41,8 @@ def short_name(n: str) -> str:
         if i > 0:
             head = head[:i]
     head = head.title().replace("River", "R").replace("Creek", "Ck").replace(" C ", " Ck ").replace("Fork", "Fk").replace(" Rv", " R").replace(" Cr ", " Ck ")
-    if head.endswith(" C"):
-        head = head[:-2] + " Ck"
+    if head.endswith(" C") or head.endswith(" Cr"):
+        head = head.rsplit(" ", 1)[0] + " Ck"
     return f"{head} {state}".strip()
 
 
