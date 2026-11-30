@@ -1,12 +1,13 @@
 """Noah-only bmi-driver pass: the Noah series (QINSUR, EVAPOTRANS, SNEQV) that cfe-calib bundles need,
 without running CFE (docs/cfe_rust_plan.md, phase 4).
 
-The realization is the basin template with the CFE module (and SLOTH, which only feeds CFE) removed,
-Noah's QINSUR as the main output, lossless f64 output, and every model_param as a repr string (see
-make_golden.py). Noah parameters: the template's, overlaid with the config's fixed_params (the
-stage-1 best_params.csv; NoahOWP.* columns only, blanks keep the template value), exactly as
-calibrate.py passes them in stage 2. bmi-driver runs Noah over the whole period, so the series are
-the ones the coupled Noah+CFE run feeds CFE (checked with --check-against on the golden data).
+The realization is written the way stage 1 writes it (calibrate.py's noah_only and output_format =
+"f64", branch snow-speed): write_realization(modules=("NoahOWP",), output_format="f64") keeps only
+Noah (SLoTH and CFE consume Noah's outputs and don't feed back), with QINSUR as the main output and
+bmi-driver's lossless f64 output. Noah parameters: the template's, overlaid with the config's
+fixed_params (the stage-1 best_params.csv; NoahOWP.* columns only, blanks keep the template value),
+exactly as calibrate.py passes them in stage 2. The series are bit-identical to the ones the
+coupled Noah+CFE run feeds CFE (checked with --check-against on the golden data, six basins).
 
 Output (<out>/): <cat>.f64 + <cat>.json per catchment (bmi-driver's f64 format), realization.json,
 noah_pass.json (config, fixed_params, image, timing), bmi-driver.log. make_bundle.py reads it.
@@ -24,7 +25,6 @@ import argparse
 import copy
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -37,11 +37,10 @@ import pandas as pd
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from calibrate import ParamSpace, load_fixed, load_template, write_realization  # noqa: E402
-from make_golden import IMAGE, read_f64, stringify_params  # noqa: E402
+from calibrate import F64_DIR, NATIVE_ENGINE, ParamSpace, load_fixed, load_template, write_realization  # noqa: E402
+from make_golden import IMAGE, read_f64  # noqa: E402
 
 NOAH_VARS = ["QINSUR", "EVAPOTRANS", "SNEQV"]
-DROP = ("CFE", "SLOTH")
 
 
 def read_cats(path: Path) -> list:
@@ -50,19 +49,6 @@ def read_cats(path: Path) -> list:
     if lines and "," in lines[0] or lines[:1] == ["cat_id"]:
         return list(pd.read_csv(path, dtype=str)["cat_id"])
     return lines
-
-
-def noah_only(real: dict):
-    """Remove CFE and SLOTH from every formulation; Noah's QINSUR becomes the main output."""
-    forms = [real["global"]["formulations"][0]] + [c["formulations"][0] for c in real["catchments"].values()]
-    for f in forms:
-        p = f["params"]
-        p["modules"] = [m for m in p["modules"] if m["params"]["model_type_name"] not in DROP]
-        names = [m["params"]["model_type_name"] for m in p["modules"]]
-        if names != ["NoahOWP"]:
-            sys.exit(f"expected only NoahOWP after dropping {DROP}, got {names}")
-        p["main_output_variable"] = "QINSUR"
-        p["modules"][0]["params"]["main_output_variable"] = "QINSUR"
 
 
 def main():
@@ -75,6 +61,8 @@ def main():
     ap.add_argument("--check-against", type=Path,
                     help="a coupled f64 run folder (e.g. golden stage2/run): QINSUR, EVAPOTRANS, SNEQV must be bit-identical")
     args = ap.parse_args()
+    if NATIVE_ENGINE:
+        sys.exit("noah_pass.py runs bmi-driver in Docker only (CAL_NATIVE_ENGINE is set)")
 
     rc = tomllib.loads((REPO / args.config).read_text())["run"]
     basin = REPO / rc["basin"]
@@ -97,22 +85,19 @@ def main():
     out.mkdir(parents=True)
     rpath = out / "realization.json"
     write_realization(copy.deepcopy(template), cats, np.empty((len(cats), 0)), ParamSpace({}), rpath,
-                      output_variables=NOAH_VARS, fixed=fixed)
-    real = json.loads(rpath.read_text())
-    noah_only(real)
-    real["output_root"] = "outputs/noah_pass"
-    real["output_format"] = "f64"
-    stringify_params(real)
-    rpath.write_text(json.dumps(real, indent=1))
+                      output_variables=NOAH_VARS, fixed=fixed, modules=("NoahOWP",), output_format="f64")
+    mods = [m["params"]["model_type_name"] for m in json.loads(rpath.read_text())["global"]["formulations"][0]["params"]["modules"]]
+    if mods != ["NoahOWP"]:
+        sys.exit(f"expected a Noah-only realization, got modules {mods}")
 
     # bmi-driver sees the basin's config/ and forcings/ (read-only) at /ngen/ngen/data; the
-    # realization and the outputs live in <out>, mounted at outputs/noah_pass.
+    # realization and the outputs live in <out>, mounted at the realization's output_root.
     script = ("set -e; cd /ngen/ngen/data; "
-              f"bmi-driver /ngen/ngen/data --config outputs/noah_pass/realization.json -j {args.procs} --progress none")
+              f"bmi-driver /ngen/ngen/data --config {F64_DIR}/realization.json -j {args.procs} --progress none")
     b = basin.resolve()
     cmd = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
            "-v", f"{b / 'config'}:/ngen/ngen/data/config:ro", "-v", f"{b / 'forcings'}:/ngen/ngen/data/forcings:ro",
-           "-v", f"{out}:/ngen/ngen/data/outputs/noah_pass",
+           "-v", f"{out}:/ngen/ngen/data/{F64_DIR}",
            "--entrypoint", "bash", args.image, "-c", script]
     t0 = time.time()
     with open(out / "bmi-driver.log", "w") as lf:

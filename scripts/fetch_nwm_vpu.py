@@ -5,7 +5,7 @@ folders unchanged.
 
 Usage (repo root):
     PKGS="xarray,zarr>=3,s3fs,dask,netcdf4,pandas,geopandas,pyogrio,pyproj,scipy"
-    uv run --no-project --with "$PKGS" python scripts/fetch_nwm_vpu.py region  <region_dir> (--vpu 16 | --basin basins/<b>)
+    uv run --no-project --with "$PKGS" python scripts/fetch_nwm_vpu.py region  <region_dir> (--vpu 16 | --basin basins/<b> | --cats ids.csv)
         [--gpkg ~/.ngiab/hydrofabric/v2.2/conus_nextgen.gpkg] [--start 2016-10-01] [--end 2021-10-01]
     ... fetch_nwm_vpu.py pull-flow <region_dir> [--threads 32]      # CHRTOUT, resumable
     ... fetch_nwm_vpu.py pull-land <region_dir> [--threads 16]      # LDASOUT catchment means, resumable
@@ -115,14 +115,17 @@ def cmd_region(a):
                            con, params=[a.vpu])
         selector = {"vpu": a.vpu}
     else:
-        bg = next((Path(a.basin) / "config").glob("*_subset.gpkg"))
-        bcon = sqlite3.connect(bg)
-        ids = pd.read_sql("SELECT divide_id FROM divides", bcon).divide_id.tolist()
-        bcon.close()
+        if a.cats:  # a partial VPU (scripts/select_cats.py)
+            ids = pd.read_csv(a.cats, dtype=str)["cat_id"].tolist()
+        else:
+            bg = next((Path(a.basin) / "config").glob("*_subset.gpkg"))
+            bcon = sqlite3.connect(bg)
+            ids = pd.read_sql("SELECT divide_id FROM divides", bcon).divide_id.tolist()
+            bcon.close()
         divs = sql_in(con, "SELECT divide_id AS cat_id, areasqkm AS area_km2 FROM divides WHERE divide_id IN {ids}", ids)
         if len(divs) != len(ids):
             sys.exit(f"{len(ids) - len(divs)} of the basin's divides are not in {a.gpkg}")
-        selector = {"basin": str(a.basin)}
+        selector = {"cats": str(a.cats)} if a.cats else {"basin": str(a.basin)}
     divs = divs.sort_values("cat_id").reset_index(drop=True)
     cats = divs.cat_id.tolist()
 
@@ -398,6 +401,7 @@ def main():
     sel = r.add_mutually_exclusive_group(required=True)
     sel.add_argument("--vpu")
     sel.add_argument("--basin")
+    sel.add_argument("--cats", help="CSV with a cat_id column (scripts/select_cats.py)")
     r.add_argument("--gpkg", type=Path, default=GPKG)
     r.add_argument("--start", default="2016-10-01")
     r.add_argument("--end", default="2021-10-01")
