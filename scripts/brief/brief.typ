@@ -70,7 +70,9 @@ miss: the limit looks like the model's runoff response, not the calibration meth
 = Caveats
 
 The target is NWM, not observations. Two calibration years are short. Basin-scale scores are
-unrouted sums. Not scored: #f.excluded.map(e => e.basin + " (" + e.why + ")").join("; ").
+unrouted sums. Not scored: #f.excluded.map(e => e.basin + " (" + e.why + ")").join("; "). No USGS
+comparison where the model subset's area doesn't match the gage's drainage area (catchment results vs
+NWM are still valid): #f.no_usgs.join(", ").
 
 = Next
 

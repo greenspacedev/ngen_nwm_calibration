@@ -21,7 +21,9 @@ GROUP_OVERRIDE = {"10329500": "arid-like"}
 EPHEMERAL_ZERO_DAYS = 0.9
 # Subset area vs the gage's USGS drainage area (CAMELS area_gages2). Outside this band the NGIAB subset
 # doesn't drain to the gage as USGS defines it (2026-11-30: West Canyon UT 0.19, Corral Gulch CO 0.56),
-# so NWM-vs-USGS and model-vs-USGS comparisons are invalid. Tabled, left out of figures and medians.
+# so NWM-vs-USGS and model-vs-USGS comparisons are invalid: those columns are blanked. Catchment-level
+# comparisons vs NWM stay valid (NWM's target is per catchment via the crosswalk), so the basin stays in
+# the KGE-vs-NWM figures and medians. Only ephemeral gages are excluded outright.
 AREA_RATIO_OK = (0.8, 1.25)
 CLASS_SHORT = {"snow": "snow", "mixed snow/rain": "mixed", "rain": "rain", "flat/ag": "flat/ag",
                "arid (snowmelt)": "arid snowmelt", "arid-like": "arid-like", "arid (rain-fed)": "arid rain-fed"}
@@ -103,7 +105,9 @@ def basins(root: Path, sweep_csv: Path | None = None, exclude=()) -> pd.DataFram
         df["usgs_area_km2"] = df.gage.map(usgs_area)
         df["area_ratio"] = df.area_km2 / df.usgs_area_km2
         df["bad_subset"] = df.area_ratio.notna() & ~df.area_ratio.between(*AREA_RATIO_OK)
-        df["excluded"] = df.ephemeral | df.bad_subset
+        for c in ("usgs_valid_nwm", "usgs_valid_after", "usgs_calib_nwm", "usgs_calib_after"):
+            df.loc[df.bad_subset, c] = float("nan")
+        df["excluded"] = df.ephemeral
     if len(df):
         df["class_k"] = df["group"].map(lambda c: CLASS_ORDER.index(c) if c in CLASS_ORDER else 99)
         df = df.sort_values(["class_k", "basin"]).drop(columns="class_k").reset_index(drop=True)
