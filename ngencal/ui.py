@@ -43,14 +43,31 @@ def warn(msg: str):
 
 
 _progress_on = False
+_progress_last = 0.0
+_progress_t0 = None
+PROGRESS_EVERY = 10.0  # seconds between status-line updates
+
+
+def progress_reset():
+    """Call at the start of a step: restarts the elapsed clock and shows the next update at once."""
+    global _progress_last, _progress_t0
+    _progress_last, _progress_t0 = 0.0, time.time()
 
 
 def progress(msg: str):
-    """One self-overwriting status line (TTY only; not logged)."""
-    global _progress_on
+    """One self-overwriting status line (TTY only; not logged), at most every PROGRESS_EVERY s."""
+    global _progress_on, _progress_last
     if VERBOSE or not sys.stdout.isatty():
         return
-    sys.stdout.write("\r    " + msg[:100].ljust(100))
+    now = time.time()
+    if now - _progress_last < PROGRESS_EVERY:
+        return
+    _progress_last = now
+    import shutil
+    width = shutil.get_terminal_size((80, 20)).columns - 1
+    el = f"[{fmt_s(now - _progress_t0)}] " if _progress_t0 else ""
+    line = ("    " + el + " ".join(msg.split()))[:width]  # one row only: no wrapping, no tabs/CRs
+    sys.stdout.write("\r" + line.ljust(width))
     sys.stdout.flush()
     _progress_on = True
 
@@ -58,7 +75,9 @@ def progress(msg: str):
 def _clear_progress():
     global _progress_on
     if _progress_on:
-        sys.stdout.write("\r" + " " * 104 + "\r")
+        import shutil
+        width = shutil.get_terminal_size((80, 20)).columns - 1
+        sys.stdout.write("\r" + " " * width + "\r")
         sys.stdout.flush()
         _progress_on = False
 
