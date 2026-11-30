@@ -1,0 +1,35 @@
+# Run 3 (2026-11-26, Mac, Rust cfe-calib): target options and arid tests, 500 its, cold start.
+# Variant budget: option (b): budget-scaled NWM targets, per catchment.
+# Bundle: run3_budget_02450250 (ref: stage2_02450250); built by scripts/make_variant_bundles.py.
+# Base config: config/run1/iters500_s2_02450250.toml. Scored by scripts/eval_run3.py (distributed C CFE rerun on the native engine).
+
+[run]
+basin = "basins/gage-02450250_5yr"
+nwm_dir = "data/nwm/gage-02450250"
+target = "flow"
+score_start = "2017-10-01"
+score_end = "2019-09-30 23:00"
+iterations = 500
+seed = 2
+procs = 1
+engine = "bmi-driver"
+image = "awiciroh/ngiab"
+objective = "kge_et"
+et_weight = 1.0
+et_tolerance = 0.1
+dds_r = 0.2
+
+[params.CFE]
+b = [1.0, 15.0]                       # was [2, 15]
+satpsi = [0.01, 0.955]                # was [0.03, 0.955]
+satdk = [1e-7, 7.26e-4, "log"]
+maxsmc = [0.16, 0.70]                 # was [0.16, 0.59]
+refkdt = [0.1, 4.0]
+slope = [0.0, 1.0]
+max_gw_storage = [0.01, 0.25]
+expon = [1.0, 8.0]
+Cgw = [1.8e-6, 1.0e-2, "log"]         # was [1.8e-6, 1.8e-3]
+Klf = [0.0, 1.0]
+Kn = [0.0, 1.0]
+wltsmc = [0.010, 0.138]
+alpha_fc = [0.1, 0.5]

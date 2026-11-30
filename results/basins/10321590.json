@@ -1,0 +1,53 @@
+{
+ "gage": "10321590",
+ "catchments": 67,
+ "area_km2": 476.7,
+ "lakes": 0,
+ "outlet": "wb-2869198",
+ "flagged_targets": [
+  "cat-2869203",
+  "cat-2869204",
+  "cat-2869205",
+  "cat-2869206"
+ ],
+ "nwm_runoff_mm_yr_median": 19.0,
+ "screen_top10": [
+  "CFE.satdk",
+  "CFE.maxsmc",
+  "CFE.refkdt",
+  "CFE.wltsmc",
+  "CFE.b",
+  "CFE.satpsi",
+  "NoahOWP.SCAMAX",
+  "NoahOWP.HVT",
+  "CFE.alpha_fc",
+  "CFE.Cgw"
+ ],
+ "screen_minutes": 15.6,
+ "calib_minutes": 8.8,
+ "eval_minutes": 5.7,
+ "catchment_kge_median": {
+  "calibration_baseline": -5.793,
+  "calibration_calibrated": 0.261,
+  "validation_baseline": -24.151,
+  "validation_calibrated": -0.364
+ },
+ "outlet_kge": {
+  "calibration_baseline_vs_NWM": -4.703,
+  "calibration_baseline_vs_USGS": -2.66,
+  "calibration_calibrated_vs_NWM": 0.369,
+  "calibration_calibrated_vs_USGS": 0.085,
+  "calibration_NWM_vs_USGS": 0.514,
+  "validation_baseline_vs_NWM": -13.149,
+  "validation_baseline_vs_USGS": -27.428,
+  "validation_calibrated_vs_NWM": -0.214,
+  "validation_calibrated_vs_USGS": -2.014,
+  "validation_NWM_vs_USGS": -0.363
+ },
+ "routing_ceiling_kge": {
+  "calibration": 0.847,
+  "validation": 0.919
+ },
+ "routing_lag_h": 4,
+ "total_minutes": 38.7
+}

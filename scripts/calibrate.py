@@ -142,6 +142,46 @@ def kge_matrix(sim: np.ndarray, obs: np.ndarray) -> np.ndarray:
     return np.where(np.isfinite(k), k, -np.inf)
 
 
+FLOW_METRICS = ("kge", "logkge", "monthly_kge", "fdc_kge")
+
+
+def flow_score(sim: np.ndarray, obs: np.ndarray, idx: pd.DatetimeIndex, metric: str = "kge") -> np.ndarray:
+    """Flow skill per catchment column on KGE's scale. Alternatives to hourly KGE for basins where
+    flow is mostly near zero (arid; strategy doc open question 8) [P]:
+      logkge      KGE of log(Q + eps), eps = 1% of the catchment's mean target (Pushpalatha et
+                  al. 2012): weights low flows and recessions instead of the few storm peaks.
+      monthly_kge KGE of monthly mean flow: keeps volume and seasonal timing, forgives the
+                  hour-scale timing of rare storms.
+      fdc_kge     KGE of the sorted series (flow duration curve): volume and the distribution of
+                  flows including the zero-flow fraction, with no timing at all."""
+    if metric == "kge":
+        return kge_matrix(sim, obs)
+    if metric == "logkge":
+        eps = 0.01 * obs.mean(0)
+        return kge_matrix(np.log(sim + eps), np.log(obs + eps))
+    if metric == "monthly_kge":
+        month = idx.to_period("M")
+        s = pd.DataFrame(sim, index=month).groupby(level=0).mean().to_numpy()
+        o = pd.DataFrame(obs, index=month).groupby(level=0).mean().to_numpy()
+        return kge_matrix(s, o)
+    if metric == "fdc_kge":
+        return kge_matrix(np.sort(sim, axis=0), np.sort(obs, axis=0))
+    raise ValueError(f"flow_metric must be one of {FLOW_METRICS}, not {metric!r}")
+
+
+def usgs_volume_factor(usgs_csv: Path, obs: np.ndarray, idx: pd.DatetimeIndex) -> float:
+    """USGS outlet volume / NWM basin-total target volume over the hours in idx where USGS has data.
+    Multiplying every catchment's target by it keeps NWM's spatial pattern and timing but takes the
+    basin's water volume from the gauge (for basins where NWM itself is poor vs USGS) [P]. Routing
+    lag (hours) doesn't matter for a volume over years; channel losses between catchment and outlet
+    are folded into the factor."""
+    u = pd.read_csv(usgs_csv, index_col=0, parse_dates=True).iloc[:, 0].reindex(idx)
+    ok = u.notna().to_numpy()
+    if ok.mean() < 0.5:
+        sys.exit(f"{usgs_csv}: USGS covers only {ok.mean():.0%} of the scoring window")
+    return float(u.to_numpy()[ok].sum() / obs[ok].sum(1).sum())
+
+
 # ---------------------------------------------------------------- ngen setup
 def load_template(basin: Path):
     real = json.loads((basin / "config" / "realization.json").read_text())
@@ -158,6 +198,10 @@ _CFE_INI_KEYS = {
     "maxsmc": "soil_params.smcmax", "wltsmc": "soil_params.wltsmc", "slope": "soil_params.slop",
     "alpha_fc": "alpha_fc", "refkdt": "refkdt", "max_gw_storage": "max_gw_storage", "Cgw": "Cgw",
     "expon": "expon", "Klf": "K_lf", "Kn": "K_nash_subsurface",
+    # Xinanjiang partitioning (surface_water_partitioning_scheme=Xinanjiang); .ini key = BMI name
+    "a_Xinanjiang_inflection_point_parameter": "a_Xinanjiang_inflection_point_parameter",
+    "b_Xinanjiang_shape_parameter": "b_Xinanjiang_shape_parameter",
+    "x_Xinanjiang_shape_parameter": "x_Xinanjiang_shape_parameter",
 }
 
 
@@ -170,10 +214,36 @@ def _read_ini(path: Path) -> dict:
     return out
 
 
+# Native engine (no Docker), e.g. on macOS: CAL_NATIVE_ENGINE=<root> with <root>/bin/bmi-driver,
+# <root>/lib/lib{cfebmi,surfacebmi}.<so|dylib> and <root>/datasets/static/ (MPTABLE.TBL etc.,
+# copied from the image). The image's /dmod paths in realizations and Noah namelists are rewritten
+# to <root>. Only engine = "bmi-driver" is supported. Unset: everything runs in Docker as before.
+NATIVE_ENGINE = Path(os.environ["CAL_NATIVE_ENGINE"]) if os.environ.get("CAL_NATIVE_ENGINE") else None
+
+
+def _native_lib(name: str) -> str:
+    """/dmod/shared_libs/libX.so[.1.0.0] -> <root>/lib/libX.dylib (or .so off macOS)."""
+    stem = Path(name).name.split(".so")[0]
+    ext = ".dylib" if sys.platform == "darwin" else ".so"
+    return str(NATIVE_ENGINE / "lib" / (stem + ext))
+
+
+def localize_work(work: Path):
+    """Point the work folder's Noah namelists at the native engine's parameter tables."""
+    static = str(NATIVE_ENGINE / "datasets" / "static") + "/"
+    for f in (work / "config" / "cat_config" / "NOAH-OWP-M").glob("*.input"):
+        txt = f.read_text()
+        if "/dmod/datasets/static/" in txt:
+            f.write_text(txt.replace("/dmod/datasets/static/", static))
+
+
 def _noah_table_values(image: str, name: str) -> list:
     """One row of the MODIS block of the image's MPTABLE.TBL, e.g. HVT, indexed by vegtyp - 1."""
-    txt = subprocess.run(["docker", "run", "--rm", "--entrypoint", "cat", image,
-                          "/dmod/datasets/static/MPTABLE.TBL"], capture_output=True, text=True, check=True).stdout
+    if NATIVE_ENGINE:
+        txt = (NATIVE_ENGINE / "datasets" / "static" / "MPTABLE.TBL").read_text()
+    else:
+        txt = subprocess.run(["docker", "run", "--rm", "--entrypoint", "cat", image,
+                              "/dmod/datasets/static/MPTABLE.TBL"], capture_output=True, text=True, check=True).stdout
     modis = txt[txt.index("&modis_veg_parameters"):]
     for line in modis.splitlines():
         if line.strip().startswith(name) and "=" in line:
@@ -221,14 +291,18 @@ def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str)
 
 
 def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpace, path: Path,
-                      routing: bool = False, output_variables=("Q_OUT",), fixed: dict = None):
+                      routing: bool = False, output_variables=("Q_OUT",), fixed: dict = None,
+                      modules=None, output_format: str = "csv"):
     """Global block keeps the template; each catchment gets its own copy with its own model_params.
     Only Q_OUT is written by default to keep output small; any module's BMI outputs can be listed.
     fixed: {cat: {model: {name: value}}} set as constants (e.g. stage-1 Noah values in stage 2).
     routing=False (calibration): t-route removed and nexus output off, because calibration targets
     catchment output and catchments run in separate processes that would collide on nexus files.
     routing=True (evaluation, one process for all catchments): t-route kept and nexus output on,
-    since t-route reads the nexus files."""
+    since t-route reads the nexus files.
+    modules: keep only these model types (e.g. ("NoahOWP",) for stage 1: SWE doesn't depend on
+    SLoTH or CFE, which only consume Noah's outputs). None keeps the template's chain.
+    output_format "f64": bmi-driver's binary output in outputs/f64 (fork builds f64-*, not 24bd5b8)."""
     real = copy.deepcopy(template)
     if not routing:
         real.pop("routing", None)
@@ -236,12 +310,23 @@ def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpac
     real["output"] = {"root": "./outputs/ngen/", "catchment": {"enable": True}, "nexus": {"enable": routing}}
     glob_form = real["global"]["formulations"][0]
     glob_form["params"]["output_variables"] = list(output_variables)
+    if modules is not None:
+        glob_form["params"]["modules"] = [m for m in glob_form["params"]["modules"]
+                                          if m["params"]["model_type_name"] in modules]
+        glob_form["params"]["main_output_variable"] = output_variables[0]
+    if output_format == "f64":
+        real["output_format"], real["output_root"] = "f64", F64_DIR
     forcing = real["global"]["forcing"]
     # ngen bug (CIROH-UA/ngen aebd1ee, still on ngiab head 2026-11-03): with enable_cache=false the
     # NetCDF provider reads row = the catchment's *internal* index once a process holds a subset of
     # the file's catchments, i.e. most catchments get another catchment's forcing. The cached path
     # reads the right rows (verified bit-identical to a single-row forcing file).
     forcing["enable_cache"] = True
+    if NATIVE_ENGINE:
+        for mod in glob_form["params"]["modules"]:
+            lib = mod["params"].get("library_file", "")
+            if lib.startswith("/dmod/shared_libs/"):
+                mod["params"]["library_file"] = _native_lib(lib)
     real["catchments"] = {}
     for i, cat in enumerate(cats):
         form = copy.deepcopy(glob_form)
@@ -312,6 +397,13 @@ def run_bmi_driver(work: Path, image: str, procs: int, log_file: Path) -> float:
     for f in (work / "outputs" / "bmi-driver").glob("*.csv"):
         f.unlink()
     t0 = time.time()
+    if NATIVE_ENGINE:
+        with open(log_file, "w") as lf:
+            rc = subprocess.run([str(NATIVE_ENGINE / "bin" / "bmi-driver"), ".", "-j", str(procs), "--progress", "none"],
+                                cwd=work, stdout=lf, stderr=subprocess.STDOUT).returncode
+        if rc != 0:
+            raise RuntimeError(f"bmi-driver (native) failed (exit {rc}); see {log_file}")
+        return time.time() - t0
     cmd = ["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
            "-v", f"{work}:/ngen/ngen/data", "--entrypoint", "bash", image, "-c",
            f"cd /ngen/ngen/data && bmi-driver /ngen/ngen/data -j {procs} --progress none"]
@@ -351,10 +443,12 @@ def read_sim(work: Path, cats, area: pd.Series, idx: pd.DatetimeIndex, missing_o
     return np.column_stack(cols)
 
 
-def load_target(nwm_dir: Path, cats, idx: pd.DatetimeIndex) -> np.ndarray:
+def load_target(nwm_dir: Path, cats, idx: pd.DatetimeIndex, components=("qSfcLatRunoff", "qBucket")) -> np.ndarray:
+    """NWM target per catchment (m3/s): the sum of `components` over the catchment's NWM reaches.
+    Default is the calibration target (surface + bucket); one component alone gives that part."""
     xw = pd.read_csv(nwm_dir / "crosswalk.csv")
     ds = xr.open_dataset(next(nwm_dir.glob("nwm_chrtout_*.nc")))
-    inflow = (ds["qSfcLatRunoff"] + ds["qBucket"]).to_pandas()
+    inflow = sum(ds[c] for c in components).to_pandas()
     inflow = inflow.loc[:, ~inflow.columns.duplicated()]  # files fetched before ids were de-duplicated
     # crosswalk weights split an NWM reach shared by several flowpaths (see fetch_nwm.py);
     # older crosswalks without the column count every reach once
@@ -372,14 +466,28 @@ def load_target(nwm_dir: Path, cats, idx: pd.DatetimeIndex) -> np.ndarray:
     return per_cat.reindex(index=idx, columns=cats).to_numpy()
 
 
-def read_var(work: Path, cats, var: str, idx: pd.DatetimeIndex, engine: str = "ngen") -> np.ndarray:
+def read_var(work: Path, cats, var: str, idx: pd.DatetimeIndex, engine: str = "ngen",
+             output_format: str = "csv") -> np.ndarray:
     """Raw catchment output of one BMI variable, (time, n_cat), reindexed to idx."""
+    if output_format == "f64":
+        return np.column_stack([read_f64(work / F64_DIR, cat, var).reindex(idx).to_numpy() for cat in cats])
     out_dir = work / "outputs" / ("bmi-driver" if engine == "bmi-driver" else "ngen")
     cols = []
     for cat in cats:
         d = pd.read_csv(out_dir / f"{cat}.csv", usecols=["Time", var], parse_dates=["Time"])
         cols.append(d.set_index("Time")[var].reindex(idx).to_numpy())
     return np.column_stack(cols)
+
+
+F64_DIR = "outputs/f64"
+
+
+def read_f64(folder: Path, cat: str, var: str) -> pd.Series:
+    """One variable from bmi-driver's f64 output (<cat>.f64 + <cat>.json); exact, no CSV rounding."""
+    meta = json.loads((folder / f"{cat}.json").read_text())
+    a = np.fromfile(folder / f"{cat}.f64", dtype="<f8").reshape(len(meta["columns"]), meta["n_steps"])
+    idx = pd.to_datetime(meta["start_epoch"] + 3600 * np.arange(meta["n_steps"]), unit="s")
+    return pd.Series(a[meta["columns"].index(var)], index=idx)
 
 
 def load_land(nwm_dir: Path, cats) -> xr.Dataset:
@@ -411,6 +519,25 @@ def kge_et(kge: np.ndarray, et_ratio: np.ndarray, weight: float, tolerance: floa
     return np.where(np.isfinite(f), f, -np.inf)
 
 
+CFE_SLOW = ("NASH_LATERAL_RUNOFF", "DEEP_GW_TO_CHANNEL_FLUX")  # CFE subsurface outflow (m per step)
+CFE_FAST = "GIUH_RUNOFF"                                       # CFE direct runoff after GIUH
+
+
+def component_score(flow_kge: np.ndarray, slow_sim: np.ndarray, slow_obs: np.ndarray, fast_share_sim: np.ndarray,
+                    fast_share_obs: np.ndarray, w_slow: float, w_share: float) -> tuple:
+    """Run 7 component objective [P], on KGE's scale:
+        1 - sqrt((1 - KGE_total)^2 + w_slow (1 - KGE_slow)^2 + w_share e_share^2)
+    KGE_slow: CFE subsurface outflow (Nash lateral + deep GW) vs NWM qBucket, which carries most of
+    NWM's flow in snowmelt-arid basins. e_share: |CFE direct-runoff share - NWM qSfcLatRunoff share|
+    of window volume (a share, not a KGE: NWM's surface part is near zero in many catchments).
+    Returns (score, KGE_slow, e_share)."""
+    k_slow = kge_matrix(slow_sim, slow_obs)
+    e_share = np.abs(fast_share_sim - fast_share_obs)
+    with np.errstate(invalid="ignore"):
+        f = 1 - np.sqrt((1 - flow_kge) ** 2 + w_slow * (1 - k_slow) ** 2 + w_share * e_share ** 2)
+    return np.where(np.isfinite(f), f, -np.inf), k_slow, e_share
+
+
 def load_fixed(path: Path, cats, skip_columns) -> dict:
     """{cat: {model: {name: value}}} from a best_params.csv, leaving out columns being calibrated."""
     bp = pd.read_csv(path).set_index("cat_id")
@@ -436,6 +563,7 @@ def main():
     ap.add_argument("--name", help="run folder name under runs/ (default: config stem + timestamp)")
     ap.add_argument("--iterations", type=int, help="override [run].iterations")
     ap.add_argument("--resume", action="store_true", help="continue runs/<name> from state.npz")
+    ap.add_argument("--out-root", help="folder that holds the run folder (default: the repo's runs/)")
     args = ap.parse_args()
 
     cfg_path = Path(args.config).resolve()
@@ -443,7 +571,7 @@ def main():
     rc = cfg["run"]
     n_iter = args.iterations if args.iterations is not None else rc["iterations"]
     name = args.name or f"{cfg_path.stem}_{time.strftime('%Y%m%d-%H%M')}"
-    run_dir = ROOT / "runs" / name
+    run_dir = (Path(args.out_root).resolve() if args.out_root else ROOT / "runs") / name
     work = run_dir / "ngiab"
     basin = ROOT / rc["basin"]
 
@@ -464,6 +592,13 @@ def main():
     fixed = load_fixed(ROOT / rc["fixed_params"], cats, space.columns()) if "fixed_params" in rc else None
     target = rc.get("target", "flow")
     objective = rc.get("objective", "kge")
+    # flow skill used inside the objective (kge or kge_et); see flow_score(). Default: hourly KGE.
+    flow_metric = rc.get("flow_metric", "kge")
+    if flow_metric not in FLOW_METRICS:
+        sys.exit(f"flow_metric must be one of {FLOW_METRICS}, not {flow_metric!r}")
+    if flow_metric != "kge" and target != "flow":
+        sys.exit("flow_metric applies to target = \"flow\" only")
+    vol_factor = 1.0
     # et_scope "cfe" scores CFE ACTUAL_ET alone (stages 2-2c); "total" adds what Noah removes before
     # CFE sees the water (canopy evaporation, sublimation): P - QINSUR - dSWE + CFE ET, which is
     # what NWM's ET counts (found in stage 2c: CFE-only ET hid ~61 mm/yr at Greenbrier).
@@ -472,6 +607,13 @@ def main():
         sys.exit(f"et_scope must be 'cfe' or 'total', not {et_scope!r}")
     et_vars = ["ACTUAL_ET"] + (["QINSUR", "SNEQV"] if et_scope == "total" else [])
     out_vars = {"flow": ["Q_OUT"] + (et_vars if objective == "kge_et" else []), "swe": ["SNEQV"]}[target]
+    # run 7 component objective (component_score): on when component_weight > 0 or share_weight > 0
+    w_slow, w_share = float(rc.get("component_weight", 0.0)), float(rc.get("share_weight", 0.0))
+    use_components = target == "flow" and (w_slow > 0 or w_share > 0)
+    if use_components:
+        if flow_metric != "kge":
+            sys.exit("component objective uses hourly KGE (flow_metric = \"kge\")")
+        out_vars = out_vars + [CFE_FAST, *CFE_SLOW]
     # Don't simulate past the scoring window: the model runs forward in time, so years after
     # score_end can't change the score. With WY2020-21 held out this cuts each iteration ~36%
     # (profiling experiment E). Evaluation (evaluate.py) uses the template's full period.
@@ -490,6 +632,8 @@ def main():
             sys.exit(f"{run_dir} exists; use --resume or a different --name")
         run_dir.mkdir(parents=True)
         shutil.copytree(basin, work, ignore=shutil.ignore_patterns("raw_gridded_data.nc"))
+        if NATIVE_ENGINE:
+            localize_work(work)
         for sub in ("ngen", "troute", "bmi-driver"):
             d = work / "outputs" / sub
             d.mkdir(parents=True, exist_ok=True)
@@ -500,6 +644,19 @@ def main():
         best_u, best_v, best_f, start_it = None, None, None, 0
 
     engine = rc.get("engine", "ngen")
+    if NATIVE_ENGINE and engine != "bmi-driver":
+        sys.exit("CAL_NATIVE_ENGINE supports engine = \"bmi-driver\" only (ngen needs the Docker image)")
+    # Stage-1 speedups (2026-11-30, timed on the Mac at Black River): SWE runs only need Noah
+    # (SLoTH and CFE add ~10% per launch and don't feed back), and f64 output skips CSV
+    # formatting/parsing (~8%). Both opt-in; ngencal turns them on.
+    model_modules = ("NoahOWP",) if (target == "swe" and rc.get("noah_only", False)) else None
+    out_fmt = rc.get("output_format", "csv")
+    if out_fmt not in ("csv", "f64"):
+        sys.exit(f"output_format must be 'csv' or 'f64', not {out_fmt!r}")
+    if out_fmt == "f64" and (engine != "bmi-driver" or target != "swe"):
+        sys.exit("output_format = \"f64\" supports engine = \"bmi-driver\", target = \"swe\" only")
+    if out_fmt == "f64":
+        (work / F64_DIR).mkdir(parents=True, exist_ok=True)
     if target == "swe":
         # NWM land output is 3-hourly: score Noah's hourly SWE at NWM's valid times
         land = load_land(ROOT / rc["nwm_dir"], cats).sel(time=slice(rc["score_start"], rc["score_end"]))
@@ -508,6 +665,14 @@ def main():
     else:
         idx = pd.date_range(rc["score_start"], rc["score_end"], freq="h")
         obs = load_target(ROOT / rc["nwm_dir"], cats, idx)
+        if "target_scale_usgs" in rc:
+            vol_factor = usgs_volume_factor(ROOT / rc["target_scale_usgs"], obs, idx)
+            obs = obs * vol_factor
+        if use_components:
+            if vol_factor != 1.0:
+                sys.exit("component objective doesn't support target_scale_usgs")
+            obs_slow = load_target(ROOT / rc["nwm_dir"], cats, idx, components=("qBucket",))
+            obs_fast_share = np.nansum(obs - obs_slow, 0) / np.nansum(obs, 0)
         if objective == "kge_et":
             land = load_land(ROOT / rc["nwm_dir"], cats)
             et_win = land["ET_3h"].sel(time=slice(idx[0] + pd.Timedelta("1s"), idx[-1]))
@@ -523,6 +688,8 @@ def main():
     say = lambda s: (print(s, flush=True), log.write(s + "\n"), log.flush())
     say(f"== {name} [{rc.get('engine', 'ngen')}]: {len(cats)} catchments, {len(space.names)} params, iterations {start_it}..{n_iter}, "
         f"score {rc['score_start']} to {rc['score_end']}")
+    if flow_metric != "kge" or vol_factor != 1.0:
+        say(f"   flow metric {flow_metric}; target volume factor {vol_factor:.4f}")
 
     for it in range(start_it, n_iter + 1):
         if it == 0:
@@ -542,21 +709,31 @@ def main():
             cand = space.from_unit(cand_u)
 
         write_realization(template, cats, cand, space, work / "config" / "realization.json",
-                          output_variables=out_vars, fixed=fixed)
+                          output_variables=out_vars, fixed=fixed, modules=model_modules, output_format=out_fmt)
         t_run = run_model(work, rc, cats, run_dir / "ngen_last.log")
         t0 = time.time()
         extra = {}
         if target == "swe":
-            sim = read_var(work, cats, "SNEQV", idx, engine)
+            sim = read_var(work, cats, "SNEQV", idx, engine, out_fmt)
         else:
             sim = read_sim(work, cats, area, idx, engine=engine)
         if np.isnan(sim).any():
             raise RuntimeError(f"iteration {it}: simulated series has gaps (missing timesteps or catchments)")
-        f = kge_matrix(sim, obs)
+        f = flow_score(sim, obs, idx, flow_metric)
+        flow_only = f
+        if use_components:
+            m3s = (area[cats].to_numpy() * 1e6 / 3600.0)[None, :]  # m per hourly step -> m3/s
+            slow = sum(read_var(work, cats, v, idx, engine) for v in CFE_SLOW) * m3s
+            fast = read_var(work, cats, CFE_FAST, idx, engine) * m3s
+            with np.errstate(invalid="ignore", divide="ignore"):
+                fast_share = fast.sum(0) / (fast.sum(0) + slow.sum(0))
+            f, k_slow, e_share = component_score(f, slow, obs_slow, np.nan_to_num(fast_share), obs_fast_share,
+                                                 w_slow, w_share)
+            extra = {"slow_kge": k_slow, "fast_share": fast_share}
         if objective == "kge_et":
             # CFE ACTUAL_ET is metres per (hourly) step; sum the steps ending in the window
             et_sim = read_var(work, cats, "ACTUAL_ET", idx[1:], engine).sum(0) * 1000.0
-            extra = {"flow_kge": f}
+            extra = {"flow_kge": flow_only, **extra}
             if et_scope == "total":
                 # Noah QINSUR is m/s (hourly steps); SNEQV is mm. Same steps as ACTUAL_ET.
                 qinsur = read_var(work, cats, "QINSUR", idx[1:], engine).sum(0) * 3600 * 1000.0

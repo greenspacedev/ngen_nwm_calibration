@@ -1,0 +1,8 @@
+{
+ "gage": "10329500",
+ "catchments": 56,
+ "area_km2": 418.8,
+ "outlet": "wb-2868030",
+ "lakes": 0,
+ "note": "run 7 setup (setup_arid_basin.sh)"
+}
