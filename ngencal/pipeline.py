@@ -90,6 +90,8 @@ def run_steps(run: Run, steps: list, selected: list, force: set) -> dict:
             times[name] = st.get("seconds", 0.0)
             continue
         ui.detail(f"{name}: starting")
+        ui.progress_reset()
+        ui.progress(f"{name}: starting")
         t0 = time.time()
         try:
             status, summary, info = fn(run)
