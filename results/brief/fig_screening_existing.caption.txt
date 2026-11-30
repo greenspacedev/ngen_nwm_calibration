@@ -1,0 +1,1 @@
+Morris screening (8 trajectories x 4 levels per catchment), hourly KGE vs NWM inflow, WY2018-21; numbers are ranks among the 13 CFE parameters. Classes from NWM water balance and snow (ngencal classify). Noah parameters, screened alongside, reach at most 30% of the top CFE parameter (SCAMAX at Provo); the snow ones are calibrated in stage 1 against NWM SWE.
