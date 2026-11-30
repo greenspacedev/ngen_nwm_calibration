@@ -1,0 +1,103 @@
+"""Collect ngencal run results into one table for the brief's figures and tables.
+
+A results folder holds copies of ngencal run folders (sync_sweep.sh): <root>/<run>/{state.json,
+classify.json, eval.json, eval_per_catchment.csv, best_params.csv, screen/...} and
+<root>/_targets/<gage>/target_check.csv (the QA flag behind the medians).
+
+    basins(root)      one row per basin (T1 and per-basin dots)
+    catchments(root)  one row per catchment x variant x window, with the QA flag
+"""
+
+import json
+from pathlib import Path
+
+import pandas as pd
+
+CLASS_ORDER = ["snow", "mixed snow/rain", "rain", "flat/ag", "arid (snowmelt)", "arid-like", "arid (rain-fed)"]
+# Display groups that override the classifier for the brief (the class column keeps the classifier's label).
+# Martin Ck: NWM runoff is 17% of P (classifier: mixed), but NWM's inflow there is 91% bucket and it
+# fails calibration exactly like Susie Ck (results/arid_mechanism/summary.md section 3). Will, 2026-11-30.
+GROUP_OVERRIDE = {"10329500": "arid-like"}
+CLASS_SHORT = {"snow": "snow", "mixed snow/rain": "mixed", "rain": "rain", "flat/ag": "flat/ag",
+               "arid (snowmelt)": "arid snowmelt", "arid-like": "arid-like", "arid (rain-fed)": "arid rain-fed"}
+NAMES = {"02450250": "Sipsey Fk AL", "03180500": "Greenbrier WV", "04296000": "Black R VT",
+         "05592050": "Robinson Ck IL", "10154200": "Provo R UT", "12020000": "Chehalis WA",
+         "10321590": "Susie Ck NV", "10329500": "Martin Ck NV", "09512280": "Cave Ck AZ"}
+ORIGINAL_TEST = set(NAMES)
+
+
+def short_name(n: str) -> str:
+    """'LITTLE RIVER NEAR MARYVILLE, TN' -> 'Little River TN'."""
+    n = n.replace(".", "")
+    state = n.rsplit(",", 1)[-1].strip().split()[0][:2].upper() if "," in n else ""
+    head = n
+    for sep in (" NEAR ", " NR ", " AT ", " AB ", " ABV ", " BLW ", " BL ", " BELOW ", " ABOVE "):
+        i = head.upper().find(sep)
+        if i > 0:
+            head = head[:i]
+    head = head.title().replace("River", "R").replace("Creek", "Ck").replace(" C ", " Ck ").replace("Fork", "Fk")
+    if head.endswith(" C"):
+        head = head[:-2] + " Ck"
+    return f"{head} {state}".strip()
+
+
+def names(sweep_csv: Path | None) -> dict:
+    out = dict(NAMES)
+    if sweep_csv and Path(sweep_csv).exists():
+        n = pd.read_csv(sweep_csv, dtype={"gauge_id": str})
+        for g, nm in zip(n.gauge_id, n.gauge_name):
+            out.setdefault(g, short_name(nm))
+    return out
+
+
+def run_dirs(root: Path, exclude=()):
+    for d in sorted(Path(root).glob("sweep-*")):
+        st = json.loads((d / "state.json").read_text())
+        if st["steps"].get("evaluate", {}).get("status") != "done":
+            continue  # unfinished run
+        if st["gage"] in exclude:
+            continue
+        yield d, st
+
+
+def basins(root: Path, sweep_csv: Path | None = None, exclude=()) -> pd.DataFrame:
+    nm = names(sweep_csv)
+    rows = []
+    for d, st in run_dirs(root, exclude):
+        g = st["gage"]
+        c = json.loads((d / "classify.json").read_text())
+        e = json.loads((d / "eval.json").read_text())
+        k = e["catchment_kge_median"]
+        rows.append({
+            "gage": g, "basin": nm.get(g, g), "class": c["class"], "group": GROUP_OVERRIDE.get(g, c["class"]), "origin": "test basin" if g in ORIGINAL_TEST else "CAMELS",
+            "catchments": c["catchments"], "area_km2": c["area_km2"], "scored": e["catchments_scored"],
+            "runoff_ratio": c["runoff_ratio"], "peak_swe_mm": c["nwm_peak_swe_mm"],
+            "kge_calib_before": k["calib_baseline"], "kge_calib_after": k["calib_calibrated"],
+            "kge_valid_before": k["valid_baseline"], "kge_valid_after": k["valid_calibrated"],
+            "et_ratio_valid": e.get("et_ratio_valid_median"),
+            "usgs_valid_nwm": e.get("usgs_daily_kge_valid", {}).get("nwm"),
+            "usgs_valid_after": e.get("usgs_daily_kge_valid", {}).get("calibrated"),
+            "usgs_calib_nwm": e.get("usgs_daily_kge_calib", {}).get("nwm"),
+            "usgs_calib_after": e.get("usgs_daily_kge_calib", {}).get("calibrated"),
+            "usgs_coverage_valid": e.get("usgs_coverage_valid"),
+            "screen_selected": len(st["steps"].get("screen", {}).get("selected", [])),
+        })
+    df = pd.DataFrame(rows)
+    if len(df):
+        df["class_k"] = df["group"].map(lambda c: CLASS_ORDER.index(c) if c in CLASS_ORDER else 99)
+        df = df.sort_values(["class_k", "basin"]).drop(columns="class_k").reset_index(drop=True)
+    return df
+
+
+def catchments(root: Path, exclude=()) -> pd.DataFrame:
+    out = []
+    for d, st in run_dirs(root, exclude):
+        g = st["gage"]
+        p = pd.read_csv(d / "eval_per_catchment.csv")
+        tc = pd.read_csv(Path(root) / "_targets" / g / "target_check.csv").set_index("divide_id")["flag"]
+        p["flag"] = p.cat_id.map(tc).fillna(True).astype(bool)
+        p["gage"] = g
+        p["class"] = json.loads((d / "classify.json").read_text())["class"]
+        p["group"] = GROUP_OVERRIDE.get(g, p["class"].iat[0] if len(p) else None)
+        out.append(p)
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
