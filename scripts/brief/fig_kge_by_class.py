@@ -58,12 +58,15 @@ def main():
 
     df = basins(Path(a.root), a.sweep_csv, set(a.exclude))
     df.to_csv(a.out + ".csv", index=False)
-    eph = df[df.ephemeral]
-    df = df[~df.ephemeral].reset_index(drop=True)
+    eph, bad = df[df.ephemeral], df[df.bad_subset & ~df.ephemeral]
+    df = df[~df.excluded].reset_index(drop=True)
+    notes = []
     if len(eph):
-        Path(a.out + ".caption.txt").write_text(
-            "Not shown (ephemeral gage, dry on >= 90% of days, KGE undefined): " +
-            ", ".join(f"{b} ({g})" for b, g in zip(eph.basin, eph.group)) + "\n")
+        notes.append("ephemeral gage (dry on >= 90% of days, KGE undefined): " + ", ".join(eph.basin))
+    if len(bad):
+        notes.append("subset area doesn't match the gage's drainage area: " +
+                     ", ".join(f"{b} ({r:.2f}x)" for b, r in zip(bad.basin, bad.area_ratio)))
+    Path(a.out + ".caption.txt").write_text(("Not shown: " + "; ".join(notes) + "\n") if notes else "")
     # x positions: basins in class order, a gap between classes
     xs, x, groups = [], 0.0, []
     for c, grp in df.groupby("group", sort=False):

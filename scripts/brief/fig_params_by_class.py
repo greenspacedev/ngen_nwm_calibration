@@ -58,7 +58,7 @@ def main():
     R = ranges()
 
     b = basins(root, a.sweep_csv, set(a.exclude)).set_index("gage")
-    b = b[~b.ephemeral]
+    b = b[~b.excluded]
     rows = []
     for d, st in run_dirs(root, set(a.exclude)):
         g = st["gage"]

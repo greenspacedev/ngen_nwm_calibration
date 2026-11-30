@@ -64,13 +64,15 @@ def main():
         "USGS daily: calibrated": b.usgs_valid_after.map(kge_txt),
         "ET / NWM": b.et_ratio_valid.map(f2),
         "Params kept": b.screen_selected.astype(str),
+        "Subset / USGS area": b.area_ratio.map(lambda x: "" if np.isnan(x) else f"{x:.2f}"),
         "Note": np.where(b.ephemeral, "ephemeral gage: KGE undefined",
-                         np.where(b.group != b["class"], "classifier: " + b["class"], "")),
+                         np.where(b.bad_subset, "subset area mismatch: excluded",
+                                  np.where(b.group != b["class"], "classifier: " + b["class"], ""))),
     })
     t.to_csv(a.out + "_basins.csv", index=False)
     Path(a.out + "_basins.md").write_text(md(t))
 
-    ok = b[~b.ephemeral]
+    ok = b[~b.excluded]
     rows = []
     for g, grp in ok.groupby("group", sort=False):
         rows.append({
@@ -82,9 +84,10 @@ def main():
             "Calibrated vs USGS daily, median": kge_txt(grp.usgs_valid_after.median()),
         })
     c = pd.DataFrame(rows)
-    eph = b[b.ephemeral]
+    eph = b[b.excluded]
     c.to_csv(a.out + "_classes.csv", index=False)
-    note = ("" if eph.empty else "\nNot in medians (ephemeral gage): " + ", ".join(eph.basin) + "\n")
+    note = ("" if eph.empty else "\nNot in medians (ephemeral gage or subset area mismatch): " +
+            ", ".join(eph.basin) + "\n")
     Path(a.out + "_classes.md").write_text(md(c) + note)
     print(md(c) + note)
 
