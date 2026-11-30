@@ -14,6 +14,8 @@ made from the run's saved Noah outputs. Every water year is then scored on its o
 
 usage: python scripts/year_configs.py --runs ~/cal/ngencal/workspace/runs --gages 10321590 06853800 ...
            --out ~/cal/yearcfg --cfe-calib <binary> --threads 4
+       [--configs y1819=2018-2019 y1820=2018-2020 ...]   explicit windows instead of dry/wet/mixed/std
+       [--split dev --split-file split.csv]              instead of --gages: every finished run on that side
 Writes <out>/<gage>/<config>/{config.toml, bundle/, seed1/, score_WY<y>.csv} and <out>/results.csv:
 one row per gage, config and water year: role (calib/blind), NWM volume rank, median flow KGE vs NWM
 over QA-passing catchments.
@@ -77,7 +79,10 @@ def run(cmd, log: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", required=True)
-    ap.add_argument("--gages", nargs="+", required=True)
+    ap.add_argument("--gages", nargs="+", default=[])
+    ap.add_argument("--configs", nargs="*", default=[], help="NAME=Y0-Y1 calibration windows (water years)")
+    ap.add_argument("--split", choices=["dev", "confirm"])
+    ap.add_argument("--split-file")
     ap.add_argument("--out", required=True)
     ap.add_argument("--cfe-calib", required=True)
     ap.add_argument("--threads", type=int, default=4)
@@ -86,7 +91,16 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     res_f = out / "results.csv"
     done = set(pd.read_csv(res_f, dtype={"gage": str}).gage) if res_f.exists() else set()
-    for g in a.gages:
+    gages = list(a.gages)
+    if a.split:
+        sp = pd.read_csv(a.split_file, dtype=str)
+        gages += [g for g in sp[sp.split == a.split].gage if g not in gages]
+    explicit = {}
+    for c in a.configs:
+        name, yy = c.split("=")
+        y0, y1 = map(int, yy.split("-"))
+        explicit[name] = list(range(y0, y1 + 1))
+    for g in gages:
         rd = Path(a.runs).expanduser() / f"sweep-{g}"
         if g in done:
             continue
@@ -99,7 +113,7 @@ def main():
         rank = {y: i + 1 for i, y in enumerate(sorted(YEARS, key=lambda y: vol[y]))}  # 1 = driest
         tc = pd.read_csv(Path(base["run"]["nwm_dir"]) / "target_check.csv").set_index("divide_id")["flag"]
         rows = []
-        for name, cal in configs(vol).items():
+        for name, cal in (explicit or configs(vol)).items():
             cd = out / g / name
             cd.mkdir(parents=True, exist_ok=True)
             log = cd / "log.txt"
