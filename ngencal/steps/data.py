@@ -18,25 +18,33 @@ def prep(run: Run):
     b = run.basin
     if (b / "config" / "realization.json").exists() and (b / "forcings" / "forcings.nc").exists():
         return "done", f"reused {b.name}", {}
-    if b.exists():
-        raise SystemExit(f"{b} exists but is incomplete; remove it and rerun")
+    # ngiab-prep builds in basins/.partial/<name> (same folder name, so its file names are right);
+    # the folder moves into place only when complete. Leftovers of an interrupted prep are removed.
+    tmp = b.parent / ".partial" / b.name
+    for stale in (tmp, b):
+        if stale.exists():
+            ui.info(f"  prep: removing an incomplete basin folder from an interrupted prep: {stale}")
+            shutil.rmtree(stale)
+    tmp.parent.mkdir(exist_ok=True)
     if run.prep_from:
         src = run.prep_from.expanduser().resolve()
         if not (src / "config" / "realization.json").exists():
             raise SystemExit(f"--prep-from {src}: not an NGIAB folder (no config/realization.json)")
-        shutil.copytree(src, b, ignore=shutil.ignore_patterns("raw_gridded_data.nc"))
+        shutil.copytree(src, tmp, ignore=shutil.ignore_patterns("raw_gridded_data.nc"))
+        tmp.rename(b)
         return "done", f"copied from {src}", {}
     p = run.method["period"]
     cmd = prep_command(run.method["prep"]["ngiab_version"]) + [
         "-i", f"gage-{run.gid}", "-s", "-f", "-r", "--source", run.method["prep"]["source"],
-        "--start", p["start"], "--end", p["end"], "-o", str(b)]
+        "--start", p["start"], "--end", p["end"], "-o", str(tmp)]
     # first use on a machine asks where outputs go and whether to download the hydrofabric: yes to both
     sh(cmd, run.dir / "logs" / "prep.log", stdin="y\ny\ny\n", progress_prefix="prep")
-    if not (b / "forcings" / "forcings.nc").exists():
-        raise RuntimeError(f"ngiab-prep finished without forcings; see {run.dir / 'logs' / 'prep.log'}")
-    raw = b / "forcings" / "raw_gridded_data.nc"
+    if not (tmp / "forcings" / "forcings.nc").exists() or not (tmp / "config" / "realization.json").exists():
+        raise RuntimeError(f"ngiab-prep finished without forcings or realization; see {run.dir / 'logs' / 'prep.log'}")
+    raw = tmp / "forcings" / "raw_gridded_data.nc"
     if raw.exists():
         raw.unlink()  # the gridded AORC cut-out (GBs); forcings.nc has what the models read
+    tmp.rename(b)
     n = len(list((b / "config" / "cat_config" / "CFE").glob("*.ini")))
     return "done", f"{n} catchments, {run.method['prep']['source']} {p['start'][:4]}-{p['end'][:4]}", {"catchments": n}
 
@@ -49,7 +57,7 @@ def targets(run: Run):
         sh(python() + [SCRIPTS / "fetch_nwm.py", run.basin, p["start"], p["end"], n], logs / "fetch_nwm.log",
            progress_prefix="NWM CHRTOUT")
         did.append("CHRTOUT")
-    if not list(n.glob("nwm_ldasout_*.nc")):
+    if not list(n.glob("nwm_ldasout_*.nc")) or not (n / "land_check.csv").exists():  # land_check.csv is written last
         sh(python() + [SCRIPTS / "fetch_nwm_land.py", run.basin, p["start"], p["end"], n,
                        "--threads", str(min(32, max(4, run.threads * 2)))], logs / "fetch_nwm_land.log",
            progress_prefix="NWM LDASOUT")
