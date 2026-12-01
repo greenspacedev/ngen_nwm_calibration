@@ -39,7 +39,7 @@ config.toml, run.log), so `scripts/evaluate.py runs/<name> ...` works on it.
 The same inside the golden-data image (glibc 2.34, the libm the golden data came from):
 
 ```bash
-R="$HOME/code/BYU Hydroinformatics/ngen_nwm_calibration"; W="$R/.claude/worktrees/cfe-rust"
+R=/path/to/ngen_nwm_calibration; W="$R"   # W = the checkout to build (a worktree, or the repo itself)
 docker run --rm --user $(id -u):$(id -g) -e HOME=/tmp -e CARGO_HOME="$W/rust/target-image/cargo-home" \
   -e CARGO_TARGET_DIR="$W/rust/target-image" -v "$R:$R" -w "$W/rust" --entrypoint bash \
   ngiab-bmidriver-fork:f64-86d6b46 -c 'cargo test --release --workspace && cargo run --release -p cfe-validation --bin golden'

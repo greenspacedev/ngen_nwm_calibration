@@ -62,5 +62,4 @@ Impact on our work
   runs/iso_it0, runs/smoke20.
 - Valid: runs/fixed_it0 (baseline median KGE 0.297), runs/smoke20_fixed (median 0.297 -> 0.571
   after 20 DDS iterations, all 53 catchments improved).
-- Likely affects other people's recent parallel NGIAB runs. To raise with Josh this week before
-  filing upstream.
+- Likely affects other people's recent parallel NGIAB runs. To report upstream.
