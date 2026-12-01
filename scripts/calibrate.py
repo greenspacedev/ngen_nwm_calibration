@@ -291,14 +291,18 @@ def initial_values(real: dict, space: ParamSpace, basin: Path, cats, image: str)
 
 
 def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpace, path: Path,
-                      routing: bool = False, output_variables=("Q_OUT",), fixed: dict = None):
+                      routing: bool = False, output_variables=("Q_OUT",), fixed: dict = None,
+                      modules=None, output_format: str = "csv"):
     """Global block keeps the template; each catchment gets its own copy with its own model_params.
     Only Q_OUT is written by default to keep output small; any module's BMI outputs can be listed.
     fixed: {cat: {model: {name: value}}} set as constants (e.g. stage-1 Noah values in stage 2).
     routing=False (calibration): t-route removed and nexus output off, because calibration targets
     catchment output and catchments run in separate processes that would collide on nexus files.
     routing=True (evaluation, one process for all catchments): t-route kept and nexus output on,
-    since t-route reads the nexus files."""
+    since t-route reads the nexus files.
+    modules: keep only these model types (e.g. ("NoahOWP",) for stage 1: SWE doesn't depend on
+    SLoTH or CFE, which only consume Noah's outputs). None keeps the template's chain.
+    output_format "f64": bmi-driver's binary output in outputs/f64 (fork builds f64-*, not 24bd5b8)."""
     real = copy.deepcopy(template)
     if not routing:
         real.pop("routing", None)
@@ -306,6 +310,12 @@ def write_realization(template: dict, cats, values: np.ndarray, space: ParamSpac
     real["output"] = {"root": "./outputs/ngen/", "catchment": {"enable": True}, "nexus": {"enable": routing}}
     glob_form = real["global"]["formulations"][0]
     glob_form["params"]["output_variables"] = list(output_variables)
+    if modules is not None:
+        glob_form["params"]["modules"] = [m for m in glob_form["params"]["modules"]
+                                          if m["params"]["model_type_name"] in modules]
+        glob_form["params"]["main_output_variable"] = output_variables[0]
+    if output_format == "f64":
+        real["output_format"], real["output_root"] = "f64", F64_DIR
     forcing = real["global"]["forcing"]
     # ngen bug (CIROH-UA/ngen aebd1ee, still on ngiab head 2026-11-03): with enable_cache=false the
     # NetCDF provider reads row = the catchment's *internal* index once a process holds a subset of
@@ -456,14 +466,28 @@ def load_target(nwm_dir: Path, cats, idx: pd.DatetimeIndex, components=("qSfcLat
     return per_cat.reindex(index=idx, columns=cats).to_numpy()
 
 
-def read_var(work: Path, cats, var: str, idx: pd.DatetimeIndex, engine: str = "ngen") -> np.ndarray:
+def read_var(work: Path, cats, var: str, idx: pd.DatetimeIndex, engine: str = "ngen",
+             output_format: str = "csv") -> np.ndarray:
     """Raw catchment output of one BMI variable, (time, n_cat), reindexed to idx."""
+    if output_format == "f64":
+        return np.column_stack([read_f64(work / F64_DIR, cat, var).reindex(idx).to_numpy() for cat in cats])
     out_dir = work / "outputs" / ("bmi-driver" if engine == "bmi-driver" else "ngen")
     cols = []
     for cat in cats:
         d = pd.read_csv(out_dir / f"{cat}.csv", usecols=["Time", var], parse_dates=["Time"])
         cols.append(d.set_index("Time")[var].reindex(idx).to_numpy())
     return np.column_stack(cols)
+
+
+F64_DIR = "outputs/f64"
+
+
+def read_f64(folder: Path, cat: str, var: str) -> pd.Series:
+    """One variable from bmi-driver's f64 output (<cat>.f64 + <cat>.json); exact, no CSV rounding."""
+    meta = json.loads((folder / f"{cat}.json").read_text())
+    a = np.fromfile(folder / f"{cat}.f64", dtype="<f8").reshape(len(meta["columns"]), meta["n_steps"])
+    idx = pd.to_datetime(meta["start_epoch"] + 3600 * np.arange(meta["n_steps"]), unit="s")
+    return pd.Series(a[meta["columns"].index(var)], index=idx)
 
 
 def load_land(nwm_dir: Path, cats) -> xr.Dataset:
@@ -622,6 +646,17 @@ def main():
     engine = rc.get("engine", "ngen")
     if NATIVE_ENGINE and engine != "bmi-driver":
         sys.exit("CAL_NATIVE_ENGINE supports engine = \"bmi-driver\" only (ngen needs the Docker image)")
+    # Stage-1 speedups (2026-11-30, timed on the Mac at Black River): SWE runs only need Noah
+    # (SLoTH and CFE add ~10% per launch and don't feed back), and f64 output skips CSV
+    # formatting/parsing (~8%). Both opt-in; ngencal turns them on.
+    model_modules = ("NoahOWP",) if (target == "swe" and rc.get("noah_only", False)) else None
+    out_fmt = rc.get("output_format", "csv")
+    if out_fmt not in ("csv", "f64"):
+        sys.exit(f"output_format must be 'csv' or 'f64', not {out_fmt!r}")
+    if out_fmt == "f64" and (engine != "bmi-driver" or target != "swe"):
+        sys.exit("output_format = \"f64\" supports engine = \"bmi-driver\", target = \"swe\" only")
+    if out_fmt == "f64":
+        (work / F64_DIR).mkdir(parents=True, exist_ok=True)
     if target == "swe":
         # NWM land output is 3-hourly: score Noah's hourly SWE at NWM's valid times
         land = load_land(ROOT / rc["nwm_dir"], cats).sel(time=slice(rc["score_start"], rc["score_end"]))
@@ -674,12 +709,12 @@ def main():
             cand = space.from_unit(cand_u)
 
         write_realization(template, cats, cand, space, work / "config" / "realization.json",
-                          output_variables=out_vars, fixed=fixed)
+                          output_variables=out_vars, fixed=fixed, modules=model_modules, output_format=out_fmt)
         t_run = run_model(work, rc, cats, run_dir / "ngen_last.log")
         t0 = time.time()
         extra = {}
         if target == "swe":
-            sim = read_var(work, cats, "SNEQV", idx, engine)
+            sim = read_var(work, cats, "SNEQV", idx, engine, out_fmt)
         else:
             sim = read_sim(work, cats, area, idx, engine=engine)
         if np.isnan(sim).any():

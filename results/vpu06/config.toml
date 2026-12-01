@@ -1,0 +1,29 @@
+[run]
+basin = "basins/vpu06"
+target = "flow"
+score_start = "2017-10-01"
+score_end = "2019-09-30 23:00"
+iterations = 500
+seed = 1
+procs = 16
+engine = "bmi-driver"
+image = "awiciroh/ngiab"
+objective = "kge_et"
+et_weight = 1.0
+et_tolerance = 0.1
+dds_r = 0.2
+
+[params.CFE]
+b = [1.0, 15.0]
+satpsi = [0.01, 0.955]
+satdk = [1e-07, 0.000726, "log"]
+maxsmc = [0.16, 0.7]
+refkdt = [0.1, 4.0]
+slope = [0.0, 1.0]
+max_gw_storage = [0.01, 0.25]
+expon = [1.0, 8.0]
+Cgw = [1.8e-06, 0.01, "log"]
+Klf = [0.0, 1.0]
+Kn = [0.0, 1.0]
+wltsmc = [0.01, 0.138]
+alpha_fc = [0.1, 0.5]

@@ -19,9 +19,18 @@ Window sums use calibrate.py's own functions so the objectives match its definit
     et_obs_mm = NWM ET_3h summed over (score_start, score_end]   (load_land)
     p_win_mm  = AORC precipitation over the same steps          (load_precip)
 
+Noah series come from noah_pass.py (phase 4) or the golden data (phases 2-3). When the Noah folder
+has noah_pass.json, its fixed_params must be the config's: a stage-2 bundle needs Noah run with the
+stage-1 best_params.csv.
+
+VPU blocks (phase 4): --cats limits the bundle to a block of the basin's catchments and --nwm-dir
+points at that block's target folder (fetch_nwm_vpu.py extract --cats). Only the block's forcing
+rows are read. A block's series are the same bits as in a whole-basin bundle.
+
 Usage (repo root):
     uv run --no-project --with "pandas,numpy,xarray,netcdf4" python rust/validation/make_bundle.py \
-        runs/stage2_10154200/config.toml runs/golden_cfe_v1/gage-10154200/stage2/run runs/bundles/stage2_10154200
+        runs/stage2_10154200/config.toml runs/golden_cfe_v1/gage-10154200/stage2/run runs/bundles/stage2_10154200 \
+        [--cats block_000.csv --nwm-dir <block target folder>]
 """
 
 import argparse
@@ -36,7 +45,8 @@ import pandas as pd
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 import xarray as xr  # noqa: E402
-from calibrate import load_land, load_precip, load_target, load_template  # noqa: E402
+from calibrate import load_land, load_target, load_template  # noqa: E402
+from noah_pass import read_cats  # noqa: E402
 
 NOAH = ["QINSUR", "EVAPOTRANS", "SNEQV"]
 
@@ -46,11 +56,14 @@ def main():
     ap.add_argument("config", help="calibration config (TOML): basin, nwm_dir, score window")
     ap.add_argument("noah_dir", help="directory of <cat>.f64/.json with QINSUR, EVAPOTRANS, SNEQV columns")
     ap.add_argument("out")
+    ap.add_argument("--cats", help="only these catchments (a VPU block): CSV with cat_id, or one id per line")
+    ap.add_argument("--nwm-dir", help="target folder (default: the config's nwm_dir)")
     args = ap.parse_args()
 
     rc = tomllib.loads((REPO / args.config).read_text())["run"]
     basin = REPO / rc["basin"]
-    nwm = REPO / rc["nwm_dir"]
+    nwm_rel = args.nwm_dir or rc["nwm_dir"]
+    nwm = REPO / nwm_rel
     noah_dir = REPO / args.noah_dir
     out = REPO / args.out
     if out.exists():
@@ -58,6 +71,17 @@ def main():
 
     template, area = load_template(basin)
     cats = list(area.index)
+    if args.cats:
+        want = set(read_cats(REPO / args.cats))
+        if want - set(cats):
+            sys.exit(f"{len(want - set(cats))} --cats aren't in the basin")
+        cats = [c for c in cats if c in want]
+    prov = noah_dir / "noah_pass.json"
+    if prov.exists():
+        pj = json.loads(prov.read_text())
+        if pj["fixed_params"] != rc.get("fixed_params") or pj["basin"] != rc["basin"]:
+            sys.exit(f"Noah pass made with basin {pj['basin']}, fixed_params {pj['fixed_params']}; "
+                     f"the config has {rc['basin']}, {rc.get('fixed_params')}")
     if "select_metrics" in rc:
         sys.exit("select_query configs are not supported yet")
     start = pd.Timestamp(template["time"]["start_time"])
@@ -70,7 +94,7 @@ def main():
         sys.exit("NWM target has gaps in the scoring window")
     land = load_land(nwm, cats)
     et_obs = land["ET_3h"].sel(time=slice(idx[0] + pd.Timedelta("1s"), idx[-1])).sum("time").values
-    p_win = load_precip(basin, cats, idx)
+    p_win = None  # from the block's forcing rows below, as calibrate.load_precip computes it
 
     series, n_steps = [], None
     for c in cats:
@@ -96,14 +120,22 @@ def main():
             et_full[k] = et3[i]
     pr_full = np.full((n_steps, len(cats)), np.nan)
     with xr.open_dataset(basin / "forcings" / "forcings.nc") as fz:
-        ids = [str(i) for i in fz["ids"].values]
+        ids = {str(i): j for j, i in enumerate(fz["ids"].values)}
         tf = pd.to_datetime(fz["Time"].isel({fz["Time"].dims[0]: 0}).values, unit="s")
-        ap = fz["APCP_surface"].values
-        pos = [ids.index(c) for c in cats]
+        pos = np.array([ids[c] for c in cats])
+        order = np.argsort(pos)
+        apv = fz["APCP_surface"]
+        ap = np.empty((len(cats), apv.shape[1]), dtype=apv.dtype)
+        ap[order] = apv.isel({apv.dims[0]: pos[order]}).values  # the block's rows only
+        # calibrate.load_precip: float32 sum over the forcing rows stamped idx[0] .. idx[-2]
+        rows = (tf >= idx[0]) & (tf < idx[-1])
+        if rows.sum() != len(idx) - 1:
+            sys.exit(f"forcing covers {rows.sum()} of the {len(idx) - 1} scoring steps")
+        p_win = np.array(ap[:, rows].sum(axis=1), dtype=float)
         for j, t in enumerate(tf):
             k = int((t - start) / pd.Timedelta("1h"))
             if 0 <= k < n_steps:
-                pr_full[k] = ap[pos, j]
+                pr_full[k] = ap[:, j]
     tmpl_cfe = {}
     for m in template["global"]["formulations"][0]["params"]["modules"]:
         if m["params"]["model_type_name"] == "CFE":
@@ -121,6 +153,8 @@ def main():
         "format": "cfe-bundle-2",
         "config": str(args.config),
         "basin": rc["basin"],
+        "nwm_dir": nwm_rel,
+        "cats_file": args.cats,
         "fixed_params": rc.get("fixed_params"),
         "template_cfe_params": tmpl_cfe,
         "noah_dir": str(args.noah_dir),

@@ -43,6 +43,13 @@ def build_crosswalk(gpkg: Path) -> pd.DataFrame:
         con,
     )
     con.close()
+    return crosswalk_from(df, gages)
+
+
+def crosswalk_from(df: pd.DataFrame, gages: pd.DataFrame) -> pd.DataFrame:
+    """The crosswalk from network rows (wb_id, cat_id, hf_id, hf_hydroseq, hydroseq, lengthkm) and
+    flowpath gages (wb_id, gage). fetch_nwm_vpu.py passes every network row that shares an NWM reach
+    with its region, so reaches split across a region boundary get their true length shares."""
     # a flowpath can carry several gages (gage 12020000's flowpath also has 12020525); merging them
     # row by row would duplicate that flowpath's reaches and double its target
     gages = gages.groupby("wb_id")["gage"].agg(lambda g: ";".join(sorted({str(x) for x in g}))).reset_index()
@@ -112,7 +119,7 @@ def main():
 
 
 def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high=3.0,
-                  forcings: Path = None) -> pd.DataFrame:
+                  forcings: Path = None, area: pd.Series = None) -> pd.DataFrame:
     """Flag catchments whose NWM target is implausible for their area.
 
     The target is NWM inflow from the NWM reaches mapped to a catchment, but NextGen and NWM
@@ -121,9 +128,10 @@ def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high
     depth = mean inflow / catchment area. Flag anything below `low` or above `high` times the
     basin's median depth, or (given the forcing file) above the catchment's own precipitation. Such catchments can't be calibrated to a meaningful target.
     """
-    con = sqlite3.connect(gpkg)
-    area = pd.read_sql("SELECT divide_id, areasqkm FROM divides", con).set_index("divide_id")["areasqkm"]
-    con.close()
+    if area is None:  # fetch_nwm_vpu.py passes the areas of the catchments it extracts
+        con = sqlite3.connect(gpkg)
+        area = pd.read_sql("SELECT divide_id, areasqkm FROM divides", con).set_index("divide_id")["areasqkm"]
+        con.close()
     inflow = (nwm["qSfcLatRunoff"] + nwm["qBucket"]).mean("time").to_pandas()
     per_cat = cat_inflow(inflow.to_frame().T, xw).iloc[0]
     out = pd.DataFrame({"area_km2": area})

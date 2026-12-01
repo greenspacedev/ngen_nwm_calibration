@@ -220,7 +220,7 @@ Everything it needs is in this repo; start here.
 **Done when:** phases 0–3 meet their acceptance criteria in section 6. The agent reports per-catchment
 timing on the laptop and leaves the phase 4–5 VM steps as a checklist.
 
-## 12. Status (2026-11-26) and the phase 4–5 checklist
+## 12. Status (2026-11-30) and the phase 4–5 checklist
 
 Phases 0–3 are done on branch `cfe-rust`. Results: `results/cfe_rust/README.md`; reference
 semantics: `rust/validation/REFERENCE.md`; decisions taken overnight, and how to revert each:
@@ -228,32 +228,85 @@ semantics: `rust/validation/REFERENCE.md`; decisions taken overnight, and how to
 
 ### Phase 4: per-VPU data path (checklist)
 
-- [ ] **Noah-only pass.** Drop CFE from the realization (SLOTH + Noah only) and keep
-      `output_variables = ["QINSUR", "EVAPOTRANS", "SNEQV"]` with `output_format = "f64"`.
-      - This needs the bmi-driver fork's `f64-output` branch (86d6b46, pushed 2026-11-26) and an
-        image built from it. Decide whether f64 output goes into the production image or stays a
-        separate tag.
-      - Check that the Noah-only QINSUR/EVAPOTRANS are bit-identical to the coupled run's (compare
-        with `runs/golden_cfe_v1/*/baseline/run`). They should be: bmi-driver runs Noah over the
-        whole period before CFE.
-- [ ] **Bundles from the Noah pass.** `rust/validation/make_bundle.py <config> <noah_dir> <out>`
-      already takes any Noah output folder.
-      - At VPU scale, write one bundle per catchment block: 20k catchments × 43,825 steps × 6 f64
-        series is ~42 GB, so use ~2,000 catchments per bundle (~4 GB).
-      - `cfe-calib calibrate` runs one bundle per call and checkpoints per catchment block.
-      - Optionally store only up to `score_end` for calibration.
-- [ ] **VPU targets.** Build a VPU crosswalk and do chunk-aligned bulk pulls of NWM CHRTOUT
-      (flow) and LDASOUT (ET). `load_target` / `load_land` should then read the VPU files; the
-      bundle format doesn't change.
-- [ ] **Noah parameters.** The bundle records the config's `fixed_params`, and `calibrate` refuses
-      a mismatch. For two-stage runs, make the stage-2 bundle from a Noah pass with the stage-1
-      `best_params.csv`.
+Status 2026-11-30 (branch `cfe-rust`, `snow-speed` merged in). The pipeline runs in catchment
+blocks from a calibration config to per-catchment outputs: `rust/validation/vpu_run.py`
+(init → targets → noah → bundle → calibrate → merge → classify → evaluate, resumable per block).
+Decisions are in `rust/DECISIONS.md` (#13 onward).
+
+First VPUs: **16, then 06** (34,401 and 14,167 catchments). With 2,000-catchment blocks that is 18
+and 8 blocks; a block's bundle is ~4 GB for a 5-year period.
+
+- [x] **Noah-only pass** (`rust/validation/noah_pass.py`). It uses stage 1's path from
+      `snow-speed`: calibrate.py's `write_realization(modules=("NoahOWP",), output_format="f64")`,
+      i.e. `noah_only` + `output_format = "f64"`, on the f64 image (`ngiab-bmidriver-fork:f64-86d6b46`).
+      - QINSUR/EVAPOTRANS/SNEQV are bit-identical to the coupled golden runs on all six basins, with
+        stage-1 Noah (`stage2/run`) and template Noah (`baseline/run`). Plain JSON numbers (calibrate.py)
+        and repr strings (make_golden.py) give the same bits here.
+      - ~0.04 s per catchment on 12 processes (5 years): ~20 min for VPU 16 on the laptop.
+      - Open: f64 output in the production image or a separate tag (ngencal already uses the f64 tag).
+- [x] **Bundles per catchment block.** `make_bundle.py --cats --nwm-dir` reads only the block's
+      forcing rows and targets, and refuses a Noah pass whose `fixed_params` or basin differ from
+      the config's (`noah_pass.json`). The whole-basin bundle from the Noah pass is byte-identical to
+      the phase-3 bundle.
+- [x] **Results don't depend on blocking.** Provo in 4 blocks of 16 gives `best_params.csv`
+      byte-identical to the one-bundle phase-3 run, and `evaluate.py` on the merged folder gives
+      output identical to that run's evaluation.
+- [x] **VPU targets** (`scripts/fetch_nwm_vpu.py`, region → pull-flow → pull-land → extract;
+      `region --cats` takes a partial VPU). Provo, against `data/nwm/gage-10154200`: CHRTOUT and the
+      flow target (`load_target`, every hour) bit-identical; SNEQV/SNOWH/ACCET/ACSNOM bit-identical;
+      ET_3h within 1.5e-5 mm per step (5-year ET sums within 2.4e-6 relative): float64 summation
+      order before differencing ACCET. The targets step also runs `check_budget.py` per block.
+      - [ ] Black R VT (split reach), then VPU 06 and 16 (~30 GB flow + ~40 GB land for 16: on the VM,
+            the laptop has 124 GB free).
+- [x] **Subset mode** (`scripts/select_cats.py` → `vpu_run.py init --cats`, `fetch_nwm_vpu.py region --cats`):
+      `--vpu`, `--huc` (divide centroids in the WBD polygon from the USGS map service; the hydrofabric
+      has HUC12 outlet points but no per-divide HUC), `--upstream` (wb/cat/nex/gage; matches
+      ngiab-prep's Provo subset exactly), `--cats`, `--sample N` (closed sub-basins). HUC 0601
+      (Upper Tennessee) = 6,083 catchments, all in VPU 06.
+- [ ] **Per-catchment outputs kept for the figures**, in `runs/<name>/`:
+      - [x] class label: `catchments.csv` (`vpu_run.py classify`, ngencal's rules and thresholds,
+            with NWM P/runoff/ET/peak SWE and the QA flags)
+      - [x] best parameters: `best_params.csv` (merged)
+      - [x] held-out evaluation: `eval_per_catchment.csv` in ngencal's columns (`variant, window,
+            cat_id, kge`), from the kernel; variants `calibrated` and `baseline_cfe` (template CFE on
+            the stage-1 Noah series, not ngencal's fully uncalibrated baseline), windows `calib` and
+            `valid`; plus `eval_kernel_<window>.csv` (ET ratio, objective)
+      - [x] screening mu* for each sample basin per class: `screen/screen_mu_star.csv` (class,
+            gage, n_cats, param, median mu*, rank; gage `all` = the class's pooled ranking) and
+            `screen/gage-<id>/sensitivity_per_catchment.csv`. `vpu_run.py screen` (Will, 2026-11-30:
+            sample basins are gaged basins): gaged sub-basins wholly inside the run, class by
+            area-weighted NWM numbers, up to 3 non-overlapping per class, Morris with ngencal's design
+            and keep rule on a sub-bundle cut from the block bundles. `calibrate` then runs per
+            (block, class) with `cfe-calib --cats` on the class's kept parameters; classes without a
+            gaged sample basin keep all parameters.
+- [ ] **Forcing prep: the long pole.** Timed on a VPU 06 shard: USGS 03469000, French Broad R near
+      Newport TN, 1,612 catchments (~11% of VPU 06), ngiab-prep 4.9.4, AORC, one water year per run
+      (`runs/prep_timing/run_years.sh`, resumable by year; ngiab-prep can't resume mid-download).
+      - WY2017 on the laptop (2026-11-30): 455 s wall = subset 2 s + AORC download and clip 371 s +
+        zonal stats 32 s; peak RSS 3.6 GB. Output forcings.nc 565 MB per year (0.35 MB per
+        catchment-year). The raw gridded cache is 9.5 GB per year and is deleted after each year.
+      - All five years (2026-11-30): WY2017 455 s, WY2018 331 s, WY2019 313 s, WY2020 297 s, WY2021
+        274 s: 1,670 s (28 min) for 5 years, i.e. ~1.0 s per catchment for 5 years. Peak RSS
+        3.6–3.8 GB per year. Raw cache 47.7 GB in all (deleted per year), forcings.nc 2.7 GB.
+      - Rough scaling, if time scales with catchment count: VPU 06 ≈ 8.8 × 28 min ≈ 4 h, VPU 16 ≈
+        34,401 s ≈ 9.5 h, at the laptop's bandwidth. Final forcing: ~24 GB (06) and ~58 GB (16) for
+        5 years. A whole VPU-year's raw cache (~85 GB for 06) won't fit on the laptop: prep in
+        shards × years, on the VM, and check whether the VM's bandwidth changes the download share.
+      - Next: a 5-year shard folder (concatenate the years' forcings.nc, `-r` realization) for the
+        first partial-VPU run end to end.
+- [ ] **Stage 1 at VPU scale** stays on bmi-driver (calibrate.py, `noah_only`), per block; the
+      stage-2 Noah pass then runs with its `best_params.csv` (`fixed_params`; `make_bundle.py` checks).
 - [x] **GW quirk check.** VPU 16 `.ini` files with `max_gw_storage > 0.2 m` would trigger the
       upward-percolation quirk at the 0.01 m lower bound. `cfe-calib calibrate` logs a WARNING with
       the count. Decided (Will, 2026-11-26): keep the C behaviour as the default, with the warning;
       `--fix-gw-init` stays available.
-- [ ] **Done when:** one basin runs end to end from raw inputs (Noah pass → bundle → calibrate →
-      `evaluate.py`).
+- [x] **Done when:** one basin runs end to end from raw inputs. Provo (`runs/vpu_test_provo_region`,
+      4 blocks): VPU-path targets → Noah pass → bundles → classify → screen → calibrate → evaluate.
+      Held-out flow KGE vs NWM 0.212 → 0.804, CFE ET / NWM ET 0.845, as with the per-basin targets.
+      51 of 53 catchments get identical parameters; 2 take another DDS path from the 1e-6 ET
+      difference, with held-out KGE unchanged (3e-16). `evaluate.py` on the block-merged run
+      (per-basin targets) is identical to the phase-3 run's.
+- [ ] `ngencal vpu <id>` (v2 in `docs/cli_plan.md`) on top of `vpu_run.py`.
 
 ### Phase 5: VM packaging (checklist)
 
