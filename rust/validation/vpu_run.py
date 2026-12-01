@@ -59,7 +59,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO))  # ngencal (class rules)
 from calibrate import load_template  # noqa: E402
 
-CFE_CALIB = REPO / "rust" / "target" / "release" / "cfe-calib"
+CFE_CALIB = Path(os.environ.get("NGENCAL_CFE_CALIB") or REPO / "rust" / "target" / "release" / "cfe-calib")
 STEPS = ["targets", "noah", "bundle", "calibrate"]
 
 
@@ -83,6 +83,11 @@ def rel(p: Path) -> str:
         return str(p.relative_to(REPO))
     except ValueError:
         return str(p)
+
+
+def run_dir(s: dict) -> Path:
+    """The run folder: init --run-dir (ngencal vpu keeps it in its workspace), else runs/<name>."""
+    return REPO / s["run_dir"] if s.get("run_dir") else REPO / "runs" / s["name"]
 
 
 def load(work: Path) -> dict:
@@ -113,9 +118,9 @@ def cmd_init(a):
     s = {"config": rel(REPO / a.config), "basin": rc["basin"], "fixed_params": rc.get("fixed_params"),
          "region": rel(REPO / a.region) if a.region else None, "nwm_dir": rel(REPO / a.nwm_dir) if a.nwm_dir else None,
          "cats": rel(REPO / a.cats) if a.cats else None, "block": a.block, "n_cats": len(cats), "n_blocks": nb, "name": name,
-         "created": time.strftime("%Y-%m-%d %H:%M")}
+         "run_dir": rel(REPO / a.run_dir) if a.run_dir else None, "created": time.strftime("%Y-%m-%d %H:%M")}
     (work / "vpu_run.json").write_text(json.dumps(s, indent=1))
-    log(f"{work}: {len(cats)} catchments in {nb} blocks of <= {a.block}; run folder runs/{name}")
+    log(f"{work}: {len(cats)} catchments in {nb} blocks of <= {a.block}; run folder {rel(run_dir(s))}")
 
 
 def nwm_dir(s, work, b) -> Path:
@@ -130,7 +135,7 @@ def done(s, work, b, step) -> bool:
     if step == "bundle":
         return (work / "bundles" / b / "meta.json").exists()
     if step == "calibrate":
-        return (REPO / "runs" / s["name"] / "blocks" / b / "best_params.csv").exists()
+        return (run_dir(s) / "blocks" / b / "best_params.csv").exists()
 
 
 def step_targets(s, work, b, a):
@@ -178,12 +183,12 @@ def calib_cmd(config, bundle, root, name, a, cats=None):
 def step_calibrate(s, work, b, a):
     """One cfe-calib run per block; after `screen`, one per (block, class) on the class's kept
     parameters (blank columns in best_params.csv: not calibrated, the template value applies)."""
-    root = REPO / "runs" / s["name"] / "blocks"
+    root = run_dir(s) / "blocks"
     classes = screened_classes(s)
     if classes is None:
         run(calib_cmd(s["config"], work / "bundles" / b, root, b, a), work / "logs" / f"{b}.log")
         return
-    cc = pd.read_csv(REPO / "runs" / s["name"] / "catchments.csv", dtype={"cat_id": str})
+    cc = pd.read_csv(run_dir(s) / "catchments.csv", dtype={"cat_id": str})
     cc = cc[cc.block == b]
     croot = root / b / "classes"
     files = []
@@ -220,7 +225,7 @@ def union_csv(files, out: Path, first=()):
 
 
 def screened_classes(s):
-    p = REPO / "runs" / s["name"] / "screen" / "classes.json"
+    p = run_dir(s) / "screen" / "classes.json"
     return json.loads(p.read_text()) if p.exists() else None
 
 
@@ -287,7 +292,7 @@ def sample_basins(s: dict, work: Path, a) -> pd.DataFrame:
     from ngencal.steps.classify import _class
     from select_cats import graph, upstream
     c = load_method(None)[0]["classify"]
-    cc = pd.read_csv(REPO / "runs" / s["name"] / "catchments.csv", dtype={"cat_id": str}).set_index("cat_id")
+    cc = pd.read_csv(run_dir(s) / "catchments.csv", dtype={"cat_id": str}).set_index("cat_id")
     run_cats = set(cc.index)
     gpkg = next((REPO / s["basin"] / "config").glob("*_subset.gpkg"))
     con = sqlite3.connect(gpkg)
@@ -368,12 +373,12 @@ def cmd_screen(a):
     from ngencal.method import load as load_method, to_toml
     work = Path(a.work).resolve()
     s = load(work)
-    run_dir = REPO / "runs" / s["name"]
-    d = run_dir / "screen"
+    rd = run_dir(s)
+    d = rd / "screen"
     if (d / "classes.json").exists():
         log(f"already screened: {rel(d / 'classes.json')} (delete screen/ to redo)")
         return
-    if not (run_dir / "catchments.csv").exists():
+    if not (rd / "catchments.csv").exists():
         sys.exit("run `classify` first")
     sc = load_method(None)[0]["screen"]
     cfg = tomllib.loads((REPO / s["config"]).read_text())
@@ -398,7 +403,7 @@ def cmd_screen(a):
     if len(bas):
         bas.assign(picked=bas.index.isin(picked)).drop(columns="cats").to_csv(d / "basins.csv", index=False)
     mu_rows, classes = [], {}
-    cc = pd.read_csv(run_dir / "catchments.csv", dtype={"cat_id": str})
+    cc = pd.read_csv(rd / "catchments.csv", dtype={"cat_id": str})
     for cls in sorted(cc["class"].unique()):
         pool = []
         for i in sorted(j for j in picked if bas.at[j, "class"] == cls):
@@ -434,20 +439,20 @@ def cmd_screen(a):
 def cmd_merge(a):
     work = Path(a.work).resolve()
     s = load(work)
-    run_dir = REPO / "runs" / s["name"]
+    rd = run_dir(s)
     missing = [b for b in s["blocks"] if not done(s, work, b, "calibrate")]
     if missing:
         sys.exit(f"{len(missing)} blocks not calibrated yet, e.g. {missing[0]}")
-    bp = [pd.read_csv(run_dir / "blocks" / b / "best_params.csv", dtype={"cat_id": str}) for b in s["blocks"]]
+    bp = [pd.read_csv(rd / "blocks" / b / "best_params.csv", dtype={"cat_id": str}) for b in s["blocks"]]
     # the files' own text, so values keep their exact digits; blanks where a class didn't calibrate a column
-    union_csv([run_dir / "blocks" / b / "best_params.csv" for b in s["blocks"]], run_dir / "best_params.csv",
+    union_csv([rd / "blocks" / b / "best_params.csv" for b in s["blocks"]], rd / "best_params.csv",
               first=list(bp[0].columns))
-    shutil.copy(REPO / s["config"], run_dir / "config.toml")
-    pd.DataFrame([(b, len(t)) for b, t in zip(s["blocks"], bp)], columns=["block", "n_cats"]).to_csv(run_dir / "blocks.csv", index=False)
+    shutil.copy(REPO / s["config"], rd / "config.toml")
+    pd.DataFrame([(b, len(t)) for b, t in zip(s["blocks"], bp)], columns=["block", "n_cats"]).to_csv(rd / "blocks.csv", index=False)
     n = sum(len(t) for t in bp)
     if n != s["n_cats"]:
         sys.exit(f"merged {n} catchments, expected {s['n_cats']}")
-    log(f"merged {len(s['blocks'])} blocks, {n} catchments -> {rel(run_dir / 'best_params.csv')}")
+    log(f"merged {len(s['blocks'])} blocks, {n} catchments -> {rel(rd / 'best_params.csv')}")
 
 
 def cmd_classify(a):
@@ -477,7 +482,7 @@ def cmd_classify(a):
                   for r in d.itertuples()]
     keep = ["block", "class", "area_km2", "precip_mm_yr", "runoff_mm_yr", "nwm_et_mm_yr", "peak_swe_mm",
             "flag"] + [k for k in ("flag_budget",) if k in d]
-    out = REPO / "runs" / s["name"] / "catchments.csv"
+    out = run_dir(s) / "catchments.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     d[keep].rename_axis("cat_id").sort_index().to_csv(out)
     log(f"classes: {d['class'].value_counts().to_dict()} -> {rel(out)}")
@@ -494,12 +499,12 @@ def cmd_evaluate(a):
     """
     work = Path(a.work).resolve()
     s = load(work)
-    run_dir = REPO / "runs" / s["name"]
+    rd = run_dir(s)
     rc = tomllib.loads((REPO / s["config"]).read_text())["run"]
     windows = {"calib": (rc["score_start"], rc["score_end"]), "valid": (a.valid_start, a.valid_end)}
     rows, kern = [], {w: [] for w in windows}
     for b in s["blocks"]:
-        bd = run_dir / "blocks" / b
+        bd = rd / "blocks" / b
         if not (bd / "best_params.csv").exists():
             sys.exit(f"{b} not calibrated yet")
         base = bd / "baseline_params.csv"  # no CFE columns: the bundle's template values
@@ -519,11 +524,11 @@ def cmd_evaluate(a):
     per = pd.concat(rows)
     per["order"] = per["variant"].map({"baseline_cfe": 0, "calibrated": 1})
     per = per.sort_values(["order", "window", "cat_id"]).drop(columns="order")
-    per.to_csv(run_dir / "eval_per_catchment.csv", index=False)
+    per.to_csv(rd / "eval_per_catchment.csv", index=False)
     for w, ts in kern.items():
-        pd.concat(ts).sort_values("cat_id").to_csv(run_dir / f"eval_kernel_{w}.csv", index=False)
+        pd.concat(ts).sort_values("cat_id").to_csv(rd / f"eval_kernel_{w}.csv", index=False)
     ok = None
-    cc = run_dir / "catchments.csv"
+    cc = rd / "catchments.csv"
     if cc.exists():
         f = pd.read_csv(cc, dtype={"cat_id": str}).set_index("cat_id")["flag"].astype(bool)
         ok = set(f.index[~f])
@@ -534,7 +539,7 @@ def cmd_evaluate(a):
     et = et[et.index.isin(ok)] if ok is not None else et
     log(f"median flow KGE vs NWM ({'unflagged' if ok is not None else 'all'}): calib {med('baseline_cfe', 'calib'):.3f} -> "
         f"{med('calibrated', 'calib'):.3f}, valid {med('baseline_cfe', 'valid'):.3f} -> {med('calibrated', 'valid'):.3f}; "
-        f"valid CFE ET / NWM ET {et.median():.3f} -> {rel(run_dir / 'eval_per_catchment.csv')}")
+        f"valid CFE ET / NWM ET {et.median():.3f} -> {rel(rd / 'eval_per_catchment.csv')}")
 
 
 def cmd_status(a):
@@ -559,6 +564,7 @@ def main():
     i.add_argument("--block", type=int, default=2000, help="catchments per block")
     i.add_argument("--cats", help="run only these catchments of the basin (CSV with cat_id; scripts/select_cats.py)")
     i.add_argument("--name", help="run folder under runs/ (default: <config folder or stem>_rust_vpu)")
+    i.add_argument("--run-dir", help="run folder elsewhere than runs/<name> (ngencal vpu: its workspace)")
     sub.add_parser("classify").add_argument("work")
     ev = sub.add_parser("evaluate")
     ev.add_argument("work")
