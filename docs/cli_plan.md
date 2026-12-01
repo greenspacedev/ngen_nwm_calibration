@@ -21,7 +21,7 @@ the Rust kernel: each step calls code that also works on its own. Agreed with Wi
     ngencal status [run]     steps done, times, summaries                 (v0)
     ngencal doctor           check the machine                            (v0)
     ngencal setup            build the Rust kernel; link a native engine  (v0; engine build: v1)
-    ngencal vpu <id>         a VPU                                        (planned: needs Rust phase 4)
+    ngencal vpu <id>         a VPU                                        (v0 2026-12-01: no snow/screen/USGS)
     ngencal conus            CONUS                                        (planned)
 
 ## Steps of `basin`
@@ -96,5 +96,7 @@ Not detected yet: flat/agricultural, which needs hydrofabric slope and land-cove
   routing, clusters and engine building.
 - **v1 (VM):** `--route` with t-route; Docker setup on the VM; `setup` builds the native engine;
   timing.
-- **v2:** `ngencal vpu` on phase 4's bulk data path, with per-class screening, shards and
-  resume. Then `conus`.
+- **v2:** `ngencal vpu` on phase 4's bulk data path. v0 done 2026-12-01 (wraps the VPU 06 scripts:
+  forcing pieces + join, fetch_nwm_vpu.py, vpu_blockwise.py; resumable, disk guard). Still to add:
+  stage 1 snow, USGS at gauges, shards across machines. Per-class screening is dropped for now
+  (`results/screen_seeds_control/summary.md`). Then `conus`.
