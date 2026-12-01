@@ -90,14 +90,22 @@ def cfe_calib() -> Path | None:
     return None
 
 
+ENGINE_TOOLCHAIN = Path("~/.ngencal/engine-build/env/bin").expanduser()  # engine/build_native.sh's toolchain
+
+
 def build_cfe_calib(log: Path) -> Path:
+    """Build the Rust kernel with cargo from PATH, else with the toolchain engine/build_native.sh installed."""
+    env = dict(os.environ)
     cargo = shutil.which("cargo")
+    if not cargo and (ENGINE_TOOLCHAIN / "cargo").exists():
+        cargo = str(ENGINE_TOOLCHAIN / "cargo")
+        env["PATH"] = f"{ENGINE_TOOLCHAIN}{os.pathsep}{env.get('PATH', '')}"
     if not cargo:
-        raise SystemExit("cfe-calib isn't built and cargo isn't on PATH: install Rust (https://rustup.rs) "
-                         "or set NGENCAL_CFE_CALIB to a built binary")
+        raise SystemExit("cfe-calib isn't built and there's no cargo: run engine/build_native.sh (installs one), "
+                         "install Rust (https://rustup.rs), or set NGENCAL_CFE_CALIB to a built binary")
     with open(log, "w") as lf:
         rc = subprocess.run([cargo, "build", "--release", "-p", "cfe-calib"], cwd=RUST, stdout=lf,
-                            stderr=subprocess.STDOUT).returncode
+                            stderr=subprocess.STDOUT, env=env).returncode
     if rc != 0:
         raise SystemExit(f"building cfe-calib failed; see {log}")
     return RUST / "target" / "release" / "cfe-calib"
