@@ -1,7 +1,7 @@
 """`ngencal vpu`: every catchment of a VPU, calibrated per catchment with the Rust kernel.
 
 Steps (each resumable; a rerun of the same command picks up where it stopped):
-    prep       ngiab-prep in quarter-year forcing pieces (its raw AORC cache for a whole VPU-year is too
+    prep       ngiab-prep in forcing pieces (--piece-months, default 3) (its raw AORC cache for a whole VPU-year is too
                big), each with a hang watchdog and retries; then the realization, the pieces joined into
                one forcings.nc (scripts/concat_forcings.py), and the pieces deleted
     targets    NWM Retrospective v3.0 for the whole VPU, pulled once (scripts/fetch_nwm_vpu.py region,
@@ -50,6 +50,7 @@ class VpuRun(Run):
     max_gb: float | None = None       # disk guard on the home folder (GB); None: off
     block: int = 2000
     prep_timeout: int = 1800          # seconds before a forcing piece counts as hung
+    piece_months: int = 3             # forcing piece length (raw AORC cache: VPU 09 ~5.5 GB per week)
 
     @property
     def tag(self) -> str:
@@ -79,12 +80,12 @@ def guard(run: VpuRun, before: str):
                            "free space or raise --max-gb, then rerun to resume")
 
 
-def quarters(start: str, end: str) -> list:
-    """[start, end) in quarter-year pieces; each piece ends where the next starts (both endpoints are
+def pieces_of(start: str, end: str, months: int = 3) -> list:
+    """[start, end) in pieces of `months`; each piece ends where the next starts (both endpoints are
     written by ngiab-prep; concat_forcings.py drops the repeated step)."""
     t, e, out = pd.Timestamp(start), pd.Timestamp(end), []
     while t < e:
-        n = min(t + pd.DateOffset(months=3), e)
+        n = min(t + pd.DateOffset(months=months), e)
         out.append((t.strftime("%Y-%m-%d"), n.strftime("%Y-%m-%d")))
         t = n
     return out
@@ -120,7 +121,7 @@ def prep(run: VpuRun):
     src = run.method["prep"]["source"]
     pieces_root = run.ws.root / "vpus" / ".pieces" / run.tag
     logs = run.dir / "logs" / "prep"
-    qs = quarters(p["start"], p["end"])
+    qs = pieces_of(p["start"], p["end"], run.piece_months)
     pieces = []
     for i, (q0, q1) in enumerate(qs):
         d = pieces_root / q0
