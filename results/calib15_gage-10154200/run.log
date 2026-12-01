@@ -200,4 +200,4 @@ it  197  ngen  17.5s  read+score  0.2s  improved  2/53  best KGE median 0.919 mi
 it  198  ngen  17.5s  read+score  0.2s  improved  2/53  best KGE median 0.919 min -0.247 max 0.967
 it  199  ngen  17.5s  read+score  0.2s  improved  3/53  best KGE median 0.921 min -0.247 max 0.967
 it  200  ngen  17.6s  read+score  0.2s  improved  1/53  best KGE median 0.921 min -0.247 max 0.967
-done. best params -> /home/will/code/BYU Hydroinformatics/ngen_nwm_calibration/runs/calib15_preview/best_params.csv
+done. best params -> runs/calib15_preview/best_params.csv

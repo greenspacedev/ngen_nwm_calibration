@@ -78,8 +78,8 @@ Not detected yet: flat/agricultural, which needs hydrofabric slope and land-cove
 - **native:** `~/.ngencal/engine` (or `$NGENCAL_ENGINE`). It needs `bin/bmi-driver` (greenspacedev
   fork, branch `f64-output`), `lib/libcfebmi.*` and `lib/libsurfacebmi.*`, and
   `datasets/static/`. On the Mac, `ngencal setup --engine-from ~/cal/engine-f64` links it.
-  Building it from source automatically is v1. The manual recipe is in the
-  `benchmac-advisor-mac` notes: conda-forge toolchain, CFE and Noah CMake shims, cargo.
+  Building it from source automatically is v1. The manual recipe (not yet written up):
+  conda-forge toolchain, CFE and Noah CMake shims, cargo.
 - **docker:** the image `ngiab-bmidriver-fork:f64-86d6b46` (Linux/VM).
 - **Rust kernel:** `rust/target/release/cfe-calib`, built by `ngencal setup` (needs cargo), or
   `$NGENCAL_CFE_CALIB`.
