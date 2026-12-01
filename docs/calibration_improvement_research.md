@@ -136,7 +136,7 @@ the three 500-iteration replicates; held-out change vs the screened 500 x 1 cont
 | **screened, 2000 x best of 3** | **+0.042** | **14 / 0** | **32% / 7%** |
 | **all-13, 2000 x best of 3** | **+0.047** | **14 / 1** | **46% / 9%** |
 | sqrt-flow blend 50% | -0.004 | 8 / 6 | 15% / 29% |
-| all-13, 2000 x 3 + sqrt blend | pending: run `c_all13_it2000s3_sqrt50` was still running at write-up (Mac, `~/cal/variants_confirm/`); rerun `summarize_improvement.py` on the confirm folder to add it. The sqrt blend alone did not confirm, so expect it to track all-13, 2000 x 3 | | |
+| all-13, 2000 x 3 + sqrt blend | +0.038 | 14 / 3 | 43% / 15% (worse than all-13 alone: the sqrt blend adds nothing) |
 
 By class (all-13, 2000 x 3): non-arid +0.042 (10/0); arid +0.474 basin median, driven by the two
 snowmelt-arid basins: Jemez R NM -0.88 -> +0.02 and 10023000 -1.27 -> +0.57 (calibration KGE 0.81);
