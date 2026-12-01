@@ -79,9 +79,12 @@ Not detected yet: flat/agricultural, which needs hydrofabric slope and land-cove
   fork, branch `f64-output`), `lib/libcfebmi.*` and `lib/libsurfacebmi.*`, and
   `datasets/static/`. `engine/build_native.sh` builds it from source at the Docker engine's commits
   (ngen extern CMake files at CIROH-UA/ngen@aebd1ee, CFE a349a95, Noah-OWP-Modular f80bd28,
-  bmi-driver 86d6b46) with a conda-forge toolchain; tested on macOS (Apple silicon).
+  bmi-driver 86d6b46) with a conda-forge toolchain. Tested from a clean start on macOS (M4 Max) and
+  Linux (x86_64, Linux Mint 22.3): bit-identical outputs to the Docker engine (Linux, gage 04296000)
+  and to the hand-built Mac engine (gage 01052500).
   `ngencal setup --engine-from <folder>` links an engine built elsewhere.
-- **docker:** the image `ngiab-bmidriver-fork:f64-86d6b46` (Linux/VM).
+- **docker:** the image `ngiab-bmidriver-fork:f64-86d6b46` (optional; built locally from
+  `engine/bmi-driver-fork.Dockerfile` and `engine/bmi-driver-f64.Dockerfile`, not on a registry).
 - **Rust kernel:** `rust/target/release/cfe-calib`, built by `ngencal setup` (needs cargo), or
   `$NGENCAL_CFE_CALIB`.
 - **ngiab-prep:** `uvx --python 3.11 --from ngiab_data_preprocess==4.9.4 cli`, or

@@ -162,7 +162,7 @@ def doctor(workspace: Workspace_ = None):
          f"native {nat}" if not nat_missing else (f"docker {img}" if dock else
          f"no native engine at {nat} and no Docker image {img}; build one with engine/build_native.sh"))
     x = cfe_calib()
-    line(bool(x), "Rust kernel (cfe-calib)", str(x) if x else "run `ngencal setup` (needs cargo)")
+    line(bool(x), "Rust kernel (cfe-calib)", str(x) if x else "run `ngencal setup`")
     try:
         prep = prep_command(m["prep"]["ngiab_version"])
         line(True, "ngiab-prep", " ".join(prep[:1] + prep[-3:]))

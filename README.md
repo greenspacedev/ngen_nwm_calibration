@@ -11,23 +11,23 @@ kernel in `rust/` can also be used on their own.
 
 ## Quick start
 
-Needs [uv](https://docs.astral.sh/uv/), plus either Docker (Linux) or a native model engine (macOS);
-see [Engine](docs/cli_plan.md#engine).
+Works on macOS and Linux. Needs [uv](https://docs.astral.sh/uv/), git, curl and a C compiler
+(macOS: `xcode-select --install`; Linux: e.g. `apt install build-essential`). No Docker needed.
 
 ```
 git clone https://github.com/greenspacedev/ngen_nwm_calibration
 cd ngen_nwm_calibration
-engine/build_native.sh        # macOS, one time (~10 min): builds the model engine into ~/.ngencal/engine
-uv run ngencal setup          # one time: builds the Rust kernel (needs cargo), checks the engine
+engine/build_native.sh        # one time (1-10 min): builds the model engine into ~/.ngencal/engine
+uv run ngencal setup          # one time: builds the Rust kernel
 uv run ngencal doctor         # what's ready and what's missing
 uv run ngencal classify 10154200
 uv run ngencal basin 10154200
 ```
 
-`uv run` installs the Python dependencies on first use. `engine/build_native.sh` needs git, a
-conda-forge package manager (micromamba, mamba or conda) and, on macOS, the Xcode command line tools;
-its toolchain goes in `~/.ngencal/engine-build`, nothing system-wide. Its environment also has cargo,
-for `ngencal setup` if you don't have Rust: `PATH=~/.ngencal/engine-build/env/bin:$PATH uv run ngencal setup`.
+`engine/build_native.sh` builds bmi-driver, Noah-OWP-Modular and CFE from pinned source commits with
+its own toolchain in `~/.ngencal/engine-build` (Fortran, Rust and libraries from conda-forge; nothing
+installed system-wide). Its outputs are bit-identical to the Docker engine's. `uv run` installs the
+Python dependencies on first use. See [Engine](docs/cli_plan.md#engine) for the Docker alternative.
 Rerunning the same command resumes an interrupted run. Data and runs go to `./workspace/`
 (`--workspace` or `$NGENCAL_WORKSPACE` to change it).
 

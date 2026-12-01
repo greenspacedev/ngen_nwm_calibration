@@ -6,10 +6,11 @@
 #   --engine  where the engine is installed (default ~/.ngencal/engine, where ngencal looks for it)
 #   --work    toolchain environment, sources and build folders (default ~/.ngencal/engine-build)
 #
-# Needs: git, and micromamba, mamba or conda (the compilers and libraries come from conda-forge into
-# --work/env; nothing is installed system-wide). On macOS also the Xcode command line tools
-# (xcode-select --install) for the C compiler and linker. Takes ~10 minutes; uses ~3 GB under --work.
-# The engine links to libraries in --work/env, so keep that folder.
+# Needs: git, curl and a C compiler (macOS: the Xcode command line tools, xcode-select --install;
+# Linux: gcc, e.g. apt install build-essential). The Fortran compiler, Rust and the libraries come
+# from conda-forge into --work/env, with micromamba, mamba or conda if installed, else a standalone
+# micromamba downloaded into --work. Nothing is installed system-wide. Takes 1-10 minutes and ~2 GB
+# under --work. The engine links to libraries in --work/env, so keep that folder.
 #
 # Result: <engine>/bin/bmi-driver, <engine>/lib/lib{cfebmi,surfacebmi,iso_c_bmi}.<dylib|so>,
 # <engine>/datasets/static/{MPTABLE,GENPARM,SOILPARM}.TBL. Then: uv run ngencal doctor.
@@ -35,7 +36,7 @@ while [ $# -gt 0 ]; do
   case $1 in
     --engine) ENGINE=$2; shift 2 ;;
     --work) WORK=$2; shift 2 ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) awk 'NR > 1 && !/^#/ {exit} NR > 1' "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -53,7 +54,8 @@ CC_ARGS=()
 case $(uname -s) in
   Darwin) EXT=dylib; ORIGIN='@loader_path'; CC_ARGS=(-DCMAKE_C_COMPILER=/usr/bin/clang)
           xcode-select -p > /dev/null 2>&1 || { echo "install the Xcode command line tools first: xcode-select --install" >&2; exit 1; } ;;
-  Linux)  EXT=so; ORIGIN='$ORIGIN' ;;
+  Linux)  EXT=so; ORIGIN='$ORIGIN'
+          command -v cc > /dev/null || { echo "needs a C compiler: e.g. apt install build-essential" >&2; exit 1; } ;;
   *) echo "unsupported OS $(uname -s)" >&2; exit 1 ;;
 esac
 
@@ -63,9 +65,20 @@ if [ ! -x "$ENV/bin/gfortran" ] || [ ! -x "$ENV/bin/cargo" ]; then
   if command -v micromamba > /dev/null; then CONDA=(micromamba create -y -p "$ENV" -c conda-forge)
   elif command -v mamba > /dev/null; then CONDA=(mamba create -y -p "$ENV" -c conda-forge)
   elif command -v conda > /dev/null; then CONDA=(conda create -y -p "$ENV" -c conda-forge --override-channels)
-  else
-    echo "needs micromamba, mamba or conda; micromamba installs into your home folder:" >&2
-    echo '  "${SHELL}" <(curl -L micro.mamba.pm/install.sh)' >&2; exit 1
+  else  # none installed: a standalone micromamba binary in --work, used only by this script
+    MM=$WORK/micromamba/bin/micromamba
+    if [ ! -x "$MM" ]; then
+      case "$(uname -s)-$(uname -m)" in
+        Linux-x86_64) PLAT=linux-64 ;; Linux-aarch64) PLAT=linux-aarch64 ;;
+        Darwin-arm64) PLAT=osx-arm64 ;; Darwin-x86_64) PLAT=osx-64 ;;
+        *) echo "no micromamba build for $(uname -s)-$(uname -m); install conda or mamba" >&2; exit 1 ;;
+      esac
+      step "toolchain: downloading micromamba ($PLAT) into $WORK/micromamba"
+      mkdir -p "$WORK/micromamba"
+      curl -fsSL "https://micro.mamba.pm/api/micromamba/$PLAT/latest" | tar -xj -C "$WORK/micromamba" bin/micromamba
+    fi
+    export MAMBA_ROOT_PREFIX=$WORK/micromamba
+    CONDA=("$MM" create -y -p "$ENV" -c conda-forge)
   fi
   run "${CONDA[@]}" "${CONDA_PKGS[@]}"
 fi
