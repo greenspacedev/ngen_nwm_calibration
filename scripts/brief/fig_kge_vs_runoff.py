@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from collect import CLASS_ORDER, CLASS_SHORT, basins  # noqa: E402
 
 SLOTS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]  # reference order
-MARKERS = ["o", "s", "D", "P", "^", "v", "X"]
+MARKERS = ["o", "s", "D", "P", "^", "h", "X"]
 FLOOR, MEAN_FLOW_KGE, INK2 = -1.0, 1 - 2 ** 0.5, "#666666"
 
 
@@ -52,9 +52,6 @@ def main():
         if lo.any():  # off the axis: on the floor, value printed
             ax.scatter(d.runoff_ratio[lo], np.full(lo.sum(), FLOOR), s=34, marker="v", color=SLOTS[i],
                        edgecolors="white", linewidths=0.8, zorder=3)
-            for xr, yv in zip(d.runoff_ratio[lo], y[lo]):
-                ax.annotate("≪ −1" if yv < -10 else f"{yv:.1f}", (xr, FLOOR), xytext=(0, -8),
-                            textcoords="offset points", ha="center", va="top", fontsize=6, color=INK2)
     ax.set_xscale("log")
     ax.set_xlim(0.01, 1.0)
     ax.set_xticks([0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0], ["1%", "2%", "5%", "10%", "20%", "50%", "100%"])
@@ -67,8 +64,11 @@ def main():
         ax.spines[s].set_visible(False)
     for s in ("left", "bottom"):
         ax.spines[s].set_color("#cccccc")
+    ax.scatter([], [], marker="v", s=30, color="white", edgecolors=INK2, linewidths=1, label="below −1 (off scale)")
+    r = np.corrcoef(np.log(df.runoff_ratio), df.kge_valid_after.clip(lower=FLOOR))[0, 1]
+    ax.annotate(f"r = {r:.2f} (log runoff ratio, KGE clipped at −1)", (0.02, 0.97), xycoords="axes fraction",
+                fontsize=7, color=INK2, va="top")
     ax.legend(fontsize=7, frameon=False, loc="upper left", bbox_to_anchor=(1.01, 1.0), handletextpad=0.3)
-    ax.set_title("Held-out calibration skill against basin wetness", fontsize=9.5, loc="left")
     fig.savefig(a.out + ".png", bbox_inches="tight")
     fig.savefig(a.out + ".pdf", bbox_inches="tight")
     print(f"{a.out}.png/.pdf/.csv: {len(df)} basins")

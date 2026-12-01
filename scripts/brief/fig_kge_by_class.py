@@ -42,6 +42,8 @@ def clipped(ax, x, y, color, size, zorder, label=None, hollow=False, annotate=No
     ax.scatter(x[hi], y[hi], color=face, edgecolors=color if hollow else "white", label=label, **kw)
     ax.scatter(x[lo], np.full(lo.sum(), FLOOR), marker="v", color=face, edgecolors=color if hollow else "white",
                **kw)
+    if annotate is False:  # off-scale values are left to the tables
+        return
     lab = lo if annotate is None else lo & np.asarray(annotate, bool)
     for xi, yi in zip(x[lab], y[lab]):
         ax.annotate("≪ −1" if yi < -10 else f"{yi:.1f}", (xi, FLOOR), xytext=(0, -9), textcoords="offset points", ha="center",
@@ -53,6 +55,8 @@ def main():
     ap.add_argument("root")
     ap.add_argument("--sweep-csv", help="CAMELS basin list (gauge_id, gauge_name) for short names")
     ap.add_argument("--exclude", nargs="*", default=[])
+    ap.add_argument("--usgs", choices=("daily", "hourly", "none"), default="daily",
+                    help="panel B: daily or hourly KGE vs USGS (hourly: variant results, overlay_variant.py)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
@@ -75,13 +79,18 @@ def main():
             xs.append(x)
             x += 1
         groups.append((c, start, x - 1, grp))
-        x += 0.8
+        x += 1.3
     df["x"] = xs
     X = df.x.to_numpy()
 
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(max(6.5, 0.28 * len(df) + 2), 6.2), dpi=200, sharex=True,
-                                   gridspec_kw={"height_ratios": [1.15, 1], "hspace": 0.12})
-    for ax in (ax1, ax2):
+    if a.usgs == "none":  # NWM panel only
+        fig, ax1 = plt.subplots(1, 1, figsize=(10, 4.2), dpi=200)
+        axes = (ax1,)
+    else:
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6.4), dpi=200, sharex=True,
+                                       gridspec_kw={"height_ratios": [1.15, 1], "hspace": 0.12})
+        axes = (ax1, ax2)
+    for ax in axes:
         ax.axhline(0, color="#cccccc", lw=0.8, zorder=0)
         # mean-flow benchmark (Knoben et al. 2019): KGE of predicting the reference's mean every step
         ax.axhline(MEAN_FLOW_KGE, color="#999999", lw=0.8, ls=(0, (4, 3)), zorder=0)
@@ -100,31 +109,37 @@ def main():
         ax1.plot([xi, xi], [max(b, FLOOR), max(f, FLOOR)], color="#d0d0d0", lw=1.5, zorder=1,
                  solid_capstyle="round")
     # where both before and after are off the axis, label only the after value
-    clipped(ax1, X, df.kge_valid_before, GRAY, 22, 2, "before calibration",
-            annotate=~(df.kge_valid_after.to_numpy(float) < FLOOR))
-    clipped(ax1, X, df.kge_valid_after, BLUE, 30, 3, "after calibration")
+    clipped(ax1, X, df.kge_valid_before, GRAY, 22, 2, "before calibration", annotate=False)
+    clipped(ax1, X, df.kge_valid_after, BLUE, 30, 3, "after calibration", annotate=False)
+    ax1.plot([], [], color=INK, lw=1.4, label="group median\n(value in header)")
+    ax1.scatter([], [], marker="v", s=22, color="white", edgecolors=INK2, linewidths=1, label="below −1 (off scale)")
     for c, s, e, grp in groups:
         m = grp.kge_valid_after.median()
         ax1.plot([s - 0.35, e + 0.35], [max(m, FLOOR)] * 2, color=INK, lw=1.4, zorder=4)
-        ax1.annotate(f"median {m:.2f}", (e + 0.4, max(m, FLOOR)), xytext=(0, 5), textcoords="offset points",
-                     fontsize=6.5, color=INK, va="bottom")
-        ax1.annotate(f"{CLASS_SHORT.get(c, c)}\n(n={len(grp)})", ((s + e) / 2, 1.04), xycoords=("data", "data"),
-                     ha="center", va="bottom", fontsize=7.5, color=INK, annotation_clip=False, linespacing=1.0)
+        name = CLASS_SHORT.get(c, c)
+        if len(grp) <= 4:  # narrow group: one word per line so neighbouring headers don't collide
+            name = name.replace(" ", "\n")
+        head = f"{name}\nn={len(grp)}\n" + ("" if len(grp) <= 4 else "median ") + f"{m:.2f}".replace("-", "−")
+        ax1.annotate(head,
+                     ((s + e) / 2, 1.06), xycoords=("data", "data"),
+                     ha="center", va="bottom", fontsize=6.5, color=INK, annotation_clip=False, linespacing=1.1)
     ax1.set_ylabel("catchment KGE vs NWM\n(held-out, median)", fontsize=8)
     ax1.legend(loc="upper left", fontsize=7, frameon=False, handletextpad=0.2, bbox_to_anchor=(1.01, 1.0))
 
     # B: NWM vs USGS and calibrated vs USGS at the outlet
-    clipped(ax2, X - 0.15, df.usgs_valid_nwm, ORANGE, 24, 3, "NWM inflow,\nbasin sum")
-    clipped(ax2, X + 0.15, df.usgs_valid_after, BLUE, 24, 3, "calibrated NextGen,\nbasin sum")
-    ax2.set_ylabel("daily KGE vs USGS gage\n(held-out, unrouted)", fontsize=8)
-    ax2.legend(loc="upper left", fontsize=7, frameon=False, handletextpad=0.2, bbox_to_anchor=(1.01, 1.0))
+    ax2 = axes[-1]
+    if a.usgs != "none":
+        un, ua = (("usgs_hourly_valid_nwm", "usgs_hourly_valid_after") if a.usgs == "hourly"
+                  else ("usgs_valid_nwm", "usgs_valid_after"))
+        clipped(ax2, X - 0.15, df[un], ORANGE, 24, 3, "NWM inflow,\nbasin sum", annotate=False)
+        clipped(ax2, X + 0.15, df[ua], BLUE, 24, 3, "calibrated NextGen,\nbasin sum", annotate=False)
+        ax2.set_ylabel(f"{a.usgs} KGE vs USGS gage\n(held-out, unrouted)", fontsize=8)
+        ax2.legend(loc="upper left", fontsize=7, frameon=False, handletextpad=0.2, bbox_to_anchor=(1.01, 1.0))
     ax2.set_xticks(X, df.basin, rotation=60, ha="right", fontsize=6.5)
     for c, s, e, grp in groups[1:]:
-        for ax in (ax1, ax2):
-            ax.axvline(s - 0.9, color="#e4e4e4", lw=0.8, zorder=0)
+        for ax in axes:
+            ax.axvline(s - 1.15, color="#e4e4e4", lw=0.8, zorder=0)
 
-    fig.suptitle("Held-out KGE by basin group: calibrated model vs NWM (top), NWM and calibrated model vs USGS (bottom)",
-                 fontsize=9.5, x=0.01, ha="left", y=1.0)
     fig.savefig(a.out + ".png", bbox_inches="tight")
     fig.savefig(a.out + ".pdf", bbox_inches="tight")
     print(f"{a.out}.png/.pdf/.csv: {len(df)} basins, classes " +
