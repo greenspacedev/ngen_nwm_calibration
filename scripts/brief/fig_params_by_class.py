@@ -79,6 +79,8 @@ def main():
     nb = b.groupby("group").size()
     sel = v.groupby(["param", "group"]).gage.nunique()
 
+    all_kept = bool((sel == nb.reindex([g_ for _, g_ in sel.index]).to_numpy()).all()) and \
+        len(sel) == len(ORDER) * len(groups)  # every basin calibrated every parameter: no k/n row
     ncol = 5
     nrow = int(np.ceil(len(ORDER) / ncol))
     fig, axs = plt.subplots(nrow, ncol, figsize=(1.55 * ncol + 0.6, 2.05 * nrow + 0.4), dpi=200, sharey=True)
@@ -94,8 +96,9 @@ def main():
                 ax.plot([i, i], [q1, q3], color=INK, lw=2.2, zorder=3, solid_capstyle="round")
                 ax.plot([i - 0.28, i + 0.28], [med, med], color=INK, lw=1.4, zorder=4)
             k = int(sel.get((n, gname), 0))
-            ax.text(i, -0.13, f"{k}/{nb[gname]}", ha="center", va="top", fontsize=5.5,
-                    color=INK if k else "#aaaaaa")
+            if not all_kept:
+                ax.text(i, -0.13, f"{k}/{nb[gname]}", ha="center", va="top", fontsize=5.5,
+                        color=INK if k else "#aaaaaa")
         ax.set_title(n + (" (log)" if log else ""), fontsize=8, color=INK, pad=3)
         ax.set_ylim(-0.04, 1.04)
         ax.set_yticks([])
@@ -104,19 +107,21 @@ def main():
         ax.set_xlim(-0.6, len(groups) - 0.4)
         ax.set_xticks(range(len(groups)), [CLASS_SHORT.get(g_, g_) for g_ in groups], rotation=55, ha="right",
                       fontsize=6)
-        ax.tick_params(length=0, labelsize=6, pad=14)
+        ax.tick_params(length=0, labelsize=6, pad=2 if all_kept else 14)
         ax.tick_params(axis="y", pad=2)
         ax.grid(axis="y", color="#eeeeee", lw=0.5)
         for s in ax.spines.values():
             s.set_visible(False)
+    for i, ax in enumerate(list(axs.flat)[:len(ORDER)]):  # group names only on each column's bottom panel
+        if i + ncol < len(ORDER):
+            ax.tick_params(labelbottom=False)
     for ax in list(axs.flat)[len(ORDER):]:
         ax.axis("off")
     last = list(axs.flat)[len(ORDER)]
     last.text(0, 0.95, "dots: calibrated value per catchment\nbar: median and interquartile range\n"
-              "k/n under a column: basins in that\ngroup whose screening kept it",
+              "axis ends: the calibration range" + ("" if all_kept else "\nk/n under a column: basins in that\n"
+                                                    "group whose screening kept it"),
               fontsize=6.5, color=INK2, va="top", transform=last.transAxes)
-    fig.suptitle("Calibrated CFE parameters by basin group (position in the calibration range)", fontsize=9.5,
-                 x=0.01, ha="left")
     fig.tight_layout()
     fig.savefig(a.out + ".png", bbox_inches="tight")
     fig.savefig(a.out + ".pdf", bbox_inches="tight")

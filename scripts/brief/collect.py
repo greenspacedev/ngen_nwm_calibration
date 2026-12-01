@@ -16,7 +16,7 @@ import pandas as pd
 CLASS_ORDER = ["snow", "mixed snow/rain", "rain", "flat/ag", "arid (snowmelt)", "arid-like", "arid (rain-fed)"]
 # Display groups that override the classifier for the brief (the class column keeps the classifier's label).
 # Martin Ck: NWM runoff is 17% of P (classifier: mixed), but NWM's inflow there is 91% bucket and it
-# fails calibration exactly like Susie Ck (results/arid_mechanism/summary.md section 3). Will, 2026-11-30.
+# fails calibration exactly like Susie Ck (results/arid_mechanism/summary.md section 3). Decided 2026-11-30.
 GROUP_OVERRIDE = {"10329500": "arid-like"}
 EPHEMERAL_ZERO_DAYS = 0.9
 # Subset area vs the gage's USGS drainage area (CAMELS area_gages2). Outside this band the NGIAB subset
@@ -29,8 +29,9 @@ CLASS_SHORT = {"snow": "snow", "mixed snow/rain": "mixed", "rain": "rain", "flat
                "arid (snowmelt)": "arid snowmelt", "arid-like": "arid-like", "arid (rain-fed)": "arid rain-fed"}
 NAMES = {"02450250": "Sipsey Fk AL", "03180500": "Greenbrier WV", "04296000": "Black R VT",
          "05592050": "Robinson Ck IL", "10154200": "Provo R UT", "12020000": "Chehalis WA",
-         "10321590": "Susie Ck NV", "10329500": "Martin Ck NV", "09512280": "Cave Ck AZ"}
-ORIGINAL_TEST = set(NAMES)
+         "10321590": "Susie Ck NV", "10329500": "Martin Ck NV", "09512280": "Cave Ck AZ",
+         "03340800": "Big Raccoon Ck IN"}
+ORIGINAL_TEST = set(NAMES) - {"03340800"}
 
 
 def short_name(n: str) -> str:
@@ -98,6 +99,10 @@ def basins(root: Path, sweep_csv: Path | None = None, exclude=()) -> pd.DataFram
             "usgs_calib_nwm": e.get("usgs_daily_kge_calib", {}).get("nwm"),
             "usgs_calib_after": e.get("usgs_daily_kge_calib", {}).get("calibrated"),
             "usgs_coverage_valid": e.get("usgs_coverage_valid"),
+            # hourly KGE vs USGS (hourly mean of 15-min discharge), held-out; only in variant results
+            # (overlay_variant.py from rerun_eval.py)
+            "usgs_hourly_valid_nwm": e.get("usgs_hourly_kge_valid", {}).get("nwm"),
+            "usgs_hourly_valid_after": e.get("usgs_hourly_kge_valid", {}).get("calibrated"),
             "screen_selected": len(st["steps"].get("screen", {}).get("selected", [])),
         })
     df = pd.DataFrame(rows)
@@ -105,7 +110,8 @@ def basins(root: Path, sweep_csv: Path | None = None, exclude=()) -> pd.DataFram
         df["usgs_area_km2"] = df.gage.map(usgs_area)
         df["area_ratio"] = df.area_km2 / df.usgs_area_km2
         df["bad_subset"] = df.area_ratio.notna() & ~df.area_ratio.between(*AREA_RATIO_OK)
-        for c in ("usgs_valid_nwm", "usgs_valid_after", "usgs_calib_nwm", "usgs_calib_after"):
+        for c in ("usgs_valid_nwm", "usgs_valid_after", "usgs_calib_nwm", "usgs_calib_after",
+                  "usgs_hourly_valid_nwm", "usgs_hourly_valid_after"):
             df.loc[df.bad_subset, c] = float("nan")
         df["excluded"] = df.ephemeral
     if len(df):

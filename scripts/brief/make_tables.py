@@ -62,8 +62,8 @@ def main():
         "Calib. years after": b.kge_calib_after.map(kge_txt),
         "USGS daily: NWM": b.usgs_valid_nwm.map(kge_txt),
         "USGS daily: calibrated": b.usgs_valid_after.map(kge_txt),
-        "ET / NWM": b.et_ratio_valid.map(f2),
-        "Params kept": b.screen_selected.astype(str),
+        "USGS hourly: NWM": b.usgs_hourly_valid_nwm.map(kge_txt),
+        "USGS hourly: calibrated": b.usgs_hourly_valid_after.map(kge_txt),
         "Subset / USGS area": b.area_ratio.map(lambda x: "" if np.isnan(x) else f"{x:.2f}"),
         "Note": np.where(b.ephemeral, "ephemeral gage: KGE undefined",
                          np.where(b.bad_subset, "subset area mismatch: no USGS comparison",
@@ -77,11 +77,11 @@ def main():
     for g, grp in ok.groupby("group", sort=False):
         rows.append({
             "Group": CLASS_SHORT.get(g, g), "Basins": len(grp), "Catchments": int(grp.scored.sum()),
-            "Held-out KGE vs NWM, median (range)":
-                f"{grp.kge_valid_after.median():.2f} ({kge_txt(grp.kge_valid_after.min())} to {grp.kge_valid_after.max():.2f})",
-            "Basins beating mean-flow benchmark": f"{(grp.kge_valid_after > MEAN_FLOW_KGE).sum()}/{len(grp)}",
-            "NWM vs USGS daily, median": kge_txt(grp.usgs_valid_nwm.median()),
-            "Calibrated vs USGS daily, median": kge_txt(grp.usgs_valid_after.median()),
+            "KGE vs NWM, median (range)":
+                (f"{grp.kge_valid_after.median():.2f} ({grp.kge_valid_after.min():.2f} to {grp.kge_valid_after.max():.2f})" if len(grp) > 1 else f"{grp.kge_valid_after.median():.2f}"),
+            "Beat benchmark": f"{(grp.kge_valid_after > MEAN_FLOW_KGE).sum()}/{len(grp)}",
+            "NWM vs USGS hourly": kge_txt(grp.usgs_hourly_valid_nwm.median()),
+            "Calibrated vs USGS hourly": kge_txt(grp.usgs_hourly_valid_after.median()),
         })
     c = pd.DataFrame(rows)
     eph = b[b.excluded]
