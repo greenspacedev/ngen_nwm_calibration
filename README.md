@@ -17,13 +17,17 @@ see [Engine](docs/cli_plan.md#engine).
 ```
 git clone https://github.com/greenspacedev/ngen_nwm_calibration
 cd ngen_nwm_calibration
+engine/build_native.sh        # macOS, one time (~10 min): builds the model engine into ~/.ngencal/engine
 uv run ngencal setup          # one time: builds the Rust kernel (needs cargo), checks the engine
 uv run ngencal doctor         # what's ready and what's missing
 uv run ngencal classify 10154200
 uv run ngencal basin 10154200
 ```
 
-`uv run` installs the Python dependencies on first use; nothing else needs installing by hand.
+`uv run` installs the Python dependencies on first use. `engine/build_native.sh` needs git, a
+conda-forge package manager (micromamba, mamba or conda) and, on macOS, the Xcode command line tools;
+its toolchain goes in `~/.ngencal/engine-build`, nothing system-wide. Its environment also has cargo,
+for `ngencal setup` if you don't have Rust: `PATH=~/.ngencal/engine-build/env/bin:$PATH uv run ngencal setup`.
 Rerunning the same command resumes an interrupted run. Data and runs go to `./workspace/`
 (`--workspace` or `$NGENCAL_WORKSPACE` to change it).
 
