@@ -114,6 +114,7 @@ def vpu(
     max_gb: Annotated[Optional[float], typer.Option(help="disk guard: stop (resumably) when the home folder passes this many GB; finished blocks' bundles are deleted from 80% of it", rich_help_panel=G_WHERE)] = None,
     block: Annotated[int, typer.Option(help="catchments per calibration block (disk: ~2 MB of bundle per catchment)", rich_help_panel=G_WHERE)] = 2000,
     prep_timeout: Annotated[int, typer.Option(help="seconds before a forcing piece counts as hung and is retried", rich_help_panel=G_WHERE)] = 1800,
+    piece_months: Annotated[int, typer.Option(help="forcing prep piece length; each piece's raw AORC cache is on disk while it runs (per month: VPU 06 ~7 GB, VPU 09 ~24 GB)", rich_help_panel=G_WHERE)] = 3,
     method: Annotated[Optional[Path], typer.Option(help="method file; merged over the default (ngencal/method_default.toml)", rich_help_panel=G_METHOD)] = None,
     iterations: Annotated[Optional[int], typer.Option(help="DDS iterations per catchment", rich_help_panel=G_METHOD)] = None,
     seeds: Annotated[Optional[int], typer.Option(help="independent calibrations; per catchment the best is kept", rich_help_panel=G_METHOD)] = None,
@@ -123,7 +124,7 @@ def vpu(
     force: Annotated[Optional[str], typer.Option(help="redo these steps even if done (comma list)", rich_help_panel=G_STEPS)] = None,
     verbose: Verbose = False,
 ):
-    """Calibrate every catchment of a VPU: prep (forcing in quarter-year pieces), targets (NWM for the
+    """Calibrate every catchment of a VPU: prep (forcing in pieces of a few months), targets (NWM for the
     whole VPU), calibrate (blocks of catchments on the Rust kernel), report.
 
     Not yet in VPU mode: stage 1 snow, Morris screening (every method parameter is calibrated), USGS."""
@@ -136,7 +137,7 @@ def vpu(
     eng = find_engine(engine, m["engine"]["bmi_driver_image"])
     run = V.VpuRun(gid=vpu_id, name=name or f"vpu-{vpu_id}", ws=ws, method=m, engine=eng,
                    threads=threads or os.cpu_count() or 4)
-    run.max_gb, run.block, run.prep_timeout = max_gb, block, prep_timeout
+    run.max_gb, run.block, run.prep_timeout, run.piece_months = max_gb, block, prep_timeout, piece_months
     run.load_state(force_new_method=False)
     run.state["kind"] = "vpu"
     run.save()
