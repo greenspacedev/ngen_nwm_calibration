@@ -44,6 +44,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # noah_pass; ngencal runs scripts with -I
 import xarray as xr  # noqa: E402
 from calibrate import load_land, load_target, load_template  # noqa: E402
 from noah_pass import read_cats  # noqa: E402
