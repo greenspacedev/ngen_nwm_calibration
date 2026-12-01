@@ -2,6 +2,7 @@
 
     uv run ngencal basin 10154200            one basin, end to end
     uv run ngencal classify 10154200         what kind of basin is this? (prep + targets + qa only)
+    uv run ngencal vpu 09                    every catchment of a VPU
     uv run ngencal status [RUN]              what a run has done
     uv run ngencal doctor                    check the machine
     uv run ngencal setup                     one-time setup (Rust kernel; engine check)
@@ -100,11 +101,71 @@ def classify(
         ui.info("  " + line)
 
 
+VPU_STEPS = ["prep", "targets", "calibrate", "report"]
+
+
 @app.command()
-def vpu(vpu_id: Annotated[str, typer.Argument(help="VPU ID, e.g. 16")]):
-    """Calibrate a whole VPU (planned)."""
-    raise SystemExit("ngencal vpu: planned. It needs bulk VPU data prep (Rust phase 4, branch cfe-rust) and "
-                     "per-class screening on example basins; see docs/cli_plan.md.")
+def vpu(
+    vpu_id: Annotated[str, typer.Argument(help="VPU ID as the hydrofabric writes it, e.g. 06, 09, 03W, 10U")],
+    workspace: Workspace_ = None,
+    name: Annotated[Optional[str], typer.Option(help="run name; rerunning a name resumes it [default: vpu-<id>]", rich_help_panel=G_WHERE)] = None,
+    engine: Annotated[str, typer.Option(help="auto, native or docker", rich_help_panel=G_WHERE)] = "auto",
+    threads: Annotated[int, typer.Option(help="parallel threads [default: all cores]", rich_help_panel=G_WHERE)] = 0,
+    max_gb: Annotated[Optional[float], typer.Option(help="disk guard: stop (resumably) when the home folder passes this many GB; finished blocks' bundles are deleted from 80% of it", rich_help_panel=G_WHERE)] = None,
+    block: Annotated[int, typer.Option(help="catchments per calibration block (disk: ~2 MB of bundle per catchment)", rich_help_panel=G_WHERE)] = 2000,
+    prep_timeout: Annotated[int, typer.Option(help="seconds before a forcing piece counts as hung and is retried", rich_help_panel=G_WHERE)] = 1800,
+    method: Annotated[Optional[Path], typer.Option(help="method file; merged over the default (ngencal/method_default.toml)", rich_help_panel=G_METHOD)] = None,
+    iterations: Annotated[Optional[int], typer.Option(help="DDS iterations per catchment", rich_help_panel=G_METHOD)] = None,
+    seeds: Annotated[Optional[int], typer.Option(help="independent calibrations; per catchment the best is kept", rich_help_panel=G_METHOD)] = None,
+    params: Annotated[Optional[str], typer.Option(help="calibrate only these CFE parameters (comma list) [default: all in the method]", rich_help_panel=G_METHOD)] = None,
+    steps: Annotated[Optional[str], typer.Option(help=f"only these steps (comma list of {','.join(VPU_STEPS)})", rich_help_panel=G_STEPS)] = None,
+    from_step: Annotated[Optional[str], typer.Option("--from", help="start at this step (earlier steps must be done)", rich_help_panel=G_STEPS)] = None,
+    force: Annotated[Optional[str], typer.Option(help="redo these steps even if done (comma list)", rich_help_panel=G_STEPS)] = None,
+    verbose: Verbose = False,
+):
+    """Calibrate every catchment of a VPU: prep (forcing in quarter-year pieces), targets (NWM for the
+    whole VPU), calibrate (blocks of catchments on the Rust kernel), report.
+
+    Not yet in VPU mode: stage 1 snow, Morris screening (every method parameter is calibrated), USGS."""
+    from .engine import find_engine
+    from .pipeline import run_steps
+    from .steps import vpu as V
+    ui.VERBOSE = verbose
+    m, _ = _method(method, iterations, seeds, params)
+    ws = Workspace.resolve(workspace)
+    eng = find_engine(engine, m["engine"]["bmi_driver_image"])
+    run = V.VpuRun(gid=vpu_id, name=name or f"vpu-{vpu_id}", ws=ws, method=m, engine=eng,
+                   threads=threads or os.cpu_count() or 4)
+    run.max_gb, run.block, run.prep_timeout = max_gb, block, prep_timeout
+    run.load_state(force_new_method=False)
+    run.state["kind"] = "vpu"
+    run.save()
+    ui.set_log(run.dir / "run.log")
+    selected = [s for s in VPU_STEPS if not steps or s in _csv(steps)]
+    if from_step:
+        if from_step not in VPU_STEPS:
+            raise SystemExit(f"--from: unknown step {from_step}")
+        selected = [s for s in selected if VPU_STEPS.index(s) >= VPU_STEPS.index(from_step)]
+    bad = [s for s in _csv(steps) + _csv(force) if s not in VPU_STEPS]
+    if bad:
+        raise SystemExit(f"unknown step(s): {', '.join(bad)}; steps are {', '.join(VPU_STEPS)}")
+    ui.info(f"VPU {vpu_id}: run {run.name} | {eng.describe()} | {run.threads} threads | workspace {ws.root}"
+            + (f" | disk guard {max_gb:.0f} GB" if max_gb else ""))
+    ui.warn("VPU mode: no stage 1 snow and no screening yet (see `ngencal vpu --help`)")
+    t0 = time.time()
+    try:
+        run_steps(run, V.STEPS, selected, set(_csv(force)))
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        ui.detail(traceback.format_exc())
+        ui.info(f"\nfailed: {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")
+        ui.info(f"  full error in {run.dir / 'run.log'}; fix and rerun the same command to resume")
+        ui.set_log(None)
+        raise typer.Exit(1)
+    ui.info(f"\nVPU {vpu_id} done in {ui.fmt_s(time.time() - t0)}; results in {run.dir}")
+    ui.set_log(None)
 
 
 @app.command()
@@ -123,17 +184,19 @@ def status(run: Annotated[Optional[str], typer.Argument(help="run name; omit to 
         for d in sorted((ws.root / "runs").iterdir()):
             f = d / "state.json"
             if f.exists():
-                st = json.loads(f.read_text())["steps"]
-                done = [k for k in STEP_NAMES if st.get(k, {}).get("status") in ("done", "skipped")]
+                full = json.loads(f.read_text())
+                st, names = full["steps"], VPU_STEPS if full.get("kind") == "vpu" else STEP_NAMES
+                done = [k for k in names if st.get(k, {}).get("status") in ("done", "skipped")]
                 failed = [k for k, v in st.items() if v.get("status") == "failed"]
-                tag = f"failed at {failed[0]}" if failed else ("complete" if "report" in done else f"{len(done)}/{len(STEP_NAMES)} steps")
+                tag = f"failed at {failed[0]}" if failed else ("complete" if "report" in done else f"{len(done)}/{len(names)} steps")
                 ui.info(f"{d.name:<28} {tag}")
         return
     f = ws.run(run) / "state.json"
     if not f.exists():
         raise SystemExit(f"no run {run} in {ws.root / 'runs'}")
-    st = json.loads(f.read_text())["steps"]
-    for k in STEP_NAMES:
+    full = json.loads(f.read_text())
+    st = full["steps"]
+    for k in VPU_STEPS if full.get("kind") == "vpu" else STEP_NAMES:
         v = st.get(k)
         if v:
             ui.info(f"  {k:<10} {v['status']:<8} {ui.fmt_s(v['seconds']):>6}  {v.get('summary', '')}")
