@@ -25,6 +25,7 @@ import argparse
 import copy
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -61,9 +62,6 @@ def main():
     ap.add_argument("--check-against", type=Path,
                     help="a coupled f64 run folder (e.g. golden stage2/run): QINSUR, EVAPOTRANS, SNEQV must be bit-identical")
     args = ap.parse_args()
-    if NATIVE_ENGINE:
-        sys.exit("noah_pass.py runs bmi-driver in Docker only (CAL_NATIVE_ENGINE is set)")
-
     rc = tomllib.loads((REPO / args.config).read_text())["run"]
     basin = REPO / rc["basin"]
     out = (REPO / args.out).resolve()
@@ -100,8 +98,27 @@ def main():
            "-v", f"{out}:/ngen/ngen/data/{F64_DIR}",
            "--entrypoint", "bash", args.image, "-c", script]
     t0 = time.time()
-    with open(out / "bmi-driver.log", "w") as lf:
-        rcode = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT).returncode
+    if NATIVE_ENGINE:
+        # Native engine (the Mac): the same layout as the Docker mounts, built from symlinks in a
+        # scratch folder next to <out>; bmi-driver runs with that folder as its data dir. The basin's
+        # Noah namelists must point at the native static tables (calibrate.localize_work on the basin).
+        w = out.parent / f".{out.name}_native"
+        if w.exists():
+            shutil.rmtree(w)
+        w.mkdir()
+        (w / "config").symlink_to(b / "config")
+        (w / "forcings").symlink_to(b / "forcings")
+        (w / F64_DIR).parent.mkdir(parents=True, exist_ok=True)
+        (w / F64_DIR).symlink_to(out)
+        cmd = [str(NATIVE_ENGINE / "bin" / "bmi-driver"), ".", "--config", f"{F64_DIR}/realization.json",
+               "-j", str(args.procs), "--progress", "none"]
+        with open(out / "bmi-driver.log", "w") as lf:
+            rcode = subprocess.run(cmd, cwd=w, stdout=lf, stderr=subprocess.STDOUT).returncode
+        shutil.rmtree(w)
+        args.image = f"native:{NATIVE_ENGINE}"
+    else:
+        with open(out / "bmi-driver.log", "w") as lf:
+            rcode = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT).returncode
     dt = time.time() - t0
     if rcode != 0:
         sys.exit(f"bmi-driver failed (exit {rcode}); see {out / 'bmi-driver.log'}")
