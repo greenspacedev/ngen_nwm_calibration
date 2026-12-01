@@ -3,7 +3,7 @@
 Engine, in order of preference unless --engine says otherwise:
     native  $NGENCAL_ENGINE or ~/.ngencal/engine: bin/bmi-driver, lib/lib{cfebmi,surfacebmi}.*,
             datasets/static/ (macOS, or Linux without Docker). bmi-driver needs the f64-output
-            branch of greenspacedev/bmi-driver (86d6b46 or later).
+            branch of greenspacedev/bmi-driver (86d6b46 or later). engine/build_native.sh builds it.
     docker  the bmi-driver fork image (method [engine].bmi_driver_image), Linux with Docker.
 """
 

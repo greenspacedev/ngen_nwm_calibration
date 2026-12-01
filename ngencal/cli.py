@@ -160,7 +160,7 @@ def doctor(workspace: Workspace_ = None):
     dock = docker_image_ok(img)
     line(not nat_missing or dock, "model engine",
          f"native {nat}" if not nat_missing else (f"docker {img}" if dock else
-         f"no native engine at {nat} and no Docker image {img}; see docs/cli_plan.md 'Engine'"))
+         f"no native engine at {nat} and no Docker image {img}; build one with engine/build_native.sh"))
     x = cfe_calib()
     line(bool(x), "Rust kernel (cfe-calib)", str(x) if x else "run `ngencal setup` (needs cargo)")
     try:
