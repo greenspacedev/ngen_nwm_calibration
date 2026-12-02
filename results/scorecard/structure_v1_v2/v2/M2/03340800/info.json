@@ -1,0 +1,62 @@
+{
+ "arm": "M2",
+ "gage": "03340800",
+ "set": "",
+ "source": "/Users/wburns/cal/rerun_all13/all13_500x3/03340800",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/sweep-03340800/bundle",
+ "uncalibrated": false,
+ "class": "rain",
+ "qa_flag": {
+  "cat-830713": true,
+  "cat-830714": false,
+  "cat-830709": false,
+  "cat-830710": false,
+  "cat-830712": false,
+  "cat-830711": false
+ },
+ "ranges": {
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "b": [
+   1.0,
+   15.0
+  ],
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "Cgw": [
+   1.8e-06,
+   0.01,
+   "log"
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ],
+  "slope": [
+   0.0,
+   1.0
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "Kn": [
+   0.0,
+   1.0
+  ],
+  "expon": [
+   1.0,
+   8.0
+  ],
+  "satpsi": [
+   0.01,
+   0.955
+  ]
+ },
+ "manifest": null
+}

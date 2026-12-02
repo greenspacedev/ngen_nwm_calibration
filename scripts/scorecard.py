@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""Scorecard (docs/methodology.md §5; thread Q0.1): one table for every run, scored the same way.
+
+Two steps, so the slow one runs where the bundles are (the Mac or the VM) and the report runs anywhere:
+
+  score   For each run folder (an ngencal run: bundle/, stage2.toml, best_params.csv), score the
+          calibrated parameters with the Rust kernel (`cfe-calib score`) in the calibration and held-out
+          windows. Writes <out>/<arm>/<gage>/score_{calib,valid}.csv plus info.json (QA flags, class,
+          parameter ranges, the run's manifest if it has one). Arms:
+            --arm M1=/path/runs/sweep-{gage}                      the run's own best_params.csv
+            --arm M2=/path/rerun_all13/all13_500x3/{gage}         params from there; the bundle, QA and
+                     --bundle-from /path/runs/sweep-{gage}        config from the run it was calibrated on
+            --arm uncalibrated=/path/runs/sweep-{gage} --uncalibrated   template parameters
+          {gage} is filled from --gages (a benchmark set name from ngencal/benchmarks/sets.toml, or a
+          comma list).
+
+  report  Read the scored arms and write summary.md, scorecard.json and per_catchment.csv: per arm the
+          denominators, held-out KGE vs the NWM target (median of QA-passing catchments, and by class),
+          KGE r / alpha / beta, NSE, top-10% NSE, log NSE, volume error high / low, ET ratio, share of
+          parameters within 1% of a range bound; per arm vs --ref, the paired basin-median difference
+          with a basin-block bootstrap 90% CI.
+
+Not yet in v0 (methodology §5): SWE KGE, the three skill-loss gaps (need the ceiling run X2.8), routed
+outlet KGE, core-hours, USGS. The kernel scores CFE on the bundle's saved Noah outputs, so held-out KGE
+matches the full model's to ~1e-6 (evaluate checks it per run).
+
+usage:
+  scorecard.py score --arm NAME=DIR [--bundle-from DIR] [--uncalibrated] --gages B-dev,B-confirm \
+                     --kernel rust/target/release/cfe-calib --out results/scorecard/<name> [--threads 2]
+  scorecard.py report results/scorecard/<name> --ref M1 [--out DIR]
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+SETS = ROOT / "ngencal" / "benchmarks" / "sets.toml"
+MEAN_FLOW_KGE = 1 - np.sqrt(2)  # KGE of a constant equal to the target's mean (benchmark, D0.2)
+METRICS = ["kge", "kge_r", "kge_alpha", "kge_beta", "nse", "nse_high", "log_nse", "bias_high", "bias_low",
+           "et_ratio_cfe", "kge_daily"]
+
+
+def gage_list(spec: str) -> list[tuple[str, str]]:
+    """[(gage, set name)] from set names and/or gage IDs."""
+    sets = tomllib.loads(SETS.read_text()) if SETS.exists() else {}
+    out = []
+    for tok in spec.split(","):
+        tok = tok.strip()
+        if tok in sets:
+            out += [(g, tok) for g in sets[tok].get("gages", [])]
+        elif tok:
+            out.append((tok, ""))
+    return out
+
+
+def windows(run_dir: Path) -> dict:
+    m = tomllib.loads((run_dir / "method.toml").read_text()) if (run_dir / "method.toml").exists() else {}
+    p = m.get("period", {})
+    return {"calib": (p.get("calib_start", "2017-10-01"), p.get("calib_end", "2019-09-30 23:00")),
+            "valid": (p.get("valid_start", "2019-10-01"), p.get("valid_end", "2021-09-30 23:00"))}
+
+
+# ---------------------------------------------------------------- score
+def score(a):
+    name, pattern = a.arm.split("=", 1)
+    out_root = Path(a.out) / name
+    for gage, bset in gage_list(a.gages):
+        src = Path(pattern.format(gage=gage))
+        run = Path(a.bundle_from.format(gage=gage)) if a.bundle_from else src
+        d = out_root / gage
+        if not (run / "bundle" / "meta.json").exists():
+            print(f"{name} {gage}: no bundle in {run}; skipped", file=sys.stderr)
+            continue
+        if (d / "score_valid.csv").exists() and not a.force:
+            continue
+        d.mkdir(parents=True, exist_ok=True)
+        cfg_text = (run / "stage2.toml").read_text()
+        cfg = tomllib.loads(cfg_text)
+        if a.uncalibrated:
+            cats = [c["id"] for c in json.loads((run / "bundle" / "meta.json").read_text())["catchments"]]
+            pd.DataFrame({"cat_id": cats}).to_csv(d / "params.csv", index=False)
+        else:
+            f = src / "best_params.csv"
+            if not f.exists():
+                print(f"{name} {gage}: no {f}; skipped", file=sys.stderr)
+                d.rmdir()
+                continue
+            pd.read_csv(f).to_csv(d / "params.csv", index=False)
+        env = dict(os.environ, RAYON_NUM_THREADS=str(a.threads))
+        for win, (s, e) in windows(run).items():
+            cmd = [a.kernel, "score", "--bundle", run / "bundle", "--config", run / "stage2.toml",
+                   "--params", d / "params.csv", "--start", s, "--end", e, "--out", d / f"score_{win}.csv"]
+            r = subprocess.run(list(map(str, cmd)), capture_output=True, text=True, env=env)
+            if r.returncode:
+                raise SystemExit(f"{name} {gage} {win}: {r.stderr.strip()[-400:]}")
+        tc = Path(cfg["run"]["nwm_dir"]) / "target_check.csv"
+        flags = pd.read_csv(tc).set_index("divide_id")["flag"].astype(bool).to_dict() if tc.exists() else {}
+        cls = json.loads((run / "classify.json").read_text()) if (run / "classify.json").exists() else {}
+        man = src / "manifest.json"
+        info = {"arm": name, "gage": gage, "set": bset, "source": str(src), "bundle": str(run / "bundle"),
+                "uncalibrated": a.uncalibrated, "class": cls.get("class"), "qa_flag": flags,
+                "ranges": cfg.get("params", {}).get("CFE", {}),
+                "manifest": json.loads(man.read_text()) if man.exists() else None}
+        (d / "info.json").write_text(json.dumps(info, indent=1))
+        print(f"{name} {gage}: scored", file=sys.stderr)
+
+
+# ---------------------------------------------------------------- report
+GROUP_OVERRIDE = {"10329500": "arid-like"}  # scripts/brief/collect.py
+
+
+def pegged(params: pd.DataFrame, ranges: dict) -> float:
+    """Share of calibrated parameter values within 1% of a range bound (in the search's own scale)."""
+    hits, n = 0, 0
+    for k, r in ranges.items():
+        col = f"CFE.{k}"
+        if col not in params:
+            continue
+        v = params[col].dropna().to_numpy(float)
+        lo, hi = float(r[0]), float(r[1])
+        if len(r) > 2 and r[2] == "log":
+            v, lo, hi = np.log10(np.clip(v, 1e-30, None)), np.log10(lo), np.log10(hi)
+        u = (v - lo) / (hi - lo)
+        hits += int(((u < 0.01) | (u > 0.99)).sum())
+        n += len(u)
+    return hits / n if n else float("nan")
+
+
+def load(root: Path) -> tuple[pd.DataFrame, dict]:
+    rows, info = [], {}
+    for d in sorted(p for p in root.glob("*/*") if (p / "info.json").exists()):
+        i = json.loads((d / "info.json").read_text())
+        arm, gage = i["arm"], i["gage"]
+        info[(arm, gage)] = i
+        sc = {w: pd.read_csv(d / f"score_{w}.csv").set_index("cat_id") for w in ("calib", "valid")}
+        v = sc["valid"].copy()
+        v.columns = [f"{c}" for c in v.columns]
+        v["kge_calib"] = sc["calib"]["kge"]
+        v["arm"], v["gage"], v["set"] = arm, gage, i["set"]
+        v["group"] = GROUP_OVERRIDE.get(gage, i["class"])
+        v["qa_ok"] = [not i["qa_flag"].get(c, True) for c in v.index]
+        rows.append(v.reset_index())
+        if not i["uncalibrated"]:
+            p = pd.read_csv(d / "params.csv")
+            info[(arm, gage)]["pegged"] = pegged(p, i["ranges"])
+    return pd.concat(rows, ignore_index=True), info
+
+
+def basin_paired(diff: pd.Series, gages: pd.Series, n_boot=2000, seed=0):
+    """Per-catchment paired difference -> median per basin -> median across basins, with a basin-block
+    bootstrap 90% CI (methodology §5; same as scripts/optimizer_compare.py)."""
+    per = diff.groupby(gages.values).median()
+    vals = per.to_numpy()
+    rng = np.random.default_rng(seed)
+    boots = np.median(rng.choice(vals, size=(n_boot, len(vals)), replace=True), axis=1)
+    return float(np.median(vals)), float(np.quantile(boots, 0.05)), float(np.quantile(boots, 0.95)), \
+        float((per > 0).mean()), len(vals)
+
+
+def report(a):
+    root = Path(a.folder)
+    out = Path(a.out or root)
+    df, info = load(root)
+    arms = list(dict.fromkeys(df.arm))
+    ok = df[df.qa_ok]
+    # only basins every arm has, so arms are compared on the same catchments
+    common = set.intersection(*(set(df[df.arm == x].gage) for x in arms))
+    ok = ok[ok.gage.isin(common)]
+    df.to_csv(out / "per_catchment.csv", index=False)  # read back with dtype={"gage": str}
+
+    card = {}
+    for x in arms:
+        s = ok[ok.arm == x]
+        allx = df[(df.arm == x) & df.gage.isin(common)]
+        bm = s.groupby("gage").kge.median()
+        peg = [info[(x, g)].get("pegged") for g in common if (x, g) in info]
+        peg = [p for p in peg if p is not None and np.isfinite(p)]
+        mans = {info[(x, g)]["manifest"]["tag"] for g in common if info.get((x, g), {}).get("manifest")}
+        card[x] = {"basins": len(common), "catchments": len(s), "excluded_qa": int(len(allx) - len(s)),
+                   "kge_calib": s.kge_calib.median(), "kge_valid": s.kge.median(),
+                   "kge_valid_basin_median": bm.median(),
+                   **{m: s[m].median() for m in METRICS if m in s and m != "kge"},
+                   "pegged": float(np.median(peg)) if peg else None,
+                   "by_group": s.groupby("group").kge.median().round(3).to_dict(),
+                   "basins_by_group": s.groupby("group").gage.nunique().to_dict(),
+                   "by_set": s.groupby("set").kge.median().round(3).to_dict(),
+                   "tags": sorted(mans)}
+    ref = a.ref if a.ref in arms else None
+    if ref:
+        r = ok[ok.arm == ref].set_index(["gage", "cat_id"])
+        for x in arms:
+            if x == ref:
+                continue
+            s = ok[ok.arm == x].set_index(["gage", "cat_id"])
+            idx = s.index.intersection(r.index)
+            d = s.loc[idx, "kge"] - r.loc[idx, "kge"]
+            m, lo, hi, share, nb = basin_paired(d, pd.Series(idx.get_level_values("gage")))
+            card[x]["vs_ref"] = {"ref": ref, "basin_diff": m, "ci90": [lo, hi], "basins_better": share,
+                                 "catchment_diff_median": float(d.median()),
+                                 "catchments_better_0.05": float((d > 0.05).mean()),
+                                 "catchments_worse_0.05": float((d < -0.05).mean())}
+    (out / "scorecard.json").write_text(json.dumps(card, indent=1, default=float))
+    (out / "summary.md").write_text(markdown(card, arms, ref, ok, root))
+    print((out / "summary.md").read_text())
+
+
+def f(v, p=2, sign=False):
+    if v is None or (isinstance(v, float) and not np.isfinite(v)):
+        return "–"
+    return f"{v:+.{p}f}" if sign else f"{v:.{p}f}"
+
+
+def markdown(card, arms, ref, ok, root) -> str:
+    c0 = card[arms[0]]
+    L = [f"# Scorecard: {root.name}", "",
+         f"{c0['basins']} basins; per arm the median over QA-passing catchments "
+         f"(QA-excluded: {', '.join(f'{x} {card[x]['excluded_qa']}' for x in arms)}). Hourly, vs the NWM target, "
+         "held-out WY2020–21 unless marked calib. Kernel scores (CFE on the bundle's Noah outputs). "
+         f"Mean-flow benchmark KGE {MEAN_FLOW_KGE:.2f}.", ""]
+    tags = {x: ", ".join(card[x]["tags"]) for x in arms if card[x]["tags"]}
+    if tags:
+        L += ["Run tags: " + "; ".join(f"{x} {t}" for x, t in tags.items()), ""]
+    L += ["## Main", "",
+          "| arm | catchments | KGE calib | **KGE held-out** | basin-median KGE | r | α | β | NSE | top-10% NSE | log NSE | vol err high | vol err low | ET ratio | pegged |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for x in arms:
+        c = card[x]
+        L.append(f"| {x} | {c['catchments']} | {f(c['kge_calib'])} | **{f(c['kge_valid'])}** | {f(c['kge_valid_basin_median'])} | "
+                 f"{f(c.get('kge_r'))} | {f(c.get('kge_alpha'))} | {f(c.get('kge_beta'))} | {f(c.get('nse'))} | "
+                 f"{f(c.get('nse_high'))} | {f(c.get('log_nse'))} | {f(c.get('bias_high'), 2, True)} | "
+                 f"{f(c.get('bias_low'), 2, True)} | {f(c.get('et_ratio_cfe'))} | "
+                 f"{'–' if c['pegged'] is None else f'{c['pegged']:.0%}'} |")
+    if ref and len(arms) > 1:
+        L += ["", f"## Paired vs {ref}", "",
+              "Per-catchment difference in held-out KGE → median per basin → median across basins; basin-block "
+              "bootstrap 90% CI. Seed noise floor ≈ ±0.02 at basin median (F0.5).", "",
+              "| arm | basin diff [90% CI] | basins better | catchment diff (median) | catchments +0.05 / −0.05 |",
+              "|---|---|---|---|---|"]
+        for x in arms:
+            v = card[x].get("vs_ref")
+            if v:
+                L.append(f"| {x} | {f(v['basin_diff'], 3, True)} [{f(v['ci90'][0], 3, True)}, {f(v['ci90'][1], 3, True)}] | "
+                         f"{v['basins_better']:.0%} | {f(v['catchment_diff_median'], 3, True)} | "
+                         f"{v['catchments_better_0.05']:.0%} / {v['catchments_worse_0.05']:.0%} |")
+    groups = sorted({g for x in arms for g in card[x]["by_group"]})
+    L += ["", "## Held-out KGE by class", "", "| class | basins | " + " | ".join(arms) + " |",
+          "|---|---|" + "---|" * len(arms)]
+    for g in groups:
+        L.append(f"| {g} | {card[arms[0]]['basins_by_group'].get(g, '')} | "
+                 + " | ".join(f(card[x]["by_group"].get(g)) for x in arms) + " |")
+    sets = sorted({s for x in arms for s in card[x]["by_set"] if s})
+    if sets:
+        L += ["", "## Held-out KGE by benchmark set", "", "| set | " + " | ".join(arms) + " |",
+              "|---|" + "---|" * len(arms)]
+        for s in sets:
+            L.append(f"| {s} | " + " | ".join(f(card[x]["by_set"].get(s)) for x in arms) + " |")
+    L += ["", "Not yet in v0: SWE KGE, skill-loss gaps (X2.8), routed outlet KGE, core-hours, USGS.",
+          "Columns: r, α (sd ratio), β (mean ratio) are the KGE parts; top-10% NSE uses the time steps where the "
+          "target is in its top 10%, against that subset's mean; log NSE uses ln(Q + 1% of mean target); vol err "
+          "high / low is the volume error in the target's top 10% / bottom 30%; pegged is the median share of "
+          "calibrated values within 1% of a range bound.", ""]
+    return "\n".join(L)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("score")
+    s.add_argument("--arm", required=True, help="NAME=DIR pattern with {gage}")
+    s.add_argument("--bundle-from", help="run folder pattern holding bundle/, stage2.toml, classify.json")
+    s.add_argument("--uncalibrated", action="store_true")
+    s.add_argument("--gages", required=True)
+    s.add_argument("--kernel", required=True)
+    s.add_argument("--out", required=True)
+    s.add_argument("--threads", type=int, default=2)
+    s.add_argument("--force", action="store_true")
+    r = sub.add_parser("report")
+    r.add_argument("folder")
+    r.add_argument("--ref")
+    r.add_argument("--out")
+    a = ap.parse_args()
+    score(a) if a.cmd == "score" else report(a)
+
+
+if __name__ == "__main__":
+    main()

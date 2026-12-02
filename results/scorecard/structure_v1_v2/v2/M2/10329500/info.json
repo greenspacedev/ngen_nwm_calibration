@@ -1,0 +1,95 @@
+{
+ "arm": "M2",
+ "gage": "10329500",
+ "set": "",
+ "source": "/Users/wburns/cal/rerun_all13/all13_500x3/10329500",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/sweep-10329500/bundle",
+ "uncalibrated": false,
+ "class": "mixed snow/rain",
+ "qa_flag": {
+  "cat-2868084": false,
+  "cat-2868087": false,
+  "cat-2868062": false,
+  "cat-2868071": false,
+  "cat-2868072": false,
+  "cat-2868074": false,
+  "cat-2868076": false,
+  "cat-2868069": false,
+  "cat-2868070": false,
+  "cat-2868066": false,
+  "cat-2868065": false,
+  "cat-2868030": false,
+  "cat-2868028": false,
+  "cat-2868077": false,
+  "cat-2868057": false,
+  "cat-2868068": false,
+  "cat-2868064": false,
+  "cat-2868085": false,
+  "cat-2868063": false,
+  "cat-2868082": false,
+  "cat-2868078": false,
+  "cat-2868083": false,
+  "cat-2868096": false,
+  "cat-2868079": false,
+  "cat-2868067": false,
+  "cat-2868080": false,
+  "cat-2868093": false,
+  "cat-2868103": false,
+  "cat-2868081": false,
+  "cat-2868104": false,
+  "cat-2868073": false,
+  "cat-2868092": false,
+  "cat-2868075": false,
+  "cat-2868097": false,
+  "cat-2868091": false,
+  "cat-2868027": false,
+  "cat-2868088": false,
+  "cat-2868105": false,
+  "cat-2868089": false,
+  "cat-2868029": false,
+  "cat-2868023": false,
+  "cat-2868102": false,
+  "cat-2868025": false,
+  "cat-2868086": false,
+  "cat-2868095": false,
+  "cat-2868024": false,
+  "cat-2868101": false,
+  "cat-2868108": false,
+  "cat-2868107": false,
+  "cat-2868106": false,
+  "cat-2868099": false,
+  "cat-2868090": false,
+  "cat-2868026": false,
+  "cat-2868094": false,
+  "cat-2868098": false,
+  "cat-2868100": false
+ },
+ "ranges": {
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "b": [
+   1.0,
+   15.0
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ],
+  "satpsi": [
+   0.01,
+   0.955
+  ]
+ },
+ "manifest": null
+}

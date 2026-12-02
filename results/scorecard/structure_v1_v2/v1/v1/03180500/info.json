@@ -1,0 +1,126 @@
+{
+ "arm": "v1",
+ "gage": "03180500",
+ "set": "",
+ "source": "/Users/wburns/cal/ngencal/workspace/runs/v1-03180500",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/v1-03180500/bundle",
+ "uncalibrated": false,
+ "class": "rain",
+ "qa_flag": {
+  "cat-796427": true,
+  "cat-796449": true,
+  "cat-796436": true,
+  "cat-796410": true,
+  "cat-796406": true,
+  "cat-796407": true,
+  "cat-796431": true,
+  "cat-796412": true,
+  "cat-796439": true,
+  "cat-796443": true,
+  "cat-796428": false,
+  "cat-796438": false,
+  "cat-796448": false,
+  "cat-796424": false,
+  "cat-796414": false,
+  "cat-796447": false,
+  "cat-796425": false,
+  "cat-796418": false,
+  "cat-796432": false,
+  "cat-796419": false,
+  "cat-796437": false,
+  "cat-796429": false,
+  "cat-796442": false,
+  "cat-796433": false,
+  "cat-796441": false,
+  "cat-796426": false,
+  "cat-796409": false,
+  "cat-796417": false,
+  "cat-796420": false,
+  "cat-796415": false,
+  "cat-796430": false,
+  "cat-796434": false,
+  "cat-796444": false,
+  "cat-796195": false,
+  "cat-796423": false,
+  "cat-796440": false,
+  "cat-796416": false,
+  "cat-796435": false,
+  "cat-796400": false,
+  "cat-796446": false,
+  "cat-796411": false,
+  "cat-796408": false,
+  "cat-796445": false,
+  "cat-796196": false,
+  "cat-796199": false,
+  "cat-796404": false,
+  "cat-796413": false,
+  "cat-796401": false,
+  "cat-796197": true,
+  "cat-796403": true,
+  "cat-796421": true,
+  "cat-796198": true,
+  "cat-796200": true,
+  "cat-796201": true,
+  "cat-796422": true,
+  "cat-796405": true,
+  "cat-796402": true,
+  "cat-796202": true
+ },
+ "ranges": {
+  "b": [
+   1.0,
+   15.0
+  ],
+  "satpsi": [
+   0.01,
+   0.955
+  ],
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "slope": [
+   0.0,
+   1.0
+  ],
+  "max_gw_storage": [
+   0.01,
+   0.25
+  ],
+  "expon": [
+   1.0,
+   8.0
+  ],
+  "Cgw": [
+   1.8e-06,
+   0.01,
+   "log"
+  ],
+  "Klf": [
+   0.0,
+   1.0
+  ],
+  "Kn": [
+   0.0,
+   1.0
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ],
+  "alpha_fc": [
+   0.1,
+   0.5
+  ]
+ },
+ "manifest": null
+}
