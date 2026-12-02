@@ -9,12 +9,14 @@ from pathlib import Path
 
 from . import ui
 from .engine import Engine
+from . import manifest
 from .method import fingerprint, to_toml
 from .paths import Workspace, wy_label
 
 
 @dataclass
 class Run:
+    KIND = "basin"            # manifest kind (class attribute, not a field)
     gid: str
     name: str
     ws: Workspace
@@ -71,6 +73,9 @@ class Run:
         self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / "method.toml").write_text(f"# method used by run {self.name}\n" + to_toml(self.method))
         self.save()
+        man = manifest.write(self, self.KIND)
+        ui.info(f"run {self.name} {man['tag']}  code {man['code'].get('short') or 'unknown'}"
+                + (" (uncommitted changes)" if man["code"].get("dirty") else ""))
 
     def save(self):
         (self.dir / "state.json").write_text(json.dumps(self.state, indent=1))

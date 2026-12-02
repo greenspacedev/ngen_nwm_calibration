@@ -47,6 +47,7 @@ BLOCKWISE = REPO / "rust" / "validation" / "vpu_blockwise.py"
 
 class VpuRun(Run):
     """A Run whose data folders are the VPU's (gid holds the VPU id, e.g. '09')."""
+    KIND = "vpu"
     max_gb: float | None = None       # disk guard on the home folder (GB); None: off
     block: int = 2000
     prep_timeout: int = 1800          # seconds before a forcing piece counts as hung
