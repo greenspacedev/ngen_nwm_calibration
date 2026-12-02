@@ -4,6 +4,7 @@
 pub mod bundle;
 pub mod dds;
 pub mod objective;
+pub mod optim;
 pub mod realization;
 pub mod run;
 pub mod space;

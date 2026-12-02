@@ -1,4 +1,4 @@
-//! `cfe-calib calibrate`: per-catchment DDS over a bundle, driven by a calibrate.py TOML config,
+//! `cfe-calib calibrate`: per-catchment DDS (or `[run].optimizer`: nsga2, nsga2_mo, padds; see optim.rs) over a bundle, driven by a calibrate.py TOML config,
 //! writing calibrate.py's run files so evaluate.py and the summary scripts work unchanged.
 //!
 //! runs/<name>/
@@ -16,6 +16,7 @@
 
 use crate::bundle::Bundle;
 use crate::dds::{self, Rng};
+use crate::optim::{self, Optimizer};
 use crate::objective::{EtScope, Objective, Prepared, Scorer};
 use crate::space::{param_for_key, ParamSpace};
 use crate::{objective_from_run, read_config};
@@ -70,6 +71,8 @@ struct CatResult {
     best_v: Vec<f64>,
     best_f: f64,
     rows: Vec<f64>,
+    /// multi-objective runs: the final front, (flow KGE, ET ratio, scalar score, values)
+    front: Vec<(f64, f64, f64, Vec<f64>)>,
 }
 
 fn read_csv(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
@@ -116,6 +119,17 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     let n_iter = a.iterations.or(x("iterations").map(|v| v as usize)).ok_or("no iterations")?;
     let seed = a.seed.or(x("seed").map(|v| v as u64)).unwrap_or(1);
     let dds_r = x("dds_r").unwrap_or(0.2);
+    let pop = x("pop_size").map(|v| v as usize).unwrap_or(50);
+    let optimizer = match s("optimizer").unwrap_or("dds") {
+        "dds" => Optimizer::Dds,
+        "nsga2" => Optimizer::Nsga2 { pop, multi: false },
+        "nsga2_mo" => Optimizer::Nsga2 { pop, multi: true },
+        "padds" => Optimizer::Padds,
+        o => return Err(format!("optimizer must be dds, nsga2, nsga2_mo or padds, not {o:?}")),
+    };
+    if optimizer.multi_objective() && !matches!(objective, Objective::KgeEt { .. }) {
+        return Err("nsga2_mo / padds need objective = \"kge_et\" (objectives: flow KGE and |ET ratio - 1|)".into());
+    }
     let mut b = Bundle::load(&a.bundle)?;
     if let Some(p) = &a.cats {
         b.keep_only(p)?;
@@ -219,7 +233,7 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     }
 
     say(&format!(
-        "== {name} [cfe-calib {}]: {n_cat} catchments, {dim} params, iterations 0..{n_iter}, seed {seed}, dds_r {dds_r}, objective {objective:?}, fix_gw_init {}, {} threads",
+        "== {name} [cfe-calib {}]: {n_cat} catchments, {dim} params, iterations 0..{n_iter}, seed {seed}, optimizer {optimizer:?}, dds_r {dds_r}, objective {objective:?}, fix_gw_init {}, {} threads",
         env!("CARGO_PKG_VERSION"),
         opt.fix_gw_init,
         rayon::current_num_threads()
@@ -271,30 +285,28 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
                 let mut p = base[i];
                 let mut model = Cfe::new(&c.cfg, &p, opt);
                 let mut rows = Vec::with_capacity((n_iter + 1) * row_len);
-                let (mut best_u, mut best_v, mut best_f) = (vec![0.0; dim], vec![0.0; dim], f64::NEG_INFINITY);
-                let (mut cand_u, mut cand_v) = (vec![0.0; dim], vec![0.0; dim]);
-                for it in 0..=n_iter {
-                    if it == 0 {
+                let (mut best_v, mut best_f) = (vec![0.0; dim], f64::NEG_INFINITY);
+                let mut cand_v = vec![0.0; dim];
+                let mut n_eval = 0usize;
+                // one evaluation: history row, best scalar score so far
+                let mut eval = |u: &[f64]| -> crate::objective::Scores {
+                    if n_eval == 0 {
                         // the uncalibrated values exactly (no unit-cube round trip), or the warm start
                         cand_v.copy_from_slice(&init_v[i]);
-                        for j in 0..dim {
-                            cand_u[j] = space.to_unit(j, cand_v[j]);
-                        }
                     } else {
-                        dds::candidate(&best_u, it, n_iter, dds_r, &mut rng, &mut cand_u);
                         for j in 0..dim {
-                            cand_v[j] = space.from_unit(j, cand_u[j]);
+                            cand_v[j] = space.from_unit(j, u[j]);
                         }
                     }
                     for j in 0..dim {
                         p.set_param(space.params[j], cand_v[j]);
                     }
                     let sc = scorer.evaluate(c, &prep[i], &p, opt, &mut model);
-                    if it == 0 || sc.score > best_f {
-                        best_u.copy_from_slice(&cand_u);
+                    if n_eval == 0 || sc.score > best_f {
                         best_v.copy_from_slice(&cand_v);
                         best_f = sc.score;
                     }
+                    n_eval += 1;
                     rows.push(sc.score);
                     rows.push(best_f);
                     for e in &extras {
@@ -305,8 +317,50 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
                         });
                     }
                     rows.extend_from_slice(&cand_v);
+                    sc
+                };
+                let start_u: Vec<f64> = (0..dim).map(|j| space.to_unit(j, init_v[i][j])).collect();
+                let fin = |x: f64| if x.is_finite() { x } else { -1e300 };
+                let objs = |sc: crate::objective::Scores| -> Vec<f64> {
+                    if optimizer.multi_objective() {
+                        vec![fin(sc.flow_kge), fin(-(sc.et_ratio - 1.0).abs())]
+                    } else {
+                        vec![fin(sc.score)]
+                    }
+                };
+                let front = match optimizer {
+                    Optimizer::Dds => {
+                        let mut cand_u = vec![0.0; dim];
+                        let mut cur = start_u.clone();
+                        // same steps as before: candidates from the best point so far
+                        let mut cur_f = eval(&start_u).score;
+                        for it in 1..=n_iter {
+                            dds::candidate(&cur, it, n_iter, dds_r, &mut rng, &mut cand_u);
+                            let sc = eval(&cand_u);
+                            if sc.score > cur_f {
+                                cur_f = sc.score;
+                                cur.copy_from_slice(&cand_u);
+                            }
+                        }
+                        vec![]
+                    }
+                    Optimizer::Nsga2 { pop, .. } => optim::nsga2(&start_u, n_iter + 1, pop, &mut rng, |u| objs(eval(u))),
+                    Optimizer::Padds => optim::padds(&start_u, n_iter + 1, dds_r, &mut rng, |u| objs(eval(u))),
+                };
+                drop(eval);
+                // the final front, re-scored for its output columns (not counted in the budget)
+                let mut front_rows = vec![];
+                if optimizer.multi_objective() {
+                    for (u, _) in &front {
+                        let v: Vec<f64> = (0..dim).map(|j| space.from_unit(j, u[j])).collect();
+                        for j in 0..dim {
+                            p.set_param(space.params[j], v[j]);
+                        }
+                        let sc = scorer.evaluate(c, &prep[i], &p, opt, &mut model);
+                        front_rows.push((sc.flow_kge, sc.et_ratio, sc.score, v));
+                    }
                 }
-                (i, CatResult { best_v, best_f, rows })
+                (i, CatResult { best_v, best_f, rows, front: front_rows })
             })
             .collect();
         save_block(&ck, &b, &done)?;
@@ -369,6 +423,22 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     }
     fs::write(run_dir.join("best_params.csv"), s).map_err(|e| e.to_string())?;
 
+    // ---- pareto.csv: final fronts of multi-objective runs, from the checkpoint blocks
+    if optimizer.multi_objective() {
+        let mut s = String::from("cat_id,flow_kge,et_ratio,score");
+        for c in &space.columns {
+            write!(s, ",{c}").unwrap();
+        }
+        s.push('\n');
+        let mut files: Vec<PathBuf> = fs::read_dir(&ck).map_err(|e| e.to_string())?.flatten().map(|e| e.path())
+            .filter(|p| p.extension().map(|x| x == "front").unwrap_or(false)).collect();
+        files.sort();
+        for p in files {
+            s.push_str(&fs::read_to_string(&p).map_err(|e| e.to_string())?);
+        }
+        fs::write(run_dir.join("pareto.csv"), s).map_err(|e| e.to_string())?;
+    }
+
     // ---- best_realization.json
     let best: Vec<Vec<f64>> = results.iter().map(|r| r.best_v.clone()).collect();
     crate::realization::write_best(&a.repo, &cfg, &b, &space, &best, &fixed, &objective, &run_dir.join("best_realization.json"))?;
@@ -377,7 +447,7 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     bf.sort_by(|a, b| a.total_cmp(b));
     let evals = (n_cat * (n_iter + 1)) as f64;
     say(&format!(
-        "done: best score median {:.3} min {:.3} max {:.3}; DDS {cal_s:.1} s for {} catchment-iterations ({:.3} ms each, wall); total {:.1} s. best params -> {}",
+        "done: best score median {:.3} min {:.3} max {:.3}; search {cal_s:.1} s for {} catchment-iterations ({:.3} ms each, wall); total {:.1} s. best params -> {}",
         bf[bf.len() / 2],
         bf[0],
         bf[bf.len() - 1],
@@ -402,6 +472,19 @@ fn save_block(ck: &Path, b: &Bundle, done: &[(usize, CatResult)]) -> Result<(), 
         }
     }
     let base = ck.join(format!("block_{first:07}"));
+    let mut fr = String::new();
+    for (i, r) in done {
+        for (k, e, sc, v) in &r.front {
+            write!(fr, "{},{},{},{}", b.catchments[*i].id, py_float(*k), py_float(*e), py_float(*sc)).unwrap();
+            for x in v {
+                write!(fr, ",{}", py_float(*x)).unwrap();
+            }
+            fr.push('\n');
+        }
+    }
+    if !fr.is_empty() {
+        fs::write(base.with_extension("front"), fr).map_err(|e| e.to_string())?;
+    }
     // write the data before the id list: a block is complete only when both exist
     fs::write(base.with_extension("f64.tmp"), &bytes).map_err(|e| e.to_string())?;
     fs::rename(base.with_extension("f64.tmp"), base.with_extension("f64")).map_err(|e| e.to_string())?;
@@ -423,7 +506,7 @@ fn load_block(path: &Path, b: &Bundle, n_iter: usize, row_len: usize, dim: usize
         if b.catchments.get(i).map(|c| c.id.as_str()) != Some(ids[k]) {
             return Err(format!("{}: catchment {} doesn't match the bundle", path.display(), ids[k]));
         }
-        out[i] = Some(CatResult { best_f: chunk[1], best_v: chunk[2..2 + dim].to_vec(), rows: chunk[2 + dim..].to_vec() });
+        out[i] = Some(CatResult { best_f: chunk[1], best_v: chunk[2..2 + dim].to_vec(), rows: chunk[2 + dim..].to_vec(), front: vec![] });
     }
     Ok(ids.len())
 }
