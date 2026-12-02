@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 14:23",
+ "built": "2026-12-02 14:30",
  "branch": "methodology",
- "commit": "24e4752",
+ "commit": "c2fc367 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
@@ -2555,7 +2555,7 @@
     "id": "G0",
     "gate": "Consolidate",
     "status": "running",
-    "what_it_takes": "merge or close branches; layer docs and hub; manifests in ngencal",
+    "what_it_takes": "layer docs and hub (done); merge PRs and delete stale branches; run manifests, method and benchmark-set files in the repo; scorecard v0",
     "blocked_by": "PRs #6–#9, #11, methodology PR"
    },
    {
@@ -2603,29 +2603,49 @@
   ],
   "week": [
    {
-    "day": "Wed",
-    "work": "layer docs + hub; PRs for every live branch; merge order set",
+    "day": "Wed (done)",
+    "work": "layer docs + hub; PRs #6–#9, #11, #12; merge order set",
     "ids": "G0"
    },
    {
+    "day": "Wed (Will)",
+    "work": "merge #6, #7, #8; #9 after its `--targets` default goes back to `nwm`; approve branch cleanup",
+    "ids": "G0"
+   },
+   {
+    "day": "Wed (Claude)",
+    "work": "branch `run-manifest`: manifest.json per run, `method_m1.toml` / `method_m2.toml`, benchmark set files (B-dev, B-confirm, B-region) in the repo",
+    "ids": "G0, Q5.5, D0.3"
+   },
+   {
     "day": "Wed 15:30",
-    "work": "optimizer 10k results; structure variants start on the Mac",
+    "work": "optimizer 10k results → merge #11; structure variants start on the Mac",
     "ids": "X3.14, X3.15"
    },
    {
-    "day": "Thu",
-    "work": "Will merges PRs in order; branch cleanup (approved list); manifest in ngencal; scorecard script started",
-    "ids": "G0, Q5.5, Q0.1"
+    "day": "Wed night (Claude)",
+    "work": "rebase #12 on main, hub links to main; scorecard script v0 on existing sweep results",
+    "ids": "G0, Q0.1"
+   },
+   {
+    "day": "Thu (Will)",
+    "work": "decide D1.4, D1.5, D1.8 and the locked VPU (D0.3); D1.3 / D1.6 go to Friday",
+    "ids": "G1"
    },
    {
     "day": "Thu",
-    "work": "decide what Friday asks: target definition (D1.3), model limits (D2.2), acceptance (D4.3), stats, routing (D0.5), deliverable (D0.6)",
+    "work": "presentation prep: one slide per layer from the hub, the six Friday questions",
     "ids": "Q0.8"
+   },
+   {
+    "day": "Thu night",
+    "work": "re-baseline on B-dev + B-confirm with T1 and T1 + k² as paired arms (VPUs wait for the VM)",
+    "ids": "X0.4"
    },
    {
     "day": "Fri",
-    "work": "lab review; record answers as decisions",
-    "ids": "Q0.8"
+    "work": "lab review; record answers as decisions; freeze T2",
+    "ids": "Q0.8, G1"
    }
   ],
   "merge_order": "1. #6 `vpu-cli` · 2. #7 `advisor-followups` · 3. #8 `improve-research-v2` · 4. #9 `target-qc` (revert the `--targets k2` default first unless D1.3 is decided) · 5. #11 `optimizers-rebased` (after its 10k results) · 6. `methodology` (this branch; rebase on main first).",
