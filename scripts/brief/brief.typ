@@ -98,7 +98,7 @@ real problems: (1) 4.7% of NWM reaches belong to no NextGen catchment, mostly ac
 and Mexican borders, where 108 very large divides (6.4% of the hydrofabric's area) get the inflow of
 only 1-4 reaches; in VPU 09 these reaches carry 22% of the region's inflow. (2) NWM routes surface
 runoff over its 250 m grid onto larger channels, so per-catchment surface targets are noisy
-(headwater reaches get little, mid-size rivers a lot). Map: link TBD.\]
+(headwater reaches get little, mid-size rivers a lot). Map (private until shared): https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5k7\]
 
 Each catchment is classified from the NWM's own water balance and snow. Where snow matters, NOM snow is
 calibrated against NWM SWE. The original approach was to use a Morris screening to determine which of
