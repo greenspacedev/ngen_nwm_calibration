@@ -1,2 +1,2 @@
-divide_id,wb_id,areasqkm,tot_drainage_areasqkm,has_flowline,n_comids,n_not_in_routelink,n_chains,n_exits,exit_to,ds_wb,n_orphan_in,topo_ok,topo_ok_loose,has_target,flag,flag_budget,runoff_mm_yr,precip_mm_yr,budget_resid_frac
-cat-2864194,wb-2864194,13.445550170995473,13.445550170995473,1,1,0,1,1,unmapped,wb-2864185,0,False,False,True,False,False,12.103501074221848,297.28190661260095,-0.08142211677132291
+divide_id,wb_id,areasqkm,tot_drainage_areasqkm,has_flowline,n_comids,n_not_in_routelink,n_chains,n_exits,exit_to,ds_wb,n_orphan_in,topo_ok,topo_ok_loose,has_target,nwm_area_km2,area_ratio,orphan_area_km2,nwm_tot_da_km2,tot_da_ratio,flag,flag_budget,runoff_mm_yr,precip_mm_yr,budget_resid_frac
+cat-2864194,wb-2864194,13.445550170995473,13.445550170995473,1,1,0,1,1,unmapped,wb-2864185,0,False,False,True,13.4226,1.0017098156091573,0.0,13.4226,1.0017098156091573,False,False,12.103501074221848,297.28190661260095,-0.08142211677132291

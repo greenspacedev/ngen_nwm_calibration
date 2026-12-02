@@ -103,6 +103,8 @@ def qa(run: Run):
         tc = pd.read_csv(n / "target_check.csv")
     if run.targets == "budget" and not (run.nwm_targets / "target_scale.csv").exists():
         sh(python() + [SCRIPTS / "scale_targets.py", n], run.dir / "logs" / "scale_targets.log")
+    if run.targets == "k2" and not (run.nwm_targets / "target_scale.csv").exists():
+        sh(python() + [SCRIPTS / "k2_targets.py", n], run.dir / "logs" / "k2_targets.log")
     c = cls.classify(run.basin, n, run.ws.usgs_daily(run.gid), run.method)
     (run.dir / "classify.json").write_text(json.dumps(c, indent=1))
     for w in c["warnings"]:

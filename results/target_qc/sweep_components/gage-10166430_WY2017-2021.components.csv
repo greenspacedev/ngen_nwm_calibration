@@ -1,0 +1,2 @@
+cat_id,area_km2,nwm_reaches,target_m3s,runoff_mm_yr,ratio_to_median,flag,precip_mm_yr,runoff_over_precip,nwm_et_mm_yr,budget_resid_frac,basin_resid_frac,flag_budget,qs,qb,sfc_mm,bkt_mm,ugdrnoff_mm_yr,valid_frac,bucket_ratio
+cat-2864194,13.445550170995473,1,0.00515686335266774,12.103501074221848,1.0,False,297.28190661260095,0.040713886200184464,309.3773,-0.08142211677132291,-0.08142211677132291,False,0.0,0.005156863015145063,0.0,12.103500282033691,13.535455718133427,1.0,0.8942070761473255

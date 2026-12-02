@@ -21,7 +21,7 @@ class Run:
     method: dict
     engine: Engine
     threads: int
-    targets: str = "nwm"      # nwm | budget | clusters
+    targets: str = "nwm"      # nwm | budget | k2 | clusters
     route: bool = False
     prep_from: Path | None = None
     state: dict = field(default_factory=dict)
@@ -42,8 +42,8 @@ class Run:
 
     @property
     def nwm_targets(self) -> Path:
-        """NWM folder the calibration scores against (budget-scaled copy for --targets budget)."""
-        return self.nwm.with_name(self.nwm.name + "_budget") if self.targets == "budget" else self.nwm
+        """NWM folder the calibration scores against (scaled copy for --targets budget / k2)."""
+        return self.nwm.with_name(f"{self.nwm.name}_{self.targets}") if self.targets in ("budget", "k2") else self.nwm
 
     @property
     def dir(self) -> Path:

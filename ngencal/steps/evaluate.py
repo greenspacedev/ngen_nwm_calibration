@@ -41,6 +41,8 @@ def evaluate(run: Run):
     windows = {"calib": (p["calib_start"], p["calib_end"]), "valid": (p["valid_start"], p["valid_end"])}
     full = pd.date_range(p["calib_start"], p["valid_end"], freq="h")
     obs = pd.DataFrame(C.load_target(run.nwm_targets, cats, full), index=full, columns=cats)
+    # scaled targets (--targets budget / k2): also score against plain NWM, for comparison with nwm runs
+    raw = pd.DataFrame(C.load_target(run.nwm, cats, full), index=full, columns=cats) if run.nwm_targets != run.nwm else obs
     tc = pd.read_csv(run.nwm / "target_check.csv").set_index("divide_id")
     qa_ok = ~tc["flag"].reindex(cats).fillna(True).astype(bool)
 
@@ -60,7 +62,9 @@ def evaluate(run: Run):
     for tag, sim in sims.items():
         for win, (a, b) in windows.items():
             for c in cats:
-                rows.append({"variant": tag, "window": win, "cat_id": c, "kge": kge(sim.loc[a:b, c], obs.loc[a:b, c])})
+                rows.append({"variant": tag, "window": win, "cat_id": c, "kge": kge(sim.loc[a:b, c], obs.loc[a:b, c]),
+                             "kge_nwm": kge(sim.loc[a:b, c], raw.loc[a:b, c]),
+                             "volume_ratio": float(sim.loc[a:b, c].mean() / raw.loc[a:b, c].mean())})
     per = pd.DataFrame(rows)
     per.to_csv(run.dir / "eval_per_catchment.csv", index=False)
     ok = list(qa_ok[qa_ok].index)
@@ -78,7 +82,11 @@ def evaluate(run: Run):
 
     # basin totals (unrouted) vs NWM and USGS
     basin = {"nwm": obs.sum(1)} | {k: v.sum(1) for k, v in sims.items()}
+    def med_nwm(v, win):
+        sel = per[(per.variant == v) & (per.window == win) & per.cat_id.isin(ok)]
+        return float(sel.kge_nwm.median())
     out = {"catchment_kge_median": {f"{win}_{v}": round(med(v, win), 3) for v in sims for win in windows},
+           "catchment_kge_vs_plain_nwm_median": {f"{win}_{v}": round(med_nwm(v, win), 3) for v in sims for win in windows},
            "catchments_scored": len(ok), "catchments_excluded": len(cats) - len(ok),
            "et_ratio_valid_median": round(et_ratio, 3), "kernel_vs_model_kge_diff_median": round(agree, 5)}
     for win, (a, b) in windows.items():
@@ -93,6 +101,7 @@ def evaluate(run: Run):
             out[f"usgs_daily_kge_{win}"] = {k: round(kge(d[k], uw), 3) for k in basin}
             mo = {k: v.resample("MS").mean() for k, v in d.items()}
             out[f"usgs_monthly_kge_{win}"] = {k: round(kge(mo[k], uw.resample("MS").mean()), 3) for k in basin}
+            out[f"usgs_volume_ratio_{win}"] = {k: round(float(d[k][uw.notna()].mean() / uw.mean()), 3) for k in basin}
             out[f"usgs_coverage_{win}"] = round(float(uw.notna().sum() / len(pd.date_range(a, b, freq="D"))), 3)
     (run.dir / "eval.json").write_text(json.dumps(out, indent=1))
     if agree > 0.01:
