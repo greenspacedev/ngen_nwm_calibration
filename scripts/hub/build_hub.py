@@ -90,7 +90,8 @@ def lower_keys(row):
 
 
 def main():
-    branch = git("rev-parse", "--abbrev-ref", "HEAD") or "main"
+    # links point at main: layer docs reach main through short PRs from a working branch
+    branch = "main"
     commit = git("rev-parse", "--short", "HEAD")
     dirty = bool(git("status", "--porcelain", "--", "docs"))
     layers, items = [], {}

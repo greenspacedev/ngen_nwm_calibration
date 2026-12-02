@@ -1,17 +1,17 @@
 {
- "built": "2026-12-02 16:36",
- "branch": "methodology",
- "commit": "dfd05ec + uncommitted docs",
+ "built": "2026-12-02 16:39",
+ "branch": "main",
+ "commit": "08958a0",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
- "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
- "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
+ "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
+ "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
  "layers": [
   {
    "layer": 0,
    "name": "Evaluation and reporting",
    "question": "How is every result scored and reported, the same way every time?",
    "done_when": "One scorecard script that every run reports through; every number in a brief or paper cites a finding ID.",
-   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L0_evaluation.md",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/layers/L0_evaluation.md",
    "threads": [
     {
      "id": "Q0.1",
@@ -374,7 +374,7 @@
    "name": "Target",
    "question": "What are we matching, and where can we trust it?",
    "done_when": "A frozen target version (T2) and a per-catchment trust flag for all of CONUS.",
-   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L1_target.md",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/layers/L1_target.md",
    "threads": [
     {
      "id": "Q1.1",
@@ -892,7 +892,7 @@
    "name": "Model capability",
    "question": "Where can NGIAB's Noah-OWP + CFE reproduce a trusted target at all?",
    "done_when": "A ceiling estimate per class, with every structural limit written up (and raised upstream where it is a model issue).",
-   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L2_model.md",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/layers/L2_model.md",
    "threads": [
     {
      "id": "Q2.1",
@@ -1341,7 +1341,7 @@
    "name": "Method",
    "question": "Which calibration recipe gets closest to the ceiling at CONUS cost?",
    "done_when": "A frozen method version (M3) that passes B-confirm.",
-   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L3_method.md",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/layers/L3_method.md",
    "threads": [
     {
      "id": "Q3.1",
@@ -2073,7 +2073,7 @@
    "name": "Coverage",
    "question": "What does every catchment the calibration can't serve get?",
    "done_when": "Every catchment has parameters, a provenance tag (calibrated / transferred / default) and a confidence.",
-   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L4_coverage.md",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/layers/L4_coverage.md",
    "threads": [
     {
      "id": "Q4.1",
@@ -2343,7 +2343,7 @@
    "name": "Scale",
    "question": "Can we run ~828k catchments reproducibly?",
    "done_when": "A CONUS run from one tagged commit, every run with a manifest, on the VM.",
-   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L5_scale.md",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/layers/L5_scale.md",
    "threads": [
     {
      "id": "Q5.1",
