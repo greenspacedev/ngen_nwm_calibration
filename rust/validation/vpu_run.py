@@ -111,6 +111,21 @@ def cmd_init(a):
             sys.exit(f"{len(want - set(cats))} of --cats aren't in {rc['basin']}")
         cats = [c for c in cats if c in want]
     (work / "blocks").mkdir(parents=True)
+    if a.region:
+        # No NWM target, so nothing to calibrate to: divides with no NWM reach in the crosswalk
+        # (e.g. VPU 09's non-contributing "internal" prairie divides, has_flowline False) and
+        # divides whose reaches are all missing from the retrospective. Listed, not calibrated.
+        reg = REPO / a.region
+        xw = pd.read_csv(reg / "crosswalk.csv", dtype={"cat_id": str})
+        mr = reg / "missing_reaches.csv"
+        if mr.exists():
+            xw = xw[~xw["nwm_feature_id"].isin(pd.read_csv(mr)["nwm_feature_id"])]
+        has = set(xw["cat_id"])
+        drop = [c for c in cats if c not in has]
+        if drop:
+            pd.DataFrame({"cat_id": drop}).to_csv(work / "no_target.csv", index=False)
+            log(f"{len(drop)} catchments have no NWM target and are left out (listed in {work / 'no_target.csv'})")
+            cats = [c for c in cats if c in has]
     nb = (len(cats) + a.block - 1) // a.block
     for k in range(nb):
         pd.DataFrame({"cat_id": cats[k * a.block:(k + 1) * a.block]}).to_csv(work / "blocks" / f"block_{k:03d}.csv", index=False)

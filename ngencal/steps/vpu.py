@@ -285,6 +285,13 @@ def report(run: VpuRun):
     lines += ["", f"Flagged by target QA (not in the medians): {len(k) - len(q):,}; their class labels "
               f"{s['classes_flagged']}. Class labels of flagged catchments come from NWM targets that failed QA "
               "and are not reliable.", ""]
+    nt = d / "work" / "no_target.csv"
+    if nt.exists():
+        n_nt = len(pd.read_csv(nt))
+        s["no_target"] = n_nt
+        (d / "summary.json").write_text(json.dumps(s, indent=1))
+        lines += [f"Left out, no NWM target (no NWM reach, e.g. non-contributing divides): {n_nt:,} "
+                  f"(listed in `work/no_target.csv`).", ""]
     (d / "summary.md").write_text("\n".join(lines))
     m = s["median"]
     return "done", (f"held-out median KGE {m['baseline_cfe_valid']:.2f} -> {m['calibrated_valid']:.2f} over "
