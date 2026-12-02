@@ -358,8 +358,10 @@ fn score(
             let kd = fm::metric(fm::Metric::Kge, &fm::aggregate(&sim, 24), &fm::aggregate(obs, 24), None);
             let ks = fm::metric(fm::Metric::Kge, &fm::transform(&sim, fm::Transform::Sqrt, 0.0), &fm::transform(obs, fm::Transform::Sqrt, 0.0), None);
             let vr = sim.iter().sum::<f64>() / obs.iter().sum::<f64>();
+            let card = fm::scorecard(&sim, obs);
+            let card_s: Vec<String> = card.iter().map(|v| cfe_calib::run::py_float(*v)).collect();
             Ok(format!(
-                "{},{},{},{},{},{},{},{}",
+                "{},{},{},{},{},{},{},{},{}",
                 c.id,
                 cfe_calib::run::py_float(s.flow_kge),
                 cfe_calib::run::py_float(s_cfe.et_ratio),
@@ -367,11 +369,15 @@ fn score(
                 cfe_calib::run::py_float(prep.et_obs_mm),
                 cfe_calib::run::py_float(kd),
                 cfe_calib::run::py_float(ks),
-                cfe_calib::run::py_float(vr)
+                cfe_calib::run::py_float(vr),
+                card_s.join(",")
             ))
         })
         .collect();
-    let mut csv = String::from("cat_id,kge,et_ratio_cfe,score,et_nwm_mm,kge_daily,kge_sqrt,vol_ratio\n");
+    let mut csv = format!(
+        "cat_id,kge,et_ratio_cfe,score,et_nwm_mm,kge_daily,kge_sqrt,vol_ratio,{}\n",
+        cfe_calib::flowmetric::SCORECARD_COLS.join(",")
+    );
     for r in rows {
         csv.push_str(&r?);
         csv.push('\n');

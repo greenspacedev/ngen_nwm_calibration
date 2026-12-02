@@ -321,3 +321,67 @@ mod tests {
         assert_eq!(metric(Metric::Kge, &s, &o, None), k);
     }
 }
+
+/// Scorecard diagnostics (docs/methodology.md §5), hourly, over one window: KGE parts, NSE, log NSE,
+/// high-flow NSE and volume errors by regime. `high` = time steps where obs is in its top 10%
+/// (NSE against that subset's own mean), `low` = bottom 30%. log NSE uses ln(Q + 1% of mean obs).
+pub const SCORECARD_COLS: [&str; 8] =
+    ["kge_r", "kge_alpha", "kge_beta", "nse", "log_nse", "nse_high", "bias_high", "bias_low"];
+
+fn nse_of(s: &[f64], o: &[f64]) -> f64 {
+    let mo = mean(o);
+    let num: f64 = s.iter().zip(o).map(|(a, b)| (a - b) * (a - b)).sum();
+    let den: f64 = o.iter().map(|b| (b - mo) * (b - mo)).sum();
+    1.0 - num / den
+}
+
+fn quantile(o: &[f64], q: f64) -> f64 {
+    let mut v = o.to_vec();
+    v.sort_by(|a, b| a.total_cmp(b));
+    v[((v.len() - 1) as f64 * q).floor() as usize]
+}
+
+pub fn scorecard(sim: &[f64], obs: &[f64]) -> [f64; 8] {
+    let n = sim.len().min(obs.len());
+    let (s, o) = (&sim[..n], &obs[..n]);
+    if n < 2 {
+        return [f64::NAN; 8];
+    }
+    let (ms, mo) = (mean(s), mean(o));
+    let sd = |x: &[f64], m: f64| (x.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / x.len() as f64).sqrt();
+    let (ss, so) = (sd(s, ms), sd(o, mo));
+    let cov = s.iter().zip(o).map(|(a, b)| (a - ms) * (b - mo)).sum::<f64>() / n as f64;
+    let r = cov / (ss * so);
+    let eps = 0.01 * mo;
+    let ls: Vec<f64> = s.iter().map(|v| (v.max(0.0) + eps).ln()).collect();
+    let lo: Vec<f64> = o.iter().map(|v| (v.max(0.0) + eps).ln()).collect();
+    let subset = |keep: &dyn Fn(f64) -> bool| -> (Vec<f64>, Vec<f64>) {
+        s.iter().zip(o).filter(|(_, b)| keep(**b)).map(|(a, b)| (*a, *b)).unzip()
+    };
+    let (hi_t, lo_t) = (quantile(o, 0.9), quantile(o, 0.3));
+    let (hs, ho) = subset(&|b| b >= hi_t);
+    let (ws, wo) = subset(&|b| b <= lo_t);
+    let bias = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x - y).sum::<f64>() / b.iter().sum::<f64>();
+    [r, ss / so, ms / mo, nse_of(s, o), nse_of(&ls, &lo), nse_of(&hs, &ho), bias(&hs, &ho), bias(&ws, &wo)]
+}
+
+#[cfg(test)]
+mod scorecard_tests {
+    use super::*;
+
+    #[test]
+    fn perfect_and_scaled() {
+        let o: Vec<f64> = (0..200).map(|i| 1.0 + ((i as f64) * 0.3).sin().abs() * 5.0).collect();
+        let p = scorecard(&o, &o);
+        for (j, want) in [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0].iter().enumerate() {
+            assert!((p[j] - want).abs() < 1e-12, "{} = {}", SCORECARD_COLS[j], p[j]);
+        }
+        let s: Vec<f64> = o.iter().map(|v| v * 1.2).collect();
+        let q = scorecard(&s, &o);
+        assert!((q[0] - 1.0).abs() < 1e-12); // r
+        assert!((q[1] - 1.2).abs() < 1e-12); // alpha
+        assert!((q[2] - 1.2).abs() < 1e-12); // beta
+        assert!((q[6] - 0.2).abs() < 1e-12 && (q[7] - 0.2).abs() < 1e-12); // +20% in both regimes
+        assert!(q[3] < 1.0);
+    }
+}
