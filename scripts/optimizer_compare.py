@@ -16,7 +16,43 @@ import json
 import tomllib
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+
+
+def pegged_share(vdir: Path) -> float:
+    """Share of calibrated parameter values within 1% of a range bound (in search space: log10 for
+    log parameters), over all catchments and parameters of the variant."""
+    n = hit = 0
+    for gd in sorted(p for p in vdir.iterdir() if p.is_dir()):
+        f = gd / "best_params.csv"
+        if not f.exists():
+            continue
+        cfe = tomllib.loads((gd / "config.toml").read_text())["params"]["CFE"]
+        bp = pd.read_csv(f)
+        for name, spec in cfe.items():
+            col = f"CFE.{name}"
+            if col not in bp or not isinstance(spec, list):
+                continue
+            lo, hi, log = spec[0], spec[1], len(spec) > 2 and spec[2] == "log"
+            v = bp[col].astype(float).values
+            if log:
+                v, lo, hi = np.log10(np.maximum(v, 1e-300)), np.log10(lo), np.log10(hi)
+            u = (v - lo) / (hi - lo)
+            n += len(u)
+            hit += int(((u <= 0.01) | (u >= 0.99)).sum())
+    return hit / n if n else float("nan")
+
+
+def basin_paired(d: pd.Series, r: pd.Series, n_boot: int = 2000, seed: int = 0):
+    """Methodology protocol: per-catchment paired difference, median per basin, median across
+    basins, with a basin-block bootstrap 90% CI."""
+    diff = (d - r).groupby(level="gage").median()
+    rng = np.random.default_rng(seed)
+    vals = diff.values
+    boots = np.median(rng.choice(vals, size=(n_boot, len(vals)), replace=True), axis=1)
+    return float(np.median(vals)), float(np.quantile(boots, 0.05)), float(np.quantile(boots, 0.95)), \
+        float((diff > 0).mean())
 
 
 def load(vdir: Path) -> pd.DataFrame:
@@ -56,15 +92,22 @@ def main():
     key = ["gage", "cat_id"]
     r = data[ref][data[ref].gage.isin(gages)].set_index(key)
     lines = [f"# Optimizer comparison\n", f"{len(gages)} basins, {len(r)} QA-passing catchments; reference `{ref}`.\n",
-             "| variant | calib KGE | held-out KGE | held-out diff vs ref (median) | beats ref >0.01 | worse by >0.01 | ET ratio held-out |",
-             "|---|---|---|---|---|---|---|"]
+             "Basin diff: median over basins of each basin's median paired held-out difference vs ref, with a "
+             "basin-block bootstrap 90% CI. Pegged: share of calibrated values within 1% of a range bound.\n",
+             "| variant | calib KGE | held-out KGE | catchment diff (median) | basin diff [90% CI] | basins better | beats ref >0.01 | worse by >0.01 | ET ratio held-out | pegged |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    vdirs = {Path(v).name: Path(v) for v in a.variants}
+    vdirs.setdefault(ref, Path(a.ref))
     out = {}
     for name, d in data.items():
         d = d[d.gage.isin(gages)].set_index(key).loc[r.index]
         diff = d.valid - r.valid
         out[name] = d
+        bm, blo, bhi, bshare = basin_paired(d.valid, r.valid)
         lines.append(f"| {name} | {d.calib.median():.3f} | {d.valid.median():.3f} | {diff.median():+.4f} | "
-                     f"{(diff > 0.01).mean():.0%} | {(diff < -0.01).mean():.0%} | {d.et_valid.median():.2f} |")
+                     f"{bm:+.4f} [{blo:+.4f}, {bhi:+.4f}] | {bshare:.0%} | "
+                     f"{(diff > 0.01).mean():.0%} | {(diff < -0.01).mean():.0%} | {d.et_valid.median():.2f} | "
+                     f"{pegged_share(vdirs[name]):.0%} |")
     if groups:
         lines += ["", "## Held-out median KGE by basin group", ""]
         gs = sorted({groups.get(g, "?") for g in gages})
