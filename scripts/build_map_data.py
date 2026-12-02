@@ -60,6 +60,8 @@ STATS = {  # property -> (label, description); shown in the map's colour menu an
     "sfc_mm": ("Surface inflow (mm/yr)", "NWM qSfcLatRunoff assigned to the catchment, as depth over its area"),
     "bkt_mm": ("Bucket inflow (mm/yr)", "NWM qBucket assigned to the catchment, as depth over its area"),
     "ugdrnoff_mm_yr": ("Grid underground runoff (mm/yr)", "NWM land-model UGDRNOFF averaged over the catchment by 1 km cell overlap"),
+    "bucket_ratio_k2": ("Bucket / grid ratio ÷ k²", "bucket_ratio / k2: what is left after NWM's map-projection area loss"),
+    "k2": ("NWM area factor k²", "LCC areal scale at the catchment centroid; NWM channel inflow = k2 x land runoff"),
     "bucket_ratio": ("Bucket / grid ratio", "qBucket target / UGDRNOFF from the 1 km grid over the catchment (1 = the crosswalk gives the catchment the land NWM's buckets drain)"),
     "kge_valid": ("Held-out KGE", "calibrated CFE vs NWM target, held-out years"),
     "kge_valid_base": ("Held-out KGE, uncalibrated", "template CFE vs NWM target, held-out years"),
