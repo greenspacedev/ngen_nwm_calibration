@@ -26,6 +26,14 @@
   }
  },
  "stats": {
+  "area_ratio": {
+   "label": "Area ratio",
+   "description": "NextGen divide area / NHDPlus area of its mapped NWM reaches (1 = match)"
+  },
+  "tot_da_ratio": {
+   "label": "Drainage-area ratio",
+   "description": "NextGen total drainage area / NHDPlus total drainage area at the outlet reach"
+  },
   "n_comids": {
    "label": "NWM reaches",
    "description": "NWM reaches mapped to this catchment"
@@ -54,6 +62,22 @@
    "label": "Budget QA flag",
    "description": "budget residual off the basin's by more than 0.10"
   },
+  "sfc_mm": {
+   "label": "Surface inflow (mm/yr)",
+   "description": "NWM qSfcLatRunoff assigned to the catchment, as depth over its area"
+  },
+  "bkt_mm": {
+   "label": "Bucket inflow (mm/yr)",
+   "description": "NWM qBucket assigned to the catchment, as depth over its area"
+  },
+  "ugdrnoff_mm_yr": {
+   "label": "Grid underground runoff (mm/yr)",
+   "description": "NWM land-model UGDRNOFF averaged over the catchment by 1 km cell overlap"
+  },
+  "bucket_ratio": {
+   "label": "Bucket / grid ratio",
+   "description": "qBucket target / UGDRNOFF from the 1 km grid over the catchment (1 = the crosswalk gives the catchment the land NWM's buckets drain)"
+  },
   "kge_valid": {
    "label": "Held-out KGE",
    "description": "calibrated CFE vs NWM target, held-out years"
@@ -65,7 +89,9 @@
  },
  "layers": [
   "divides",
-  "flowpaths"
+  "flowpaths",
+  "nwm_reaches",
+  "nwm_catchments"
  ],
  "summary": {
   "catchments": 58,
@@ -84,6 +110,16 @@
   },
   "orphan_reaches": 0,
   "cats_with_orphans": 0,
+  "area_ratio_quantiles": {
+   "0.05": 0.995,
+   "0.25": 0.998,
+   "0.5": 1.0,
+   "0.75": 1.002,
+   "0.95": 1.003
+  },
+  "area_ratio_outside_0.8_1.25": 0,
+  "orphan_area_km2": 0.0,
+  "divide_area_km2": 346.2,
   "flag_rate_topo_ok": 0.343,
   "flag_rate_topo_bad": 0.261
  }

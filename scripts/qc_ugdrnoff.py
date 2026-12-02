@@ -27,6 +27,7 @@ ZARR = "s3://noaa-nwm-retrospective-3-0-pds/CONUS/zarr/ldasout.zarr"
 
 def main():
     lw_path, start, end, out = sys.argv[1:5]
+    check = "--skip-check" not in sys.argv[5:]  # the restart check reads a whole cell series: slow
     w = pd.read_csv(lw_path)
     ds = xr.open_zarr(ZARR, storage_options={"anon": True}, consolidated=True)
     v = ds["UGDRNOFF"]
@@ -39,11 +40,14 @@ def main():
     # the period must start at a restart too
     assert pd.Timestamp(start) + pd.Timedelta(hours=3) in t, "start is not a 3-hourly step"
 
-    # check: on one cell inside the region the value drops at each restart and not elsewhere
-    iy0, ix0 = int(w.iy.iloc[0]), int(w.ix.iloc[0])
-    s = v.isel(y=iy0, x=ix0).sel(time=slice(start, end)).load().to_series()
-    drops = s.index[1:][np.diff(s.values) < -0.5]
-    print("restarts seen on one cell:", [str(x) for x in drops][:8], "... total", len(drops))
+    # check: on one cell inside the region the value drops at the restarts. A dry or frozen cell can
+    # gain < 0.5 mm in a quarter and show no drop there; verified 2026-12-02 on a wet Greenbrier cell
+    # (x 3756, y 1932) that every quarter restarts (e.g. 32.85 -> 0.05 mm at 2017-01-01 03:00)
+    if check:
+        iy0, ix0 = int(w.iy.iloc[0]), int(w.ix.iloc[0])
+        s = v.isel(y=iy0, x=ix0).sel(time=slice(start, end)).load().to_series()
+        drops = s.index[1:][np.diff(s.values) < -0.5]
+        print("restarts seen on one cell:", [str(x) for x in drops][:8], "... total", len(drops))
     print("quarter ends used:", len(ends), str(ends[0]), "...", str(ends[-1]))
 
     y0, y1 = int(w.iy.min()), int(w.iy.max()) + 1

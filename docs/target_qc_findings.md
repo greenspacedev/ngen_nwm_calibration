@@ -1,0 +1,118 @@
+# Target QC: findings (2026-12-02, overnight)
+
+Answers the advisor's questions (email 2026-12-01): where do the comparison values come from, how
+are they built, and can we QC them by contributing area and by topological connection?
+Labels: [E] evidence (a run or check, with its file), [H] hypothesis, [P] proposal.
+Plan and data sources: `docs/target_qc_plan.md`. Map: `map/` (see its README); published as a private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5k7 (Greenbrier + VPU 09).
+
+## 1. How the target is built
+
+- Flow, by ID [E]. Each NextGen flowpath `wb-N` lists the NHDPlus reach IDs (COMIDs) it was built from
+  (`network.hf_id`); NWM uses the same COMIDs as `feature_id`. Target for `cat-N` = NWM
+  `qSfcLatRunoff + qBucket` summed over those reaches; a reach split between flowpaths is shared by
+  length (`scripts/fetch_nwm.py: crosswalk_from`). CONUS: 2.64M NWM reaches mapped to 828k
+  catchments (median 2-3 per catchment).
+- ET and snow, by area [E]: exact overlap of divide polygons with the 1 km LDASOUT cells.
+- In NWM the two inflow terms reach a channel differently [E: NWM/WRF-Hydro design; checked below]:
+  `qBucket` comes from the land model's underground runoff (UGDRNOFF) under each NHDPlus catchment;
+  `qSfcLatRunoff` is surface water routed over the 250 m terrain grid to whatever channel (or lake)
+  cell it reaches first.
+
+## 2. Topology (NWM RouteLink vs the NextGen network)
+
+`scripts/qc_crosswalk.py`; results `results/target_qc/{conus,vpu09,gage-*,sweep}/`.
+
+- CONUS [E, `conus/qc_summary.json`, `conus/by_vpu.csv`, 72 s run]: in 69% of catchments the mapped
+  reaches drain exactly into NextGen's downstream flowpath; 95% once confluences moved by one
+  flowpath are allowed (27% of catchments: NWM joins a sibling flowpath just before NextGen's nexus).
+  1,193 catchments have reaches in two disconnected pieces. Moved confluences don't change an unrouted
+  target; they do change where a tributary's flow enters in a routed comparison.
+- Orphan NWM reaches [E]: 131,588 of RouteLink's 2.78M reaches (4.7%) belong to no NextGen
+  catchment but drain into one. 48k are north of 49N (Canada); big clusters around the Great Lakes
+  (VPU 04: 47,887) and the Columbia (VPU 17: 25,384), the Red/Rainy (VPU 09: 13,730) and the Rio
+  Grande's Mexican side (VPU 13: 10,631).
+- Giant divides [E]: 108 divides over 1,000 km2 hold 530,272 km2 (6.4% of the hydrofabric), up to
+  65,026 km2; nearly all are cross-border areas lumped into one divide that maps to 1-4 NWM reaches.
+  Share of VPU area in them: VPU 13 38%, VPU 09 24%, VPU 17 13%, VPU 03S 6%, VPU 04 5%, others ~0.
+- Sweep basins (45) [E, `sweep_summary.csv`]: 78-98% topology OK (loose); orphans small. Topology
+  doesn't explain which basins have flagged targets (Spearman -0.01).
+
+## 3. Contributing area
+
+- NextGen divide area vs the NHDPlus area of its mapped COMIDs (reference fabric v2.2) [E]: equal to
+  within 0.5% for 90% of catchments at Greenbrier, VPU 09 and all of CONUS (CONUS: 12,855 of 828k =
+  1.6% outside 0.8-1.25, `conus/qc_summary.json`); 312 of 11,134 outside 0.8-1.25 in
+  VPU 09, flagged about as often as the rest (32% vs 28%). The test is weak by construction: the
+  reference fabric gives the cross-border COMIDs the same lumped polygons NextGen has, so the giant
+  divides pass it. NWM itself drains that land through separate (orphan) reaches.
+- The real area test is against what NWM's land model puts on the ground [E, Greenbrier,
+  `gage-03180500/bucket_check.csv`]: UGDRNOFF off the 1 km grid per catchment vs the qBucket its
+  target holds: ratio median 0.93 (0.71-1.14), basin 170 vs 181 mm/yr. The ID mapping hands each
+  catchment the bucket water its land makes.
+- The surface part is where the re-casting goes wrong [E, same file]: qSfcLatRunoff per catchment
+  ranges 0-4,630 mm/yr against ~1,200 mm/yr of precipitation (basin 594 mm/yr). The outlet catchment
+  (cat-796202) collects 4,630 mm/yr; neighbours get ~0. This is NWM's 250 m terrain routing, as
+  suspected on 2026-11-25, now shown per catchment.
+- VPU 09 [E, `vpu09/target_components.csv`, `vpu09/ugdrnoff.csv`]: the bucket part matches the grid
+  in flagged and unflagged catchments alike (ratio median 0.93; outside 0.5-2 in 182 of 10,481;
+  VPU 58.9 vs 64.9 mm/yr). The ~7% shortfall is the same at Greenbrier (0.93) [H: water cells or
+  bucket storage, unchecked].
+  - Flagged too low (1,936): the land itself is low-yield in NWM: 1,416 also have grid UGDRNOFF
+    below a third of the VPU median (flagged median 12 vs 49 mm/yr). Only 50 lose bucket water in the
+    mapping. So most of VPU 09's runoff flags mark real NWM prairie hydrology, not a bad crosswalk.
+  - Flagged too high (1,237): their target is 88% surface inflow (unflagged 26%) with a normal bucket
+    part: surface runoff piled onto them by the terrain routing (723 exceed 3x the median on the
+    surface part alone).
+  - Held-out KGE (calibrated): unflagged 0.32 (normal yield) / 0.15 (low yield); flagged 0.08 /
+    -2.76. VPU 09's low score is mostly low-yield hydrology (cf. classify_v2's low-yield class),
+    not the crosswalk.
+- Mechanism of the surface pile-up [E, VPU 09 reaches with NHDPlus areas]: per reach, surface
+  inflow tracks stream order, not area: median surface depth 2.1 mm/yr on first-order reaches vs
+  51 on fourth-order; 32% of reaches get ~no surface inflow; reaches of order >= 4 get 24% of the
+  surface flux from 15% of the area. Bucket depth is even across orders (26-47 mm/yr). Spearman of
+  flux with own area: bucket 0.60, surface 0.27. [H] Small headwater reaches have few or no
+  channel cells on the 250 m routing grid, so their surface water runs overland to a bigger channel
+  downstream; check with Fulldom_hires CHANNELGRID/LINKID.
+
+## 4. Water along the network (accumulation)
+
+`scripts/qc_accumulate.py`: accumulate targets down the NextGen network and compare with NWM's mean
+streamflow at the outlet reach (5 years, so storage is small).
+
+- VPU 09 [E, `vpu09/qc_accumulate.csv`]: median ratio 0.95; 698 of 1,636 flowpaths with Q > 1 m3/s
+  outside 0.9-1.1. Split into causes:
+  - Orphans [E]: 514 of the 614 flowpaths missing > 10% have orphan reaches upstream. The orphan
+    reaches carry 103.6 m3/s = 21.6% of VPU 09's mapped inflow (`vpu09/orphan_means.csv`).
+  - Lakes [E]: the other ~100 sit below NWM lakes (98% vs 34% for healthy flowpaths). Lake inflow in
+    LAKEOUT equals the streamflow entering (582.4 vs 582.1 m3/s over 305 lakes), but outflow is
+    61 m3/s higher. Lake levels moved only cm over the 5 years, so it isn't storage; lake-reach
+    lateral inflow covers < half and doesn't correlate (r 0.19).
+    [H] Surface water routed over the 250 m grid straight into lake cells, which shows up in neither
+    LAKEOUT inflow nor any reach's qSfcLatRunoff. If so, catchments around lakes get targets that
+    are too dry, which would also explain VPU 06's mainstem/reservoir catchments with almost no
+    local inflow. Testing it needs Fulldom_hires (LAKEGRID, CHANNELGRID).
+  - VPU 06 check of the lake idea [E, `runs/vpu06_mac/catchments.csv` + RouteLink]: of the 695
+    catchments with runoff/P < 0.10, 36% have a lake reach (30% mostly lake reaches) vs 13% (6%) of
+    the rest; their area ratio is 1.000 like everyone else's. So lakes explain about a third; the
+    rest are big mainstem reaches with ~no local inflow [H: same stream-order effect as VPU 09,
+    where order 6-7 reaches get 3-7 mm/yr of surface inflow].
+  - Moved confluences [E]: 171 flowpaths disagree by > 10% because NextGen joins a river one
+    flowpath later than NWM (e.g. wb-1497808 carries 5 m3/s in NWM but is a headwater in NextGen);
+    no effect on targets.
+- Orphan fix [E, `vpu09/orphan_fix/`]: adding each orphan reach to the catchment whose divide
+  contains it gives the three giant border divides 49-117 mm/yr (from ~0; VPU median 80) and moves
+  the 25th-percentile accumulation ratio from 0.70 to 0.85 (outside 0.9-1.1: 698 -> 592).
+
+## 5. What it means for the calibration
+
+- [E] The ID mapping itself is sound for the bucket part and for area. The two real problems are
+  (a) NWM water with no NextGen home (orphans, giant cross-border divides; regional, predictable per
+  VPU from `conus/by_vpu.csv`) and (b) NWM's surface runoff landing on reaches by terrain routing
+  rather than by catchment, which makes per-catchment surface targets noisy.
+- [P] Orphans: add orphan reaches to the catchment whose divide contains them (tested above), and
+  give the giant divides their own class (excluded or calibrated to the absorbed target).
+- [P] Surface part: calibrate qBucket per catchment and qSfcLatRunoff over small upstream clusters
+  (option a from run 3), or redistribute the surface part by area within a cluster (option b).
+  The bucket/grid check gives a per-catchment test of which catchments need it.
+- [P] Pick VPUs for the next runs with `conus/by_vpu.csv`: VPUs 13, 09, 17, 04 need the orphan
+  fix first.

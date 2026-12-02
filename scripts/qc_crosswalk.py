@@ -157,21 +157,25 @@ def converge_steps(wb: str, other: str, ds_wb: pd.Series, max_steps: int = 10):
 
 
 def reference_areas(ref: Path, comids) -> pd.DataFrame:
-    """NHDPlus catchment area and total drainage area per COMID from the reference fabric.
-    Table/column names are found at run time (the reference gpkg's schema is checked, not assumed)."""
+    """NHDPlus catchment area and total drainage area per COMID from the hydrofabric v2.2
+    reference fabric (conus_reference.gpkg; its flowpath id is the COMID)."""
     con = sqlite3.connect(ref)
-    ids = ",".join(str(int(c)) for c in comids)
-    out = {}
-    for table, idcol, cols in REF_SCHEMA:
-        q = f'SELECT {idcol} AS comid, {", ".join(cols)} FROM "{table}" WHERE {idcol} IN ({ids})'
-        out[table] = pd.read_sql(q, con).drop_duplicates("comid").set_index("comid")
+    comids = sorted({int(c) for c in comids})
+    q = 'SELECT CAST(id AS INTEGER) AS comid, areasqkm AS area_km2, totdasqkm AS tot_da_km2 FROM flowpaths'
+    if len(comids) > 100_000:  # a whole-CONUS run: read the table once
+        df = pd.read_sql(q, con)
+        df = df[df.comid.isin(comids)]
+    else:
+        parts = [pd.read_sql(q + f" WHERE id IN ({','.join(map(str, comids[i:i + 20000]))})", con)
+                 for i in range(0, len(comids), 20000)]
+        df = pd.concat(parts) if parts else pd.DataFrame(columns=["comid", "area_km2", "tot_da_km2"])
     con.close()
-    return pd.concat(out.values(), axis=1)
+    return df.drop_duplicates("comid").set_index("comid")
 
 
-# (table, id column, value columns aliased to area_km2 / tot_da_km2); filled in after checking the
-# reference gpkg's schema (see --show-reference-schema)
-REF_SCHEMA = []
+# reference-fabric layers for scripts/build_map_data.py: (layer, COMID column)
+REF_FLOWLINES = ("flowpaths", "id")
+REF_CATCHMENTS = ("divides", "divide_id")
 
 
 def main():

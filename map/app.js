@@ -1,7 +1,7 @@
 // Standalone shell for the target-QC layers: picks a region, makes the map,
 // wires the panel. Everything about the QC itself is in qc/ (addQcLayers),
 // so another MapLibre app (e.g. OmniMap) can use qc/ without this file.
-import * as maplibregl from "./vendor/maplibre-gl.mjs";
+import * as maplibregl from "./vendor/maplibre-gl.js";
 import { addQcLayers } from "./qc/index.js";
 import { SCALES } from "./qc/scales.js";
 
@@ -26,11 +26,14 @@ window.addEventListener("hashchange", () => { if (location.hash.slice(1) !== reg
 const base = `data/${region.id}/`;
 const meta = await getJson(base + "meta.json");
 $("region-name").textContent = meta.name;
-const [divides, flowpaths, nwm_reaches, nwm_catchments, land_cells] = await Promise.all([
-  getJson(base + "divides.geojson"), getJson(base + "flowpaths.geojson"),
-  getJson(base + "nwm_reaches.geojson", true), getJson(base + "nwm_catchments.geojson", true),
-  getJson(base + "land_cells.json", true),
+$("region-name").textContent = `${meta.name} (loading data…)`;
+const [divides, flowpaths, nwm_reaches, land_cells] = await Promise.all([
+  getJson(base + "divides.json"), getJson(base + "flowpaths.json"),
+  getJson(base + "nwm_reaches.json", true), getJson(base + "land_cells.json", true),
 ]);
+$("region-name").textContent = meta.name;
+// NHDPlus catchments are only drawn on request, so fetch them then
+const lazy = meta.layers.includes("nwm_catchments") ? { nwm_catchments: () => getJson(base + "nwm_catchments.json") } : {};
 
 const map = new maplibregl.Map({
   container: "map",
@@ -55,6 +58,7 @@ const ui = {
     $("legend").innerHTML = items.map(([c, l]) => `<div><i style="background:${esc(c)}"></i>${esc(l)}</div>`).join("");
     $("legend-note").textContent = note;
   },
+  status(msg) { $("find-msg").textContent = msg; },
   gridState(g, s) { const el = $(`g-${g}`); if (el) el.textContent = s === "shown" || s === "off" ? "" : `(${s})`; },
   details(p, { cells, reaches }) {
     if (!p) { $("details").innerHTML = `<p class="note">Click a catchment to see its NWM reaches, its 1 km land cells and its numbers.</p>`; return; }
@@ -78,9 +82,10 @@ const ui = {
 };
 
 map.on("load", () => {
-  const qc = addQcLayers(map, { meta, divides, flowpaths, nwm_reaches, nwm_catchments, land_cells }, ui);
+  const qc = addQcLayers(map, { meta, divides, flowpaths, nwm_reaches, land_cells, lazy }, ui);
   const stats = Object.keys(meta.stats).filter((k) => SCALES[k]);
-  const first = stats.includes("area_ratio") ? "area_ratio" : stats[0];
+  const q = new URLSearchParams(location.search); // local use: ?stat=sfc_mm&cat=cat-796195
+  const first = stats.includes(q.get("stat")) ? q.get("stat") : stats.includes("sfc_mm") ? "sfc_mm" : stats.includes("area_ratio") ? "area_ratio" : stats[0];
   $("stat").innerHTML = stats.map((k) => `<option value="${esc(k)}"${k === first ? " selected" : ""}>${esc(meta.stats[k].label)}</option>`).join("");
   $("stat").addEventListener("change", (e) => qc.setStat(e.target.value));
   qc.setStat(first);
@@ -102,6 +107,8 @@ map.on("load", () => {
     $("find-msg").textContent = v && !qc.selectById(v) ? `${v} is not in this region.` : "";
   });
   renderSummary(meta.summary);
+  map.once("idle", () => { document.documentElement.dataset.ready = "1"; }); // for headless checks
+  if (q.get("cat")) map.once("idle", () => qc.selectById(q.get("cat")));
 });
 
 function renderSummary(s) {
