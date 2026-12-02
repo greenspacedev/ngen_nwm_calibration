@@ -1,0 +1,44 @@
+{
+ "arm": "M2",
+ "gage": "10172700",
+ "set": "",
+ "source": "/Users/wburns/cal/rerun_all13/all13_500x3/10172700",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/sweep-10172700/bundle",
+ "uncalibrated": false,
+ "class": "arid (snowmelt)",
+ "qa_flag": {
+  "cat-2884702": false,
+  "cat-2884700": false,
+  "cat-2884712": false,
+  "cat-2884707": false,
+  "cat-2884710": false,
+  "cat-2884701": false,
+  "cat-2884711": false,
+  "cat-2884708": false,
+  "cat-2884709": false
+ },
+ "ranges": {
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "b": [
+   1.0,
+   15.0
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ]
+ },
+ "manifest": null
+}

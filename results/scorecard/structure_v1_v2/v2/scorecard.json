@@ -1,0 +1,92 @@
+{
+ "M2": {
+  "basins": 24,
+  "catchments": 875,
+  "excluded_qa": 143,
+  "kge_calib": 0.7551121178453123,
+  "kge_valid": 0.45312790052494556,
+  "kge_valid_basin_median": 0.49166756766080233,
+  "kge_r": 0.6608826013162392,
+  "kge_alpha": 1.1414983370035214,
+  "kge_beta": 0.940847850418327,
+  "nse": 0.10700676236041062,
+  "nse_high": -0.03713148227661223,
+  "log_nse": -1.5555620817217761,
+  "bias_high": -0.13645663676720368,
+  "bias_low": 0.4561501081344713,
+  "et_ratio_cfe": 0.9492595916074501,
+  "kge_daily": 0.46600233608265706,
+  "pegged": 0.09850746268656717,
+  "by_group": {
+   "arid (rain-fed)": 0.064,
+   "arid (snowmelt)": -0.345,
+   "arid-like": -0.289,
+   "mixed snow/rain": 0.651,
+   "rain": 0.595,
+   "snow": 0.597
+  },
+  "basins_by_group": {
+   "arid (rain-fed)": 5,
+   "arid (snowmelt)": 2,
+   "arid-like": 1,
+   "mixed snow/rain": 3,
+   "rain": 8,
+   "snow": 5
+  },
+  "by_set": {
+   "": 0.453
+  },
+  "tags": []
+ },
+ "v2": {
+  "basins": 24,
+  "catchments": 875,
+  "excluded_qa": 143,
+  "kge_calib": 0.756711699585872,
+  "kge_valid": 0.4516925261566854,
+  "kge_valid_basin_median": 0.4848751623106756,
+  "kge_r": 0.6641414068908691,
+  "kge_alpha": 1.1339473227821166,
+  "kge_beta": 0.9352727521909645,
+  "nse": 0.1359038837069565,
+  "nse_high": -0.02241987672308321,
+  "log_nse": -1.6440754556986037,
+  "bias_high": -0.13359912552046535,
+  "bias_low": 0.3702325621364857,
+  "et_ratio_cfe": 0.9463695037612301,
+  "kge_daily": 0.47483453419758126,
+  "pegged": 0.10151753008895867,
+  "by_group": {
+   "arid (rain-fed)": 0.041,
+   "arid (snowmelt)": -0.353,
+   "arid-like": -0.287,
+   "mixed snow/rain": 0.672,
+   "rain": 0.604,
+   "snow": 0.601
+  },
+  "basins_by_group": {
+   "arid (rain-fed)": 5,
+   "arid (snowmelt)": 2,
+   "arid-like": 1,
+   "mixed snow/rain": 3,
+   "rain": 8,
+   "snow": 5
+  },
+  "by_set": {
+   "": 0.452
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M2",
+   "basin_diff": 0.0002281109012258753,
+   "ci90": [
+    0.0,
+    0.0023627678809147457
+   ],
+   "basins_better": 0.5416666666666666,
+   "catchment_diff_median": 0.0,
+   "catchments_better_0.05": 0.192,
+   "catchments_worse_0.05": 0.15771428571428572
+  }
+ }
+}

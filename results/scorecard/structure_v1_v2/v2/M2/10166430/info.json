@@ -1,0 +1,37 @@
+{
+ "arm": "M2",
+ "gage": "10166430",
+ "set": "",
+ "source": "/Users/wburns/cal/rerun_all13/all13_500x3/10166430",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/sweep-10166430/bundle",
+ "uncalibrated": false,
+ "class": "arid (rain-fed)",
+ "qa_flag": {
+  "cat-2864194": false
+ },
+ "ranges": {
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "Cgw": [
+   1.8e-06,
+   0.01,
+   "log"
+  ]
+ },
+ "manifest": null
+}

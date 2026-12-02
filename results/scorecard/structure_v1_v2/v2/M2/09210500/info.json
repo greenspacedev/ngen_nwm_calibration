@@ -1,0 +1,99 @@
+{
+ "arm": "M2",
+ "gage": "09210500",
+ "set": "",
+ "source": "/Users/wburns/cal/rerun_all13/all13_500x3/09210500",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/sweep-09210500/bundle",
+ "uncalibrated": false,
+ "class": "snow",
+ "qa_flag": {
+  "cat-2613116": false,
+  "cat-2613146": false,
+  "cat-2613135": false,
+  "cat-2613136": false,
+  "cat-2613114": false,
+  "cat-2613111": false,
+  "cat-2613113": false,
+  "cat-2613139": false,
+  "cat-2613115": false,
+  "cat-2613137": false,
+  "cat-2613150": false,
+  "cat-2613112": false,
+  "cat-2613162": false,
+  "cat-2613133": false,
+  "cat-2613152": false,
+  "cat-2613138": false,
+  "cat-2613145": false,
+  "cat-2613149": false,
+  "cat-2613144": false,
+  "cat-2613155": false,
+  "cat-2613140": false,
+  "cat-2613156": false,
+  "cat-2613161": false,
+  "cat-2613151": false,
+  "cat-2613141": false,
+  "cat-2613163": false,
+  "cat-2613142": false,
+  "cat-2613148": false,
+  "cat-2613110": false,
+  "cat-2613147": false,
+  "cat-2613134": false,
+  "cat-2613164": false,
+  "cat-2613132": false,
+  "cat-2613169": false,
+  "cat-2613165": false,
+  "cat-2613170": false,
+  "cat-2613143": false,
+  "cat-2613166": false,
+  "cat-2613168": false,
+  "cat-2613109": false,
+  "cat-2613171": false,
+  "cat-2613173": false,
+  "cat-2613174": false,
+  "cat-2613167": false,
+  "cat-2613157": false,
+  "cat-2613172": false,
+  "cat-2613154": false,
+  "cat-2613158": false,
+  "cat-2613108": false,
+  "cat-2613107": false,
+  "cat-2613160": false,
+  "cat-2613159": false,
+  "cat-2613177": false,
+  "cat-2613175": false,
+  "cat-2613176": false,
+  "cat-2613178": false,
+  "cat-2613179": false,
+  "cat-2613153": false,
+  "cat-2613106": false,
+  "cat-2613105": false
+ },
+ "ranges": {
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "b": [
+   1.0,
+   15.0
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "satpsi": [
+   0.01,
+   0.955
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ]
+ },
+ "manifest": null
+}
