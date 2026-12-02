@@ -47,6 +47,8 @@ def evaluate(run: Run):
     qa_ok = ~tc["flag"].reindex(cats).fillna(True).astype(bool)
 
     best = pd.read_csv(run.dir / "best_params.csv").set_index("cat_id").reindex(cats)
+    # catchments left out of the bundle (no NWM target): the basin median, so the outlet sum stays whole
+    best = best.fillna(best.median())
     names = [c.split(".", 1)[1] for c in best.columns if c.startswith("CFE.")]
     space = C.ParamSpace({"CFE": {n: run.method["calibrate"]["params"]["CFE"][n] for n in names}})
     values = best[[f"CFE.{n}" for n in names]].to_numpy()

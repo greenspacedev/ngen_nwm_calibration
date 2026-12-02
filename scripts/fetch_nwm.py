@@ -97,7 +97,11 @@ def main():
     ids = np.unique(xw["nwm_feature_id"].values)  # a reach shared by two flowpaths is listed twice
     missing = np.setdiff1d(ids, ds.feature_id.values)
     if len(missing):
-        raise ValueError(f"NWM reaches not in the zarr: {missing}")
+        # hydrofabric ids NWM doesn't have (seen near the Canadian border): their share of a target
+        # is absent, as in fetch_nwm_vpu.py's missing_reaches.csv
+        print(f"WARNING: {len(missing)} crosswalk reaches not in the zarr (left out): {missing}")
+        xw[xw.nwm_feature_id.isin(missing)].to_csv(out_dir / "missing_reaches.csv", index=False)
+        ids = np.setdiff1d(ids, missing)
 
     sub = ds[VARS].sel(feature_id=ids, time=slice(start, end))
     t0 = time.time()
