@@ -23,8 +23,8 @@ Layer 5 tooling (Rust phase 4, VM, data prep) and reporting run alongside every 
 | Wed (done) | layer docs + hub; PRs #6–#9, #11, #12; merge order set | G0 |
 | Wed (Will) | merged #6, #7, #8, #9 (done; #9's default is back to `nwm`; stale branches deleted, kept as local `archive/*` tags) | G0 |
 | Wed (Claude) | done: PR #13 (run manifest, `ngencal/methods/M1.toml` / `M2.toml`, `ngencal/benchmarks/sets.toml`) | G0, Q5.5, D0.3 |
-| Wed 15:30 | optimizer 10k results → merge #11; structure variants start on the Mac | X3.14, X3.15 |
-| Wed night (Claude) | rebase #12 on main, hub links to main; scorecard script v0 on existing sweep results | G0, Q0.1 |
+| Wed 15:30 | done: optimizer 10k results (F3.14–F3.16) → Will merges #11, decides D3.4; structure v1 done (F3.17), v2 running | X3.14, X3.15 |
+| Wed (Claude) | done: scorecard v0, PR #14, first table F0.7. Still to do: rebase #12 on main after #11/#14 merge | G0, Q0.1 |
 | Thu (Will) | decide D1.4, D1.5, D1.8 and the locked VPU (D0.3); D1.3 / D1.6 go to Friday | G1 |
 | Thu | presentation prep: one slide per layer from the hub, the six Friday questions | Q0.8 |
 | Thu night | re-baseline on B-dev + B-confirm with T1 and T1 + k² as paired arms (VPUs wait for the VM) | X0.4 |

@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 14:37",
+ "built": "2026-12-02 15:40",
  "branch": "methodology",
- "commit": "bc1823b + uncommitted docs",
+ "commit": "9b76368 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
@@ -16,13 +16,14 @@
     {
      "id": "Q0.1",
      "thread": "Scorecard script (one table for every run)",
-     "status": "open",
-     "next_step": "build from `evaluate` plus the basin-block bootstrap in `optimizer_compare.py`",
-     "links": "D0.2",
+     "status": "built",
+     "next_step": "PR #14: `scripts/scorecard.py` + kernel diagnostics; first table F0.7; SWE, gaps, routed, USGS still to add",
+     "links": "D0.2, F0.7",
      "layer": 0,
      "kind": "threads",
      "refs": [
-      "D0.2"
+      "D0.2",
+      "F0.7"
      ],
      "backrefs": []
     },
@@ -43,13 +44,14 @@
     {
      "id": "Q0.3",
      "thread": "Low-flow metrics in the scorecard",
-     "status": "open",
-     "next_step": "log NSE + volume error (NSE on the low-flow subset alone is unusable)",
-     "links": "F0.3",
+     "status": "done",
+     "next_step": "log NSE and low-flow volume error are in the scorecard (PR #14)",
+     "links": "F0.3, F0.7",
      "layer": 0,
      "kind": "threads",
      "refs": [
-      "F0.3"
+      "F0.3",
+      "F0.7"
      ],
      "backrefs": []
     },
@@ -202,6 +204,22 @@
      "kind": "findings",
      "refs": [],
      "backrefs": []
+    },
+    {
+     "id": "F0.7",
+     "finding": "Reference scorecard (1,668 QA-passing catchments, 44 basins, held-out hourly KGE vs NWM): uncalibrated −1.49, M1 0.38, M2 0.52; M2 − M1 basin diff +0.018 [+0.013, +0.036], better in 89% of basins. M2: r 0.70, α 1.06, β 0.97, top-10% NSE 0.13, log NSE −1.17, low-flow volume +49%. B-dev is harder than B-confirm (M2 0.45 vs 0.62), so compare arms within a set.",
+     "label": "E",
+     "tags": "T1 · M1/M2 · B-dev+B-confirm",
+     "evidence": "`results/scorecard/sweep44_m1_m2/` (PR #14)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.1",
+      "Q0.3",
+      "X0.5"
+     ]
     }
    ],
    "experiments": [
@@ -241,6 +259,19 @@
      "kind": "experiments",
      "refs": [
       "F0.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X0.5",
+     "experiment": "Scorecard v0 on the sweep: uncalibrated vs M1 vs M2, B-dev + B-confirm",
+     "status": "done",
+     "date": "2026-12-02",
+     "result": "F0.7",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "F0.7"
      ],
      "backrefs": []
     },
@@ -1315,8 +1346,8 @@
     {
      "id": "Q3.1",
      "thread": "Optimizer: DDS vs NSGA-II vs PA-DDS",
-     "status": "running",
-     "next_step": "10,000-evaluation results ~15:30 on 12-02 (PR #11)",
+     "status": "decide",
+     "next_step": "done (X3.14): budget matters, optimizer barely does; choose D3.4 (merge PR #11)",
      "links": "X3.14, F3.9, F3.10, F3.11, D3.4",
      "layer": 3,
      "kind": "threads",
@@ -1333,11 +1364,12 @@
      "id": "Q3.2",
      "thread": "Pipeline-structure variants 0–2",
      "status": "running",
-     "next_step": "queued on the Mac after the optimizer queue",
-     "links": "X3.15",
+     "next_step": "v1 done (F3.17); v2 (no fit gate) running on the Mac",
+     "links": "X3.15, F3.17",
      "layer": 3,
      "kind": "threads",
      "refs": [
+      "F3.17",
       "X3.15"
      ],
      "backrefs": []
@@ -1431,11 +1463,12 @@
      "id": "Q3.9",
      "thread": "Stage 1 snow gate",
      "status": "running",
-     "next_step": "structure variants v1 (no Noah calibration) and v2 (no fit gate)",
-     "links": "X3.15",
+     "next_step": "v1 says keep stage 1 (F3.17); v2 (no fit gate) running",
+     "links": "X3.15, F3.17",
      "layer": 3,
      "kind": "threads",
      "refs": [
+      "F3.17",
       "X3.15"
      ],
      "backrefs": []
@@ -1645,6 +1678,72 @@
      "backrefs": [
       "X3.9"
      ]
+    },
+    {
+     "id": "F3.14",
+     "finding": "Budget beats optimizer: 1,503 → 10,000 evaluations gives held-out basin diff +0.018 [+0.010, +0.030] with DDS and +0.022 [+0.014, +0.034] with NSGA-II pop 100.",
+     "label": "E",
+     "tags": "T1 · sweep-45",
+     "evidence": "`results/optimizers/summary.md` (PR #11)",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "D3.4",
+      "F3.15",
+      "F3.16",
+      "X3.14"
+     ]
+    },
+    {
+     "id": "F3.15",
+     "finding": "At 10,000 evaluations NSGA-II − DDS is +0.002 [+0.000, +0.003] (better in 67% of basins), calibration KGE identical (0.806). Per catchment they diverge both ways: NSGA-II ahead by > 0.05 calibration KGE on 11%, DDS on 9%.",
+     "label": "E",
+     "tags": "T1 · sweep-45",
+     "evidence": "same as F3.14",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [
+      "F3.14"
+     ],
+     "backrefs": [
+      "D3.4",
+      "X3.14"
+     ]
+    },
+    {
+     "id": "F3.16",
+     "finding": "At 10,000 evaluations pegging is DDS 17% vs NSGA-II 13% (1,503: 14% vs 7%). Holding ET within ±10% still costs a median 0.003 flow KGE, ≥ 0.29 in ~10% of catchments.",
+     "label": "E",
+     "tags": "T1 · sweep-45",
+     "evidence": "same as F3.14",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [
+      "F3.14"
+     ],
+     "backrefs": [
+      "X3.14"
+     ]
+    },
+    {
+     "id": "F3.17",
+     "finding": "Structure variant 1 (no Noah calibration; 12 dev basins where stage 1 ran, 459 catchments): held-out basin diff vs current +0.000 (seeds 1–3) / −0.020 [−0.045, +0.001] (seeds 4–6), within current-design seed noise [−0.002, +0.016]. Pooled held-out falls 0.429 → 0.388 / 0.435; mixed snow/rain loses most (0.651 → 0.586 / 0.517). Stage 1 helps modestly, mainly in mixed basins.",
+     "label": "E",
+     "tags": "T1 · B-dev (stage-1 basins)",
+     "evidence": "Mac `~/cal/structure/compare_v1.md`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.2",
+      "Q3.9",
+      "X3.15"
+     ]
     }
    ],
    "experiments": [
@@ -1821,31 +1920,35 @@
     },
     {
      "id": "X3.14",
-     "experiment": "Optimizer bake-off: DDS vs NSGA-II (pop 20/50) vs PA-DDS at 1,503 and 10,000 evaluations, 45 basins",
-     "status": "running",
+     "experiment": "Optimizer bake-off: DDS vs NSGA-II (pop 20/50/100) vs PA-DDS at 1,503 and 10,000 evaluations, 45 basins",
+     "status": "done",
      "date": "2026-12-02",
-     "result": "F3.9, F3.10, F3.11; 10k pending",
+     "result": "F3.9, F3.10, F3.11, F3.14, F3.15, F3.16; `results/optimizers/summary.md` (PR #11)",
      "layer": 3,
      "kind": "experiments",
      "refs": [
       "F3.10",
       "F3.11",
+      "F3.14",
+      "F3.15",
+      "F3.16",
       "F3.9"
      ],
      "backrefs": [
-      "D3.4",
       "Q3.1"
      ]
     },
     {
      "id": "X3.15",
      "experiment": "Pipeline-structure variants 0–4 on B-dev (plan below)",
-     "status": "queued",
+     "status": "running",
      "date": "2026-12-02",
-     "result": "",
+     "result": "v1 done: F3.17; v2 running",
      "layer": 3,
      "kind": "experiments",
-     "refs": [],
+     "refs": [
+      "F3.17"
+     ],
      "backrefs": [
       "Q3.2",
       "Q3.3",
@@ -1894,14 +1997,15 @@
     },
     {
      "id": "D3.4",
-     "decision": "Optimizer (DDS or NSGA-II)",
+     "decision": "Optimizer (DDS or NSGA-II): the difference is +0.002 at 10,000 evaluations (F3.15); budget is the bigger lever (F3.14)",
      "status": "pending",
-     "who": "after X3.14",
+     "who": "Will",
      "date": "",
      "layer": 3,
      "kind": "decisions",
      "refs": [
-      "X3.14"
+      "F3.14",
+      "F3.15"
      ],
      "backrefs": [
       "Q3.1"
@@ -2619,12 +2723,12 @@
    },
    {
     "day": "Wed 15:30",
-    "work": "optimizer 10k results → merge #11; structure variants start on the Mac",
+    "work": "done: optimizer 10k results (F3.14–F3.16) → Will merges #11, decides D3.4; structure v1 done (F3.17), v2 running",
     "ids": "X3.14, X3.15"
    },
    {
-    "day": "Wed night (Claude)",
-    "work": "rebase #12 on main, hub links to main; scorecard script v0 on existing sweep results",
+    "day": "Wed (Claude)",
+    "work": "done: scorecard v0, PR #14, first table F0.7. Still to do: rebase #12 on main after #11/#14 merge",
     "ids": "G0, Q0.1"
    },
    {

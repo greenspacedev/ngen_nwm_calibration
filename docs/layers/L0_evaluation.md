@@ -14,9 +14,9 @@ tools and reports that use them.
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q0.1 | Scorecard script (one table for every run) | open | build from `evaluate` plus the basin-block bootstrap in `optimizer_compare.py` | D0.2 |
+| Q0.1 | Scorecard script (one table for every run) | built | PR #14: `scripts/scorecard.py` + kernel diagnostics; first table F0.7; SWE, gaps, routed, USGS still to add | D0.2, F0.7 |
 | Q0.2 | Routed evaluation vs NWM streamflow (`evaluate --route`) | open | t-route on the VM; also decides routing scope (D0.5) | F0.1, D0.5 |
-| Q0.3 | Low-flow metrics in the scorecard | open | log NSE + volume error (NSE on the low-flow subset alone is unusable) | F0.3 |
+| Q0.3 | Low-flow metrics in the scorecard | done | log NSE and low-flow volume error are in the scorecard (PR #14) | F0.3, F0.7 |
 | Q0.4 | NOAA brief v2 (target QC sentences in brackets) | running | Will writes the text; `scripts/brief/brief.typ` | F0.2, F1.8 |
 | Q0.5 | USGS as secondary validation only | done | reviewer framing adopted | D0.1 |
 | Q0.6 | White paper | open | Will writes; findings cite IDs | |
@@ -33,6 +33,7 @@ tools and reports that use them.
 | F0.4 | Hourly vs USGS, non-arid median: NWM 0.43, calibrated 0.50 (daily 0.67 / 0.68). The hourly gap is mostly routing lag (unrouted sums). | E | T1 · M2 · sweep-44 | `scripts/brief/usgs_hourly.py` | current |
 | F0.5 | Seed noise floor: seed alone moves a basin median by up to ±0.02 and ~20% of catchments by > 0.05 bKGE each way. | E | T1 · M1 · B-dev | `docs/calibration_improvement_research.md` | current |
 | F0.6 | Quoting numbers from unfinished basin sets misleads: a 23-basin read gave calibrated 0.60 vs NWM 0.63 against USGS; all 44 basins give 0.43 vs 0.57. | E | | recap 2026-12-02 overnight | current |
+| F0.7 | Reference scorecard (1,668 QA-passing catchments, 44 basins, held-out hourly KGE vs NWM): uncalibrated −1.49, M1 0.38, M2 0.52; M2 − M1 basin diff +0.018 [+0.013, +0.036], better in 89% of basins. M2: r 0.70, α 1.06, β 0.97, top-10% NSE 0.13, log NSE −1.17, low-flow volume +49%. B-dev is harder than B-confirm (M2 0.45 vs 0.62), so compare arms within a set. | E | T1 · M1/M2 · B-dev+B-confirm | `results/scorecard/sweep44_m1_m2/` (PR #14) | current |
 
 ## Experiments
 
@@ -41,6 +42,7 @@ tools and reports that use them.
 | X0.1 | Run 6: basin-scale acceptance at Susie Ck (routed, scored at the gauge) | done | 2026-11-28 | F0.1 |
 | X0.2 | Hourly USGS comparison, 44 basins | done | 2026-11-30 | F0.4 |
 | X0.3 | NSE by flow regime (advisor) | done | 2026-12-01 | F0.3 |
+| X0.5 | Scorecard v0 on the sweep: uncalibrated vs M1 vs M2, B-dev + B-confirm | done | 2026-12-02 | F0.7 |
 | X0.4 | Re-baseline: M2 on B-dev, B-confirm, VPU 06, VPU 09 with T2 → the reference scorecard | planned | | gate G1, needs T2 |
 
 ## Decisions
