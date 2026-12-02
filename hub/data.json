@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 15:40",
+ "built": "2026-12-02 16:26",
  "branch": "methodology",
- "commit": "9b76368 + uncommitted docs",
+ "commit": "b1477a0 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
@@ -1363,13 +1363,14 @@
     {
      "id": "Q3.2",
      "thread": "Pipeline-structure variants 0–2",
-     "status": "running",
-     "next_step": "v1 done (F3.17); v2 (no fit gate) running on the Mac",
-     "links": "X3.15, F3.17",
+     "status": "done",
+     "next_step": "v0–v2 scored (F3.18, F3.19): keep stage 1 and its gate",
+     "links": "X3.15, F3.18, F3.19",
      "layer": 3,
      "kind": "threads",
      "refs": [
-      "F3.17",
+      "F3.18",
+      "F3.19",
       "X3.15"
      ],
      "backrefs": []
@@ -1385,7 +1386,9 @@
      "refs": [
       "X3.15"
      ],
-     "backrefs": []
+     "backrefs": [
+      "X3.15"
+     ]
     },
     {
      "id": "Q3.4",
@@ -1462,13 +1465,15 @@
     {
      "id": "Q3.9",
      "thread": "Stage 1 snow gate",
-     "status": "running",
-     "next_step": "v1 says keep stage 1 (F3.17); v2 (no fit gate) running",
-     "links": "X3.15, F3.17",
+     "status": "done",
+     "next_step": "keep stage 1 (F3.18) and the current fit gate (F3.19); confirms D3.1",
+     "links": "X3.15, F3.18, F3.19, D3.1",
      "layer": 3,
      "kind": "threads",
      "refs": [
-      "F3.17",
+      "D3.1",
+      "F3.18",
+      "F3.19",
       "X3.15"
      ],
      "backrefs": []
@@ -1735,6 +1740,37 @@
      "label": "E",
      "tags": "T1 · B-dev (stage-1 basins)",
      "evidence": "Mac `~/cal/structure/compare_v1.md`",
+     "status": "superseded by F3.18",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [
+      "F3.18"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "F3.18",
+     "finding": "Stage 1 earns its place. Without Noah calibration (12 B-dev basins where stage 1 runs, 459 catchments) held-out KGE falls 0.43 → 0.39; basin diff +0.000 [−0.044, +0.000], 8% of basins better; catchments +0.05 / −0.05: 18% / 36% (seeds 4–6: −0.020 [−0.045, +0.001]). The loss is in high flows (top-10% NSE −0.41 → −0.62) and low-flow volume (error −2% → +19%), mostly mixed snow/rain (0.65 → 0.59) and snowmelt-arid.",
+     "label": "E",
+     "tags": "T1 · M2 · B-dev (stage-1 basins)",
+     "evidence": "`results/scorecard/structure_v1_v2/v1/` (PR #14)",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "F3.17",
+      "Q3.2",
+      "Q3.9",
+      "X3.15"
+     ]
+    },
+    {
+     "id": "F3.19",
+     "finding": "Running stage 1 everywhere (peak SWE ≥ 10 mm, no fit gate; 24 B-dev basins, 875 catchments) adds nothing: held-out 0.45 = 0.45, basin diff +0.000 [+0.000, +0.002] (seeds 4–6: +0.002 [−0.000, +0.012]). Keep the current gate.",
+     "label": "E",
+     "tags": "T1 · M2 · B-dev",
+     "evidence": "`results/scorecard/structure_v1_v2/v2/` (PR #14)",
      "status": "current",
      "layer": 3,
      "kind": "findings",
@@ -1941,13 +1977,15 @@
     {
      "id": "X3.15",
      "experiment": "Pipeline-structure variants 0–4 on B-dev (plan below)",
-     "status": "running",
+     "status": "done",
      "date": "2026-12-02",
-     "result": "v1 done: F3.17; v2 running",
+     "result": "v0–v2: F3.18, F3.19; v3–v4 not built (Q3.3)",
      "layer": 3,
      "kind": "experiments",
      "refs": [
-      "F3.17"
+      "F3.18",
+      "F3.19",
+      "Q3.3"
      ],
      "backrefs": [
       "Q3.2",
@@ -1966,7 +2004,9 @@
      "layer": 3,
      "kind": "decisions",
      "refs": [],
-     "backrefs": []
+     "backrefs": [
+      "Q3.9"
+     ]
     },
     {
      "id": "D3.2",
@@ -2723,7 +2763,7 @@
    },
    {
     "day": "Wed 15:30",
-    "work": "done: optimizer 10k results (F3.14–F3.16) → Will merges #11, decides D3.4; structure v1 done (F3.17), v2 running",
+    "work": "done: optimizer 10k results (F3.14–F3.16) → Will merges #11, decides D3.4; structure v0–v2 done: keep stage 1 and its gate (F3.18, F3.19)",
     "ids": "X3.14, X3.15"
    },
    {

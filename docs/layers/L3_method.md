@@ -17,14 +17,14 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
 | Q3.1 | Optimizer: DDS vs NSGA-II vs PA-DDS | decide | done (X3.14): budget matters, optimizer barely does; choose D3.4 (merge PR #11) | X3.14, F3.9, F3.10, F3.11, D3.4 |
-| Q3.2 | Pipeline-structure variants 0–2 | running | v1 done (F3.17); v2 (no fit gate) running on the Mac | X3.15, F3.17 |
+| Q3.2 | Pipeline-structure variants 0–2 | done | v0–v2 scored (F3.18, F3.19): keep stage 1 and its gate | X3.15, F3.18, F3.19 |
 | Q3.3 | Structure variants 3–4 (Noah vs flow with CFE coupled; joint search) | open | needs a runner | X3.15 |
 | Q3.4 | Parameter set: all 13 CFE params, no Morris screening | decide | adopt as default (D3.2) | F3.4, F3.5, F3.6, D3.2 |
 | Q3.5 | Search budget (500 × 3 vs 2000 × 3) | decide | after VM timing with the kernel (D3.3) | F3.2, F3.6, D3.3 |
 | Q3.6 | Pegged parameters / range widths | open | partly a DDS artifact (F3.10); test ranges only after the optimizer is chosen | F3.8, F3.10 |
 | Q3.7 | Objective: low-flow term | open | sqrt/log blends within noise (F3.7); revisit only if the ceiling run shows a low-flow transfer gap | F3.7, F0.3 |
 | Q3.8 | Calibration window | done | 2 recent years stay; no older forcing for this | F3.3 |
-| Q3.9 | Stage 1 snow gate | running | v1 says keep stage 1 (F3.17); v2 (no fit gate) running | X3.15, F3.17 |
+| Q3.9 | Stage 1 snow gate | done | keep stage 1 (F3.18) and the current fit gate (F3.19); confirms D3.1 | X3.15, F3.18, F3.19, D3.1 |
 
 ## Findings
 
@@ -46,7 +46,9 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | F3.14 | Budget beats optimizer: 1,503 → 10,000 evaluations gives held-out basin diff +0.018 [+0.010, +0.030] with DDS and +0.022 [+0.014, +0.034] with NSGA-II pop 100. | E | T1 · sweep-45 | `results/optimizers/summary.md` (PR #11) | current |
 | F3.15 | At 10,000 evaluations NSGA-II − DDS is +0.002 [+0.000, +0.003] (better in 67% of basins), calibration KGE identical (0.806). Per catchment they diverge both ways: NSGA-II ahead by > 0.05 calibration KGE on 11%, DDS on 9%. | E | T1 · sweep-45 | same as F3.14 | current |
 | F3.16 | At 10,000 evaluations pegging is DDS 17% vs NSGA-II 13% (1,503: 14% vs 7%). Holding ET within ±10% still costs a median 0.003 flow KGE, ≥ 0.29 in ~10% of catchments. | E | T1 · sweep-45 | same as F3.14 | current |
-| F3.17 | Structure variant 1 (no Noah calibration; 12 dev basins where stage 1 ran, 459 catchments): held-out basin diff vs current +0.000 (seeds 1–3) / −0.020 [−0.045, +0.001] (seeds 4–6), within current-design seed noise [−0.002, +0.016]. Pooled held-out falls 0.429 → 0.388 / 0.435; mixed snow/rain loses most (0.651 → 0.586 / 0.517). Stage 1 helps modestly, mainly in mixed basins. | E | T1 · B-dev (stage-1 basins) | Mac `~/cal/structure/compare_v1.md` | current |
+| F3.17 | Structure variant 1 (no Noah calibration; 12 dev basins where stage 1 ran, 459 catchments): held-out basin diff vs current +0.000 (seeds 1–3) / −0.020 [−0.045, +0.001] (seeds 4–6), within current-design seed noise [−0.002, +0.016]. Pooled held-out falls 0.429 → 0.388 / 0.435; mixed snow/rain loses most (0.651 → 0.586 / 0.517). Stage 1 helps modestly, mainly in mixed basins. | E | T1 · B-dev (stage-1 basins) | Mac `~/cal/structure/compare_v1.md` | superseded by F3.18 |
+| F3.18 | Stage 1 earns its place. Without Noah calibration (12 B-dev basins where stage 1 runs, 459 catchments) held-out KGE falls 0.43 → 0.39; basin diff +0.000 [−0.044, +0.000], 8% of basins better; catchments +0.05 / −0.05: 18% / 36% (seeds 4–6: −0.020 [−0.045, +0.001]). The loss is in high flows (top-10% NSE −0.41 → −0.62) and low-flow volume (error −2% → +19%), mostly mixed snow/rain (0.65 → 0.59) and snowmelt-arid. | E | T1 · M2 · B-dev (stage-1 basins) | `results/scorecard/structure_v1_v2/v1/` (PR #14) | current |
+| F3.19 | Running stage 1 everywhere (peak SWE ≥ 10 mm, no fit gate; 24 B-dev basins, 875 catchments) adds nothing: held-out 0.45 = 0.45, basin diff +0.000 [+0.000, +0.002] (seeds 4–6: +0.002 [−0.000, +0.012]). Keep the current gate. | E | T1 · M2 · B-dev | `results/scorecard/structure_v1_v2/v2/` (PR #14) | current |
 
 ## Experiments
 
@@ -66,7 +68,7 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | X3.12 | Pegged parameters by basin and class | done | 2026-12-01 | F3.8 |
 | X3.13 | Stage 1 (snow) speed: Noah-only, f64 output | done | 2026-11-30 | F5.7 |
 | X3.14 | Optimizer bake-off: DDS vs NSGA-II (pop 20/50/100) vs PA-DDS at 1,503 and 10,000 evaluations, 45 basins | done | 2026-12-02 | F3.9, F3.10, F3.11, F3.14, F3.15, F3.16; `results/optimizers/summary.md` (PR #11) |
-| X3.15 | Pipeline-structure variants 0–4 on B-dev (plan below) | running | 2026-12-02 | v1 done: F3.17; v2 running |
+| X3.15 | Pipeline-structure variants 0–4 on B-dev (plan below) | done | 2026-12-02 | v0–v2: F3.18, F3.19; v3–v4 not built (Q3.3) |
 
 ## Decisions
 
