@@ -31,14 +31,15 @@ Every number is a function of five inputs. Every run records them, and every quo
 | Input | Versions |
 |---|---|
 | **T** target | **T1**: NWM `qSfcLatRunoff + qBucket` summed by COMID, split reaches shared by length, `check_targets` flags (all results to date). **T2**: T1 + the target-QC fixes adopted in L1 (k², orphans, surface handling, trust flag). |
-| **M** method | **M1**: sweep default (Morris-screened 13 CFE params, 500 DDS its, 1 seed, `kge_et` ±10% ET band, stage 1 where gated). **M2**: as M1 but all 13 params, best of 3 seeds × 500 (brief, VPU 06, VPU 09). One `method_*.toml` per version. |
+| **M** method | **M1**: sweep default (Morris-screened 13 CFE params, 500 DDS its, 1 seed, `kge_et` ±10% ET band, stage 1 where gated). **M2**: as M1 but all 13 params, best of 3 seeds × 500 (brief, VPU 06, VPU 09). One `ngencal/methods/M*.toml` per version. |
 | **C** code | git commit + dirty flag. Runs only from a pushed commit; no hand-patched copies on the Mac or VM. |
 | **B** benchmark set | **B-dev** (24 sweep basins) · **B-confirm** (20) · **B-region** (VPU 06, VPU 09) · **B-gap** (new basins for untested classes) · **locked VPU** (chosen once, not looked at until the method is frozen). Older sets: six basins (11-23), sweep-44/45. |
 | **P** period | spin-up WY2017, calibrate WY2018–19, held-out WY2020–21 (default). |
 
 Tag format: `[T1 · M2 · B-dev]`. Older results get the closest honest tag (e.g. `[T1 · six basins]`).
-`ngencal` will write `runs/<name>/manifest.json` (commit, dirty flag, method hash, target version, benchmark
-set, machine). See L5 Q5.5.
+`ngencal` writes `runs/<name>/manifest.json` at every invocation (commit, dirty flag, method version, target
+version, benchmark sets, machine) and prints the tag at start. Method versions are `ngencal/methods/M*.toml`;
+benchmark sets are `ngencal/benchmarks/sets.toml`. See L5 Q5.5.
 
 ## 3. Where skill is lost
 
@@ -113,7 +114,8 @@ To add something: add a row to the right layer table (next free number), then ru
 - `main` plus short-lived branches, merged or closed within about a week. One-off experiment code goes in
   `scripts/experiments/<X-id>/` and moves into `ngencal` only when a decision adopts it.
 - Small results go in `results/<name>/` (in git), bulk output in `runs/` (ignored) with a manifest.
-- The Mac and the VM run from `git clone` at a pushed commit.
+- The Mac and the VM run from `git clone` at a pushed commit. Mac: `~/cal/ngencal-main` (clone of `main`; update with
+  `git pull`, rebuild the kernel with `cargo build --release -p cfe-calib`), with `--workspace ~/cal/ngencal/workspace`.
 - The student account takes whole cards or whole layer 5 items, on its own branch.
 
 ## 8. Cadence and gates

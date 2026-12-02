@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 16:39",
+ "built": "2026-12-02 16:44",
  "branch": "main",
- "commit": "08958a0",
+ "commit": "7410ad3 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -2402,8 +2402,8 @@
     {
      "id": "Q5.5",
      "thread": "Run manifests and method versions (methodology §2)",
-     "status": "built",
-     "next_step": "PR #13: `runs/<name>/manifest.json`, `ngencal/methods/M1.toml`, `M2.toml`; Mac must run from a git clone",
+     "status": "done",
+     "next_step": "merged (PR #13); the Mac runs from the clone `~/cal/ngencal-main` (checked 2026-12-02: tag and commit recorded)",
      "links": "D0.4",
      "layer": 5,
      "kind": "threads",
@@ -2702,9 +2702,9 @@
    {
     "id": "G0",
     "gate": "Consolidate",
-    "status": "running",
-    "what_it_takes": "layer docs and hub (done); merge PRs and delete stale branches; run manifests, method and benchmark-set files in the repo; scorecard v0",
-    "blocked_by": "PRs #6–#9, #11, methodology PR"
+    "status": "done (2026-12-02)",
+    "what_it_takes": "layer docs and hub; PRs #6–#9, #11–#14 merged; local stale branches removed (merged GitHub branches: Will deletes); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone",
+    "blocked_by": ""
    },
    {
     "id": "G1",
@@ -2772,8 +2772,8 @@
    },
    {
     "day": "Wed (Claude)",
-    "work": "done: scorecard v0 (PR #14, merged), first table F0.7; #12 rebased on main",
-    "ids": "G0, Q0.1"
+    "work": "done: scorecard v0 (PR #14, merged), first table F0.7; #12 merged; Mac clone `~/cal/ngencal-main` for runs; G0 done",
+    "ids": "G0, Q0.1, Q5.5"
    },
    {
     "day": "Thu (Will)",
@@ -2787,7 +2787,7 @@
    },
    {
     "day": "Thu night",
-    "work": "re-baseline on B-dev + B-confirm with T1 and T1 + k² as paired arms (VPUs wait for the VM)",
+    "work": "re-baseline on B-dev + B-confirm with T1 and T1 + k² as paired arms, from `~/cal/ngencal-main`, scored with `scripts/scorecard.py` (VPUs wait for the VM)",
     "ids": "X0.4"
    },
    {
@@ -2796,7 +2796,7 @@
     "ids": "Q0.8, G1"
    }
   ],
-  "merge_order": "1. #6 `vpu-cli` · 2. #7 `advisor-followups` · 3. #8 `improve-research-v2` · 4. #9 `target-qc` (default reverted to `nwm`) · 5. #11 `optimizers-rebased` (after its 10k results) · 6. `methodology` (this branch; rebase on main first).",
+  "merge_order": "All merged: #6–#9, #11–#14. New work: short branches, one PR each.",
   "week_title": "This week (2026-12-02 → lab review Fri 2026-12-05)"
  }
 }
