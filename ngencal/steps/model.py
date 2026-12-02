@@ -190,6 +190,25 @@ def bundle(run: Run):
     b = run.dir / "bundle"
     if b.exists():
         shutil.rmtree(b)  # this run's own earlier bundle (make_bundle.py won't overwrite)
-    sh(python() + [REPO / "rust" / "validation" / "make_bundle.py", cfg, noah, b], run.dir / "logs" / "bundle.log")
+    # catchments with no NWM target at all (their only reaches are missing from the retrospective,
+    # seen at border gauges) can't be calibrated: left out here, given the basin median at evaluate
+    no_t = no_target(run, cats)
+    extra = []
+    if no_t:
+        keep = run.dir / "bundle_cats.csv"
+        pd.DataFrame({"cat_id": [c for c in cats if c not in no_t]}).to_csv(keep, index=False)
+        pd.DataFrame({"cat_id": no_t}).to_csv(run.dir / "no_target.csv", index=False)
+        extra = ["--cats", keep]
+    sh(python() + [REPO / "rust" / "validation" / "make_bundle.py", cfg, noah, b] + extra, run.dir / "logs" / "bundle.log")
     mb = sum(f.stat().st_size for f in b.iterdir()) / 1e6
-    return "done", f"{len(cats)} catchments, {mb:.0f} MB" + (" (Noah with stage-1 snow values)" if fixed else ""), {}
+    left = f"; {len(no_t)} with no NWM target left out" if no_t else ""
+    return "done", f"{len(cats) - len(no_t)} catchments, {mb:.0f} MB{left}" + (" (Noah with stage-1 snow values)" if fixed else ""), {}
+
+
+def no_target(run: Run, cats) -> list:
+    """Catchments none of whose crosswalk reaches is in the fetched CHRTOUT."""
+    xw = pd.read_csv(run.nwm_targets / "crosswalk.csv")
+    ds = xr.open_dataset(next(run.nwm_targets.glob("nwm_chrtout_*.nc")))
+    have = set(xw[xw.nwm_feature_id.isin(ds.feature_id.values)].cat_id)
+    ds.close()
+    return [c for c in cats if c not in have]

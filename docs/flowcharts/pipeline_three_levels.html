@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calibration pipeline, three levels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400&family=Archivo:wght@700&display=swap">
+<style>
+/* VOICE: a field guide for one reader, calm and exact; the same system told three times, each deeper.
+   IDEA: a river-basin atlas plate: one legend shared by every plate, each plate adds detail.
+   PICTURE: hand-drawn flowcharts; NWM in slate blue, NextGen in river teal, our code in ink, problems in amber.
+   COLOUR and TYPE: white paper / deep night ground, teal + slate + amber; Archivo titles, Plex body.
+   LAYOUT: one column up to 1240px; a level per band; glossary beside or under its chart. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f6f8f7,#0f1514);--surface:light-dark(#fff,#161e1c);--ink:light-dark(#16201d,#e3ebe8);
+ --muted:light-dark(#55635e,#9aaba5);--line:light-dark(#d5ddd9,#2b3734);
+ --ng:light-dark(#1f6f78,#5cc0c9);--ngbg:light-dark(#e6f2f2,#163033);
+ --nwm:light-dark(#3d5a80,#8fb0dd);--nwmbg:light-dark(#e8edf5,#1b2535);
+ --us:light-dark(#16201d,#e3ebe8);--usbg:light-dark(#ffffff,#1c2624);
+ --warn:light-dark(#a35f00,#e0a54f);--warnbg:light-dark(#fbf1e2,#2e2416)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2{font-family:Archivo,"Helvetica Neue",Arial,sans-serif;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:17px;margin:1.4em 0 .3em}
+p{max-width:70ch;margin:.4em 0 .8em}
+.lede{font-size:17px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:22px;color:var(--ink);text-decoration:none;background:var(--surface)}
+nav a:hover,nav a:focus-visible{border-color:var(--ng);outline:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
+.legend li{display:flex;align-items:center;gap:7px}
+.sw{width:22px;height:14px;border-radius:3px;border:1.5px solid}
+.sw.nwm{background:var(--nwmbg);border-color:var(--nwm)}.sw.ng{background:var(--ngbg);border-color:var(--ng)}
+.sw.us{background:var(--usbg);border-color:var(--us);border-width:2px}.sw.src{border-style:dashed;border-color:var(--muted)}
+.sw.warn{background:var(--warnbg);border-color:var(--warn)}.sw.plan{border-style:dashed;border-color:var(--ng)}
+figure{margin:18px 0 8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+figcaption{font-size:14px;color:var(--muted);margin-top:8px;max-width:80ch}
+.scroll{overflow-x:auto}
+.scroll svg{min-width:860px}
+svg{display:block;width:100%;height:auto;font-family:"IBM Plex Sans",sans-serif}
+svg .t{font-size:13.5px;font-weight:600;fill:var(--ink)}
+svg .s{font-size:12px;fill:var(--ink)}
+svg .el{font-size:11.5px;fill:var(--muted);stroke:var(--surface);stroke-width:4px;paint-order:stroke;stroke-linejoin:round}
+svg .e{fill:none;stroke:var(--muted);stroke-width:1.5}
+svg .e.d{stroke-dasharray:5 4}
+svg .ar{fill:var(--muted)}
+svg .k-nwm rect{fill:var(--nwmbg);stroke:var(--nwm);stroke-width:1.5}
+svg .k-ng rect{fill:var(--ngbg);stroke:var(--ng);stroke-width:1.5}
+svg .k-us rect{fill:var(--usbg);stroke:var(--us);stroke-width:2.2}
+svg .k-src rect{fill:var(--surface);stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+svg .k-warn rect{fill:var(--warnbg);stroke:var(--warn);stroke-width:1.5}
+svg .k-plan rect{fill:var(--surface);stroke:var(--ng);stroke-width:1.5;stroke-dasharray:6 4}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 40px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+dl{margin:0}dt{font-weight:600;margin-top:10px}dd{margin:2px 0 0;color:var(--ink);max-width:70ch}
+dt code,td code,p code,dd code{font:14px "IBM Plex Mono",monospace}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:10px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:14px;color:var(--muted);font-weight:600}
+td:first-child{white-space:nowrap;font-weight:600}
+.lvl{border-top:1px solid var(--line)}
+.note{font-size:14px;color:var(--muted)}
+html{scroll-padding-top:20px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:400}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band">
+<h1>How the calibration works, at three levels</h1>
+<p class="lede">The same system three times: start at level 1, and go deeper only when the level above makes sense. Colours mean the same thing on every chart.</p>
+<ul class="legend">
+<li><span class="sw nwm"></span>NWM (the national model)</li>
+<li><span class="sw ng"></span>NextGen (the models we tune)</li>
+<li><span class="sw us"></span>Our code (ngencal)</li>
+<li><span class="sw src"></span>Data we download</li>
+<li><span class="sw warn"></span>A known problem</li>
+<li><span class="sw plan"></span>Planned or being tested</li>
+</ul>
+<nav><a href="#level-1">Level 1: the idea</a><a href="#level-2">Level 2: the parts, with terms</a><a href="#level-3">Level 3: everything</a></nav>
+</header>
+
+<section class="band lvl" id="level-1">
+<h2>Level 1: we tune a new model until it agrees with the national one</h2>
+<p>NOAA's National Water Model (NWM) already estimates the water in every US stream. NextGen is the new modelling system meant to replace it, but its settings aren't tuned yet. We give both the same weather, treat NWM's answers as an answer key, and adjust NextGen's settings for each small area until its answers match. Real river gauges give the final check.</p>
+<figure><svg id="f1" role="img" aria-label="Weather feeds both NWM and our model; NWM's output becomes the answer key; we turn our model's knobs until it matches, then check against real rivers."></svg>
+<figcaption>Read left to right. The loop at the bottom is the calibration: try settings, compare, try again, hundreds of times for every small area.</figcaption></figure>
+</section>
+
+<section class="band lvl" id="level-2">
+<h2>Level 2: two models, one map between them, one tuning loop</h2>
+<p>The top row is NWM; the bottom row is NextGen. Our code is the black-outlined middle: it translates NWM's river reaches into NextGen's catchments (the crosswalk), builds per-catchment targets, and runs the tuning loop.</p>
+<figure class="scroll"><svg id="f2" role="img" aria-label="AORC weather drives NWM's Noah-MP and NextGen's Noah-OWP-Modular. NWM's surface and groundwater inflow, mapped by the crosswalk to NextGen catchments, become targets. CFE's runoff is scored against them and its settings are tuned by DDS, then checked at USGS gauges."></svg>
+<figcaption>NWM's two kinds of inflow (surface and groundwater) are what we match. They're the water entering each stream from the land around it, before any routing down the river.</figcaption></figure>
+<div class="cols">
+<dl>
+<dt>NWM (National Water Model)</dt><dd>NOAA's operational model for the whole US. We use its Retrospective v3.0 run: 40+ years of hourly output stored free on AWS S3.</dd>
+<dt>AORC</dt><dd>The hourly weather record (rain, temperature, sunlight, wind) used to drive both models, so any difference comes from the models, not the weather.</dd>
+<dt>Noah-MP</dt><dd>NWM's land model. It works on a grid of 1 km squares and decides what happens to rain: evaporation, snow, soil, runoff.</dd>
+<dt>NextGen</dt><dd>NOAA's new framework. It divides the land into ~830,000 catchments and runs small models in each one.</dd>
+<dt>Hydrofabric</dt><dd>NextGen's map: catchment shapes (<code>cat-…</code>, also called divides), the stream piece through each (<code>wb-…</code>, a flowpath), and how they connect.</dd>
+<dt>Noah-OWP-Modular (NOM)</dt><dd>The NextGen version of Noah. In our setup it handles snow, plants and evaporation demand, and passes CFE the water reaching the soil (<code>QINSUR</code>) and the evaporation demand (PET).</dd>
+<dt>CFE</dt><dd>Conceptual Functional Equivalent: a simple model of buckets (soil, groundwater) that turns water into runoff. It has 13 tunable settings, and these are what we calibrate.</dd>
+</dl>
+<dl>
+<dt>NHDPlus reach / COMID</dt><dd>NWM's river network is made of reaches from the NHDPlus dataset, each with an ID (COMID). The hydrofabric records which COMIDs fall in each flowpath.</dd>
+<dt>Crosswalk</dt><dd>Our table: NWM reach ID → NextGen catchment. A catchment's target is the sum over its reaches.</dd>
+<dt><code>qSfcLatRunoff</code> and <code>qBucket</code></dt><dd>NWM's two inflows to each reach: surface water arriving over the land, and outflow from the groundwater bucket. Our flow target is their sum.</dd>
+<dt>ET, PET, SWE</dt><dd>Evapotranspiration (water lost to the air), its potential (the demand if water were unlimited), and snow water equivalent (water stored in snow). NWM's ET and SWE are targets too.</dd>
+<dt>KGE</dt><dd>Kling–Gupta efficiency: one score for timing, size of swings and total volume. 1 is perfect; below about 0 is worse than predicting the average.</dd>
+<dt>DDS</dt><dd>Dynamically Dimensioned Search: the search method that picks the next settings to try. 500 tries per catchment.</dd>
+<dt>Calibration vs held-out years</dt><dd>We tune on water years 2018–19 and test on 2020–21, which the tuning never saw. Held-out scores are the honest ones.</dd>
+<dt>USGS gauge</dt><dd>A real streamflow measurement at a river site. It checks whether matching NWM also means matching reality.</dd>
+</dl>
+</div>
+</section>
+
+<section class="band lvl" id="level-3">
+<h2>Level 3: everything, including the known problems</h2>
+<p>Three plates: how NWM makes the numbers we match (and where they go wrong), the ten steps of <code>ngencal basin</code>, and how the QC findings and decisions lead to running a whole region and then CONUS.</p>
+
+<h3>3a. Inside NWM: where the targets come from</h3>
+<figure class="scroll"><svg id="f3a" role="img" aria-label="Noah-MP splits runoff into surface and deep parts. Surface water is routed over a 250 metre grid to whichever channel or lake cell it reaches; deep water fills a groundwater bucket per NHDPlus catchment. Both enter channel routing and are saved as CHRTOUT. Amber marks the known problems."></svg>
+<figcaption>The amber boxes are why per-catchment targets aren't perfect. Surface water lands on whichever channel it reaches on the 250 m grid, often a bigger river, not the catchment it fell in. Grid areas are counted at their nominal size, so channels get about 0.95 of the land's runoff.</figcaption></figure>
+
+<h3>3b. The <code>ngencal basin</code> pipeline, one gauge at a time</h3>
+<figure class="scroll"><svg id="f3b" role="img" aria-label="Ten steps: prep, targets, qa, baseline, snow, bundle, screen, calibrate, evaluate, report. Data sources feed the first steps; the real model engine runs baseline, snow, bundle and evaluate; the fast Rust kernel runs screen and calibrate."></svg>
+<figcaption>Steps 4, 5, 6 and 9 run the real model (bmi-driver: Noah-OWP + C CFE). Steps 7 and 8 run our Rust copy of CFE, which is fast enough for 500 tries per catchment because it replays Noah's saved outputs. Rerunning a run name resumes after its last finished step.</figcaption></figure>
+<table class="stack">
+<thead><tr><th>Step</th><th>What it does</th><th>Main outputs</th></tr></thead>
+<tbody>
+<tr><td>1 prep</td><td>ngiab-prep 4.9.4 cuts the gauge's basin out of the hydrofabric and averages AORC onto each catchment, hourly, WY2017–21 (2017 is spin-up).</td><td><code>basins/gage-…/</code>: subset gpkg, <code>forcings.nc</code>, <code>realization.json</code></td></tr>
+<tr><td>2 targets</td><td>Builds the crosswalk from the hydrofabric's <code>hf_id</code> (= COMID), then pulls NWM CHRTOUT for those reaches, LDASOUT for the 1 km cells under each catchment, and USGS daily flow. With <code>--orphans</code>, it also adds orphan reaches to their home catchment.</td><td><code>crosswalk.csv</code>, <code>nwm_chrtout_*.nc</code>, <code>land_weights.csv</code></td></tr>
+<tr><td>3 qa</td><td>Flags implausible targets (runoff outside 1/3–3× the basin median or above rainfall; water budget off by more than 10%), classes the basin (rain, snow, mixed, arid) and writes the k² factor per catchment.</td><td><code>target_check.csv</code>, <code>classify.json</code>, <code>target_scale.csv</code></td></tr>
+<tr><td>4 baseline</td><td>One uncalibrated run of the real model; snow scored against NWM SWE.</td><td>Noah outputs (f64)</td></tr>
+<tr><td>5 snow</td><td>Stage 1, only where snow is clearly off: tunes Noah's snow settings (MFSNO, SCAMAX, RSURF_SNOW, HVT) to NWM SWE.</td><td>Snow parameters</td></tr>
+<tr><td>6 bundle</td><td>Reruns Noah with the stage-1 values and saves what CFE needs (<code>QINSUR</code>, <code>EVAPOTRANS</code>, <code>SNEQV</code>), so CFE can run alone.</td><td>Kernel bundle</td></tr>
+<tr><td>7 screen</td><td>Morris screening: nudges each of the 13 CFE settings and keeps the ones that change the result.</td><td>Kept parameter list</td></tr>
+<tr><td>8 calibrate</td><td>DDS per catchment, 500 iterations on WY2018–19. The objective is flow KGE plus an ET penalty beyond 10% of NWM's ET.</td><td><code>best_params.csv</code></td></tr>
+<tr><td>9 evaluate</td><td>Real model on held-out WY2020–21: catchment KGE vs NWM targets; unrouted basin total vs the USGS gauge (daily, monthly, volume); ET ratio. Checks the Rust kernel against the real model.</td><td><code>eval.json</code>, <code>eval_per_catchment.csv</code></td></tr>
+<tr><td>10 report</td><td>Summary of the run.</td><td><code>summary.md</code></td></tr>
+</tbody></table>
+
+<h3>3c. From QC to a region to CONUS</h3>
+<figure class="scroll"><svg id="f3c" role="img" aria-label="Target QC findings lead to four fixes; fixed targets feed basin and VPU runs; VPU runs plus parameter transfer lead to CONUS; routing and the NOAA brief come after."></svg>
+<figcaption>Solid boxes are done or in use; dashed boxes are planned or being tested. Scores are median held-out daily KGE against USGS for the 45 test basins, and median catchment KGE against NWM for the two VPUs.</figcaption></figure>
+
+<div class="cols">
+<dl>
+<dt>CHRTOUT, LDASOUT, LAKEOUT</dt><dd>NWM's output files: channel (flow and inflow per reach), land (ET, snow, soil, runoff per 1 km cell), and lakes.</dd>
+<dt><code>SFCRNOFF</code> / <code>UGDRNOFF</code></dt><dd>Noah-MP's surface and underground runoff. The first feeds terrain routing; the second fills the groundwater buckets.</dd>
+<dt>Fulldom_hires</dt><dd>NWM's 250 m routing grid: which cells are channel or lake, and which reach each belongs to. Not downloaded yet; it would test the surface pile-up and lake ideas.</dd>
+<dt>RouteLink</dt><dd>NWM's channel table: each reach's downstream reach, length, slope and lake.</dd>
+<dt>Muskingum–Cunge</dt><dd>The method NWM and t-route use to move water down the river network.</dd>
+<dt>k²</dt><dd>The map's scale factor squared. WRF-Hydro counts every grid cell at its nominal area, so NWM's channels get k² (about 0.95) of the land model's runoff. Our default targets now undo this.</dd>
+</dl>
+<dl>
+<dt>Orphan reach / giant divide</dt><dd>An NWM reach that is in no NextGen flowpath (4.7% of reaches, mostly near borders); a NextGen catchment over 1,000 km² that lumps cross-border land. Together they leave NWM water with no NextGen home.</dd>
+<dt>bmi-driver / BMI</dt><dd>BMI is the standard plug-in interface NextGen models share; bmi-driver is our lightweight runner for Noah + CFE, built natively or run in Docker.</dd>
+<dt>SLOTH</dt><dd>A placeholder module in the realization that feeds CFE zero ice fraction and soil moisture inputs it would otherwise expect.</dd>
+<dt>Morris screening</dt><dd>A cheap sensitivity test: change one setting at a time along random paths and see how much the result moves.</dd>
+<dt>VPU</dt><dd>Vector Processing Unit: one of 21 large regions the hydrofabric splits CONUS into (06 is the Tennessee, 09 the Souris–Red–Rainy).</dd>
+<dt>t-route</dt><dd>NextGen's river routing. Our scores currently sum catchment flow without routing, so day-to-day timing at the outlet is approximate.</dd>
+</dl>
+</div>
+<p class="note">Built 2026-12-02 from the repo (branch <code>target-qc</code>) and <code>docs/target_qc_findings.md</code>.</p>
+</section>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function anchor(n,side){
+  if(side==='r')return[n.x+n.w,n.y+n.h/2];
+  if(side==='l')return[n.x,n.y+n.h/2];
+  if(side==='t')return[n.x+n.w/2,n.y];
+  return[n.x+n.w/2,n.y+n.h];
+}
+function draw(id,W,H,nodes,edges){
+  const svg=document.getElementById(id);
+  const N={};nodes.forEach(n=>N[n.id]=n);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  let out=`<defs><marker id="${id}-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ar" d="M0,0 L10,5 L0,10 z"/></marker></defs>`;
+  let labels='';
+  edges.forEach(e=>{
+    const [a,b,lab,o={}]=e;
+    let d;
+    if(o.path){d=o.path}else{
+      const fs=o.f||'r',ts=o.t||'l';
+      const [x1,y1]=anchor(N[a],fs),[x2,y2]=anchor(N[b],ts);
+      if(fs==='r'&&ts==='l'){const mx=o.mx??(x1+x2)/2;d=y1===y2?`M${x1},${y1}H${x2}`:`M${x1},${y1}H${mx}V${y2}H${x2}`}
+      else if((fs==='b'&&ts==='t')||(fs==='t'&&ts==='b')){const my=o.my??(y1+y2)/2;d=x1===x2?`M${x1},${y1}V${y2}`:`M${x1},${y1}V${my}H${x2}V${y2}`}
+      else if(fs==='r'||fs==='l'){d=`M${x1},${y1}H${x2}V${y2}`}
+      else{d=`M${x1},${y1}V${y2}H${x2}`}
+    }
+    out+=`<path class="e${o.dash?' d':''}" d="${d}" marker-end="url(#${id}-a)"/>`;
+    if(lab&&o.l)labels+=`<text class="el" x="${o.l[0]}" y="${o.l[1]}" text-anchor="${o.anchor||'middle'}">${esc(lab)}</text>`;
+  });
+  nodes.forEach(n=>{
+    const lines=n.s||[];
+    out+=`<g class="k-${n.k}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/>`+
+      `<text class="t" x="${n.x+12}" y="${n.y+22}">${esc(n.t)}</text>`+
+      lines.map((s,i)=>`<text class="s" x="${n.x+12}" y="${n.y+41+i*16}">${esc(s)}</text>`).join('')+`</g>`;
+  });
+  svg.innerHTML=out+labels;
+}
+
+/* Level 1 */
+draw('f1',960,345,[
+ {id:'wx',x:20,y:95,w:170,h:140,k:'src',t:'Weather',s:['rain, snow, sun,','wind, temperature,','every hour']},
+ {id:'nwm',x:260,y:30,w:190,h:90,k:'nwm',t:'NWM',s:["NOAA's national","water model"]},
+ {id:'key',x:520,y:30,w:190,h:90,k:'us',t:'Answer key',s:['water each small area','should send to its stream']},
+ {id:'usgs',x:770,y:30,w:170,h:90,k:'src',t:'Real rivers',s:['USGS gauges: the','final reality check']},
+ {id:'ours',x:260,y:200,w:190,h:90,k:'ng',t:'Our model',s:['NextGen: same weather,','different equations']},
+ {id:'cmp',x:520,y:200,w:190,h:90,k:'us',t:'Do they match?',s:['compare our water','with the answer key']},
+ {id:'done',x:770,y:200,w:170,h:90,k:'ng',t:'Tuned settings',s:['for each of ~830,000','small areas']},
+],[
+ ['wx','nwm','',{mx:225}],['wx','ours','',{mx:225}],
+ ['nwm','key','makes',{l:[485,68]}],
+ ['key','cmp','becomes',{f:'b',t:'t',l:[615,165]}],
+ ['ours','cmp','makes water',{l:[485,238]}],
+ ['cmp','done','yes',{l:[740,238]}],
+ ['done','usgs','check',{f:'t',t:'b',l:[855,165]}],
+ ['cmp','ours','no: turn the knobs, try again',{path:'M615,290 V325 H355 V290',l:[485,329]}],
+]);
+
+/* Level 2 */
+draw('f2',1180,640,[
+ {id:'aorc',x:20,y:250,w:160,h:80,k:'src',t:'AORC weather',s:['hourly, ~1 km;','same for both models']},
+ {id:'nmp',x:230,y:40,w:190,h:80,k:'nwm',t:'Noah-MP',s:["NWM's land model,",'on 1 km squares']},
+ {id:'ter',x:470,y:10,w:200,h:80,k:'nwm',t:'Surface water',s:['routed over the terrain','→ qSfcLatRunoff']},
+ {id:'bkt',x:470,y:110,w:200,h:80,k:'nwm',t:'Groundwater bucket',s:['one per NHDPlus catchment','→ qBucket']},
+ {id:'chn',x:720,y:60,w:190,h:80,k:'nwm',t:'NWM rivers',s:['NHDPlus reaches (COMIDs)','→ streamflow']},
+ {id:'arc',x:960,y:60,w:200,h:80,k:'src',t:'NWM archive',s:['40+ years of output,','free on AWS S3']},
+ {id:'hf',x:230,y:250,w:190,h:80,k:'ng',t:'Hydrofabric',s:["NextGen's map: catchments",'(cat-) + flowpaths (wb-)']},
+ {id:'xw',x:720,y:250,w:190,h:80,k:'us',t:'Crosswalk',s:['NWM reach IDs →','NextGen catchment']},
+ {id:'tgt',x:960,y:250,w:200,h:80,k:'us',t:'Targets',s:['per catchment: inflow,','ET (evaporation), snow']},
+ {id:'noah',x:230,y:430,w:190,h:80,k:'ng',t:'Noah-OWP-Modular',s:['snow, plants; water that','reaches the soil + PET']},
+ {id:'cfe',x:470,y:430,w:200,h:80,k:'ng',t:'CFE',s:['soil + groundwater buckets','→ catchment runoff']},
+ {id:'sc',x:720,y:430,w:190,h:80,k:'us',t:'Score',s:['KGE: how well our flow','matches the target']},
+ {id:'tu',x:960,y:430,w:200,h:80,k:'us',t:'Tuned CFE settings',s:['one set per catchment']},
+ {id:'usgs',x:720,y:565,w:190,h:65,k:'src',t:'USGS gauges',s:['real-river check']},
+],[
+ ['aorc','nmp','',{mx:205}],['aorc','noah','',{mx:205}],
+ ['nmp','ter','',{mx:445}],['nmp','bkt','',{mx:445}],
+ ['ter','chn','',{mx:695}],['bkt','chn','',{mx:695}],
+ ['chn','arc','saved',{l:[935,93]}],
+ ['arc','tgt','download',{f:'b',t:'t',l:[1060,198]}],
+ ['chn','xw','reach IDs',{f:'b',t:'t',l:[815,198]}],
+ ['hf','xw','catchment IDs',{l:[570,283]}],
+ ['xw','tgt','sum',{l:[935,283]}],
+ ['hf','noah','one model per catchment',{f:'b',t:'t',l:[325,385]}],
+ ['noah','cfe','',{}],
+ ['cfe','sc','flow',{l:[695,463]}],
+ ['tgt','sc','answer key',{f:'b',t:'t',my:385,l:[940,380]}],
+ ['sc','tu','keep the best',{l:[935,463]}],
+ ['sc','cfe','new settings (DDS, 500 tries)',{path:'M815,510 V535 H570 V510',l:[692,550]}],
+ ['tu','usgs','held-out years',{path:'M1060,510 V597 H910',l:[985,591]}],
+]);
+
+/* Level 3a: NWM internals */
+draw('f3a',1180,430,[
+ {id:'aorc',x:20,y:165,w:150,h:80,k:'src',t:'AORC forcing',s:['hourly, 1 km']},
+ {id:'k2',x:220,y:20,w:200,h:96,k:'warn',t:'k² area loss',s:['cells counted at nominal','area: channels get ≈0.95','of the land runoff']},
+ {id:'nmp',x:220,y:150,w:200,h:110,k:'nwm',t:'Noah-MP (1 km)',s:['snow, soil, plants','LDASOUT: ET, SWE,','SFCRNOFF, UGDRNOFF']},
+ {id:'ter',x:480,y:20,w:220,h:100,k:'nwm',t:'Terrain routing, 250 m',s:['water flows downhill cell','to cell until it hits a','channel or lake cell']},
+ {id:'bkt',x:480,y:300,w:220,h:100,k:'nwm',t:'Groundwater bucket',s:['one per NHDPlus catchment;','fills with UGDRNOFF,','drains slowly']},
+ {id:'qs',x:760,y:10,w:190,h:112,k:'warn',t:'qSfcLatRunoff',s:['to the reach it reaches:','headwaters get ~0,','big rivers get extra']},
+ {id:'lk',x:760,y:160,w:190,h:96,k:'nwm',t:'Lakes (LAKEOUT)',s:['some overland flow','enters lake cells,','in no reach inflow']},
+ {id:'qb',x:760,y:300,w:190,h:100,k:'nwm',t:'qBucket',s:['bucket outflow to its','reach; checks out','(0.93 of grid runoff)']},
+ {id:'ch',x:990,y:150,w:170,h:96,k:'nwm',t:'Channel routing',s:['Muskingum–Cunge','on RouteLink reaches']},
+ {id:'out',x:990,y:290,w:170,h:120,k:'src',t:'CHRTOUT (zarr)',s:['streamflow, q_lateral,','qSfcLatRunoff, qBucket;','q_lateral rounded to','0.1 m³/s: not used']},
+],[
+ ['aorc','nmp','',{}],
+ ['k2','nmp','',{f:'b',t:'t',dash:1}],
+ ['nmp','ter','SFCRNOFF',{mx:450,l:[450,140]}],
+ ['nmp','bkt','UGDRNOFF',{mx:450,l:[450,290]}],
+ ['ter','qs','',{mx:730}],
+ ['ter','lk','lake cells',{f:'b',t:'l',l:[640,198]}],
+ ['bkt','qb','',{}],
+ ['qs','ch','',{mx:970}],['lk','ch','',{mx:970}],['qb','ch','',{mx:970}],
+ ['ch','out','saved hourly',{f:'b',t:'t',l:[1075,272]}],
+]);
+
+/* Level 3b: ngencal basin */
+const S=(id,x,y,t,s,k='us')=>({id,x,y,w:200,h:120,k,t,s});
+draw('f3b',1180,640,[
+ {id:'hf',x:20,y:20,w:200,h:84,k:'src',t:'Hydrofabric v2.2',s:['+ AORC (via ngiab-prep)']},
+ {id:'z',x:250,y:20,w:200,h:84,k:'src',t:'NWM retro v3.0',s:['CHRTOUT + LDASOUT zarr;','USGS daily flow']},
+ {id:'oh',x:480,y:20,w:200,h:84,k:'plan',t:'Orphan homes table',s:['--orphans (testing now)']},
+ {id:'eng',x:710,y:20,w:430,h:84,k:'ng',t:'Real model engine: bmi-driver',s:['Noah-OWP + C CFE (+ SLOTH), native build or Docker;','~130 ms per catchment-iteration']},
+ S('p',20,160,'1 prep',['ngiab-prep: cut the basin','from the hydrofabric, build','hourly AORC per catchment']),
+ S('tg',250,160,'2 targets',['crosswalk; pull NWM flow','(CHRTOUT) and land','(LDASOUT); USGS daily']),
+ S('qa',480,160,'3 qa',['flag implausible targets','(runoff ratio, budget),','basin class, k² scaling']),
+ S('bl',710,160,'4 baseline',['real model once,','uncalibrated; score snow','against NWM SWE']),
+ S('sn',940,160,'5 snow (stage 1)',['only where snow is off:','tune Noah snow knobs','(MFSNO, SCAMAX, …)']),
+ S('bu',20,390,'6 bundle',["save Noah's outputs (water",'to soil, PET, SWE) so CFE','can run alone, fast']),
+ S('scr',250,390,'7 screen',['Morris: which of the 13','CFE settings matter here?','keep those']),
+ S('cal',480,390,'8 calibrate',['DDS, 500 tries per','catchment on WY2018–19;','KGE + ET penalty']),
+ S('ev',710,390,'9 evaluate',['real model on held-out','WY2020–21: vs NWM targets,','vs USGS, ET ratio']),
+ S('rp',940,390,'10 report',['summary.md, eval.json,','best_params.csv']),
+ {id:'rk',x:250,y:545,w:430,h:76,k:'ng',t:'Rust kernel: cfe-calib',s:['CFE only, from the bundle; 0.67 ms per catchment-iteration']},
+],[
+ ['hf','p','',{f:'b',t:'t',dash:1}],
+ ['z','tg','',{f:'b',t:'t',dash:1}],
+ ['oh','tg','',{path:'M580,104 V132 H350 V160',dash:1}],
+ ['eng','bl','',{f:'b',t:'t',dash:1}],['eng','sn','',{f:'b',t:'t',dash:1}],
+ ['p','tg','',{}],['tg','qa','',{}],['qa','bl','',{}],['bl','sn','',{}],
+ ['sn','bu','',{path:'M1040,280 V335 H120 V390'}],
+ ['bu','scr','',{}],['scr','cal','',{}],['cal','ev','',{}],['ev','rp','',{}],
+ ['rk','scr','',{path:'M350,545 V510',dash:1}],['rk','cal','',{path:'M580,545 V510',dash:1}],
+ ['eng','ev','runs 4, 5, 6, 9',{path:'M1125,104 V140 H1165 V365 H810 V390',dash:1,l:[1100,355]}],
+]);
+
+/* Level 3c: QC to CONUS */
+draw('f3c',1180,470,[
+ {id:'qc',x:20,y:20,w:250,h:150,k:'us',t:'Target QC (12-02)',s:['topology: 95% agree','area: within 0.5% for 90%','bucket vs grid: 0.93','surface piles onto big rivers','orphans 4.7%; 108 giant divides','k² ≈ 0.95 (NWM itself)']},
+ {id:'map',x:20,y:205,w:250,h:80,k:'us',t:'QC map (artifact)',s:['divides, reaches, grids;','8 example regions']},
+ {id:'f1',x:330,y:20,w:240,h:76,k:'plan',t:'Absorb orphans',s:['add to home catchment']},
+ {id:'f2',x:330,y:116,w:240,h:76,k:'us',t:'k² targets',s:['default from today']},
+ {id:'f3',x:330,y:212,w:240,h:76,k:'plan',t:'Flag starved / piled-up',s:['params at bounds: exclude']},
+ {id:'f4',x:330,y:308,w:240,h:76,k:'plan',t:'Surface by cluster or area',s:['needs Fulldom_hires']},
+ {id:'bas',x:640,y:20,w:240,h:96,k:'us',t:'Basin mode (45 test basins)',s:['USGS KGE: calibrated 0.43,','NWM 0.57, uncalibrated −0.05']},
+ {id:'vpu',x:640,y:170,w:240,h:96,k:'us',t:'VPU mode (whole region)',s:['VPU 06: 0.775','VPU 09: 0.30 (low-yield land)']},
+ {id:'br',x:640,y:330,w:240,h:84,k:'us',t:'NOAA brief + paper',s:['Will writes; draft in brief/']},
+ {id:'pt',x:930,y:20,w:230,h:96,k:'plan',t:'Parameter transfer',s:['fill catchments that fail','QA or have no target']},
+ {id:'co',x:930,y:170,w:230,h:96,k:'plan',t:'CONUS',s:['~830,000 catchments,','VPU by VPU']},
+ {id:'tr',x:930,y:330,w:230,h:84,k:'plan',t:'t-route routing',s:['route to outlets, hourly']},
+],[
+ ['qc','map','',{f:'b',t:'t'}],
+ ['qc','f1','',{mx:300}],['qc','f2','',{mx:300}],['qc','f3','',{mx:300}],['qc','f4','',{mx:300}],
+ ['f1','bas','',{mx:605}],['f2','bas','better targets',{mx:605,l:[605,112]}],['f4','vpu','',{mx:605}],
+ ['bas','vpu','same steps, whole region',{f:'b',t:'t',l:[760,145]}],
+ ['bas','br','',{path:'M880,68 V68 H905 V372 H880'}],
+ ['vpu','co','',{}],
+ ['pt','co','',{f:'b',t:'t'}],
+ ['f3','pt','exclude from transfer',{path:'M570,250 H610 V300 H1172 V68 H1160',dash:1,l:[760,295]}],
+ ['co','tr','',{f:'b',t:'t'}],
+]);
+}
+</script>
+</body>
+</html>
