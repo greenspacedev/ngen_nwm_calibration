@@ -1,0 +1,77 @@
+---
+layer: 2
+name: Model capability
+question: Where can NGIAB's Noah-OWP + CFE reproduce a trusted target at all?
+done_when: A ceiling estimate per class, with every structural limit written up (and raised upstream where it is a model issue).
+---
+
+# Layer 2: Model capability
+
+The model chain is NGIAB's: Noah-OWP-Modular in PET mode (snow + PET), then CFE (runoff, actual ET),
+then t-route. This layer separates "the model can't" from "the calibration didn't find it".
+
+## Threads
+
+| ID | Thread | Status | Next step | Links |
+|---|---|---|---|---|
+| Q2.1 | Ceiling per class (skill-loss breakdown) | open | write the ceiling card; run on B-dev once T2 is frozen (gate G2) | X2.8 |
+| Q2.2 | Rain-fed low-yield: CFE runoff too linear | open | ceiling test; small SAC-SMA pilot if the structure gap dominates | F2.5, F2.6, F2.8, X2.5, D2.2 |
+| Q2.3 | Snowmelt-arid: no bucket memory | open | ceiling test; all 13 params already rescue some (Jemez, Big Ck) | F2.4, F3.12, X2.4, X2.6 |
+| Q2.4 | Low flows (log NSE 0.19 in rain basins) | open | measure the low-flow structure gap in the ceiling run | F0.3, F3.7 |
+| Q2.5 | ET vs flow tension | open | mostly targets (F1.4) plus k² (F1.8); the residual is per catchment (F3.11) | F2.3, F1.4, F3.11 |
+| Q2.6 | PET mode as the production configuration | decide | team decision (D2.1) | F2.1, D2.1 |
+| Q2.7 | Snow timing: Vermont melts out ~10 days early after stage 1 | open | forcing or Noah structure; low priority | F2.2 |
+| Q2.8 | Alternative runoff structures (Xinanjiang, SAC-SMA) | built | Xinanjiang in Python CFE only (not the Rust kernel); scope is D2.2 | F2.4, X2.4, X2.6, D2.2 |
+| Q2.9 | Known model quirks | done | documented; HVT ≥ HVB enforced; GW-init quirk replicated with a fix flag | F2.7, D2.3 |
+
+## Findings
+
+| ID | Finding | Label | Tags | Evidence | Status |
+|---|---|---|---|---|---|
+| F2.1 | NGIAB runs Noah in PET mode (stomatal_resistance_option 4, evap_srfc_resistance_option 5). Six Noah params are exactly inert: MP, VCMX25, RSURF_EXP, DKSAT, REFKDT, SLOPE. CFE computes actual ET from Noah's PET. | E | T1 · Provo | `results/screen_gage-10154200_r8/` (2026-11-23) | current |
+| F2.2 | Uncalibrated Noah SWE already matches NWM (peak within 8%; Provo KGE 0.92); Vermont melts out ~18 days early. Stage 1 raises VT SWE KGE 0.71 → 0.90, still ~10 days early. | E | six basins | `results/noah_swe/summary.md`, `results/two_stage/summary.md` | current |
+| F2.3 | Total model ET runs ~25% high at Greenbrier: NWM's ET includes canopy evaporation and sublimation that Noah removes before CFE. Most of the ET-vs-flow trade-off is targets failing the budget (F1.4), not CFE structure. | E | T1 · Greenbrier, six basins | `results/two_stage/summary.md`, `results/target_budget/summary.md` | current |
+| F2.4 | Snowmelt-arid (Susie, Martin Ck): NWM's target is 63–91% qBucket, a smooth melt pulse; CFE-Schaake makes ~92% direct runoff in storm spikes. Xinanjiang removes the spikes but CFE's subsurface runs dry in drought. | E | T1 · Susie, Martin, Cave Ck · run 7 | `results/arid_mechanism/summary.md` | current |
+| F2.5 | Rain-fed arid: CFE's year-to-year runoff ratio is too flat. A per-water-year volume term (E1, w = 2) matches calibration-year volumes, but held-out years still miss. Only White Rock KS improved. | E | T1 · arid dev basins | branch `arid-wyvol` (archived); recap 2026-11-30 | current |
+| F2.6 | In arid basins CFE can't fit the driest year even when calibrated on it (median in-sample KGE −1.2); blind years drier than every calibration year are the worst case. | E | T1 · 13 basins | `docs/calibration_improvement_research.md` §A | current |
+| F2.7 | Model quirks: HVT < HVB grows perpetual snow (2 of 225 catchments); Noah TBOT is hard-coded to 263 K under OPT_TBOT=2; `set_value("max_gw_storage")` doesn't rescale initial GW storage. Noah's BMI ACSNOM is melt per step. | E | | `results/noah_swe/summary.md`; recap 2026-11-23 | current |
+| F2.8 | Held-out skill tracks wetness: held-out KGE vs log(NWM runoff ratio) r = 0.82 across the sweep, within classes too. | E | T1 · M1 · sweep-36 | `improvement_2026-11-30/README.md` | current |
+| F2.9 | Susie Ck (arid) fails the standard approach: held-out catchment KGE −0.36. Neither a 10-yr record (−1.49) nor any objective tried gives positive held-out KGE. | E | T1 · Susie | `results/basins/10321590.json`, `results/arid_objectives/`, `results/long_record/` | current |
+
+## Experiments
+
+| ID | Experiment | Status | Date | Result |
+|---|---|---|---|---|
+| X2.1 | Noah SWE baseline vs NWM, six basins | done | 2026-11-24 | F2.2 |
+| X2.2 | Stage 2c: PET multiplier on Greenbrier (held-out 0.577 → 0.628, ET unchanged) | done | 2026-11-24 | F2.3 |
+| X2.3 | Stage 2d: total-ET objective on Greenbrier (ET 1.32 → 1.23, flow 0.628 → 0.572) | done | 2026-11-25 | F2.3 |
+| X2.4 | Run 7: arid mechanism, Xinanjiang pilot, component objective, calibration windows | done | 2026-11-28 | F2.4 |
+| X2.5 | E1: per-water-year volume term in the kernel | done | 2026-11-30 | F2.5 |
+| X2.6 | E2: Xinanjiang on the Mac (arid dev basins) | done | 2026-11-30 | no fix (improvement research route 11) |
+| X2.7 | Susie Ck arid test basin | done | 2026-11-25 | F2.9 |
+| X2.8 | Ceiling study: all 13 params, wide ranges, ~2000 × 5 seeds on B-dev; structure / search / transfer gaps by class | planned | | gate G2 |
+
+## Decisions
+
+| ID | Decision | Status | Who | Date |
+|---|---|---|---|---|
+| D2.1 | Production runs Noah in PET mode (NGIAB default), or with options closer to NWM's Noah-MP | pending | team | |
+| D2.2 | Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM | pending | advisor (Friday Q2) | |
+| D2.3 | Constrain HVT ≥ HVB in stage 1 (`above_table = "HVB"`) | made | Will | 2026-11-24 |
+| D2.4 | Arid strategy (old open question 8): document the limit, change structure, or fallback/regionalize | pending | advisor | |
+
+## Detail
+
+### Arid strategy: what has been tried (old open question 8)
+
+Ruled out [E]: alternative objectives (run 2: no positive held-out KGE), a longer record (run 4: 10 years
+makes held-out worse), regionalization from non-arid donors (run 5: ~5× volume), per-catchment
+basin-scale acceptance (run 6: beats NWM only in drought years), a component objective and calibration
+windows (run 7), a per-water-year volume term (E1), Xinanjiang (E2). Partly works: all 13 parameters
+rescue some snowmelt-arid basins (Jemez, Big Ck; group −0.66 → −0.20). Not tried: SAC-SMA in place of CFE,
+or basin-scale calibration against the gauge. Decide before VPU 16, which is largely arid.
+
+### Weak basins (old open question 6)
+
+Vermont (0.57) and Illinois (41% of the gap closed): is a lower acceptance bar OK, or is CFE structure
+(no tile drainage, simple GW bucket) something to raise upstream? Feeds D4.3.

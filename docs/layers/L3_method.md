@@ -1,0 +1,158 @@
+---
+layer: 3
+name: Method
+question: Which calibration recipe gets closest to the ceiling at CONUS cost?
+done_when: A frozen method version (M3) that passes B-confirm.
+---
+
+# Layer 3: Method
+
+Current design (M2): stage 1 calibrates Noah snow params against NWM SWE where peak SWE ≥ 50 mm and the
+baseline fit is poor (200 DDS its, Noah only). Noah then runs once and its outputs are saved. Stage 2
+calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`, ±10% ET band), best of
+3 seeds × 500 DDS iterations. Calibrate WY2018–19, hold out WY2020–21.
+
+## Threads
+
+| ID | Thread | Status | Next step | Links |
+|---|---|---|---|---|
+| Q3.1 | Optimizer: DDS vs NSGA-II vs PA-DDS | done | DDS kept (D3.4); budget work continues under Q3.5 / D3.3 | X3.14, F3.14, F3.15, D3.4 |
+| Q3.2 | Pipeline-structure variants 0–2 | done | v0–v2 scored (F3.18, F3.19): keep stage 1 and its gate | X3.15, F3.18, F3.19 |
+| Q3.3 | Structure variants 3–4 (Noah vs flow with CFE coupled; joint search) | running | runner on branch `structure-runner` (scripts/experiments/X3.15/); 12 stage-1 B-dev basins, seeds 1–2, on the Mac | X3.15 |
+| Q3.4 | Parameter set: all 13 CFE params, no Morris screening | decide | adopt as default (D3.2) | F3.4, F3.5, F3.6, D3.2 |
+| Q3.5 | Search budget (500 × 3 vs 2000 × 3 vs 10,000) | decide | now the main method lever (D3.4): decide after VM timing with the kernel (D3.3) | F3.2, F3.6, F3.14, D3.3, D3.4 |
+| Q3.6 | Pegged parameters / range widths | open | partly a DDS artifact (F3.10); test ranges only after the optimizer is chosen | F3.8, F3.10 |
+| Q3.7 | Objective: low-flow term | open | sqrt/log blends within noise (F3.7); revisit only if the ceiling run shows a low-flow transfer gap | F3.7, F0.3 |
+| Q3.8 | Calibration window | done | 2 recent years stay; no older forcing for this | F3.3 |
+| Q3.9 | Stage 1 snow gate | done | keep stage 1 (F3.18) and the current fit gate (F3.19); confirms D3.1 | X3.15, F3.18, F3.19, D3.1 |
+
+## Findings
+
+| ID | Finding | Label | Tags | Evidence | Status |
+|---|---|---|---|---|---|
+| F3.1 | Two-stage calibration brings CFE ET within 0–22% of NWM (flow-only 3–48% off) and removes perpetual snow, at −0.02 to −0.12 held-out flow KGE. A warm start plus the ±10% ET band (stage 2b) recovers much of that. | E | T1 · six basins | `results/two_stage/summary.md` | current |
+| F3.2 | Iterations (cold start, 1 seed): 100 → 500 gives +0.03 median; 500 → 2000 gives +0.015, about the seed-to-seed spread. | E | T1 · six basins · run 1 | `results/iteration_study/summary.md` | current |
+| F3.3 | Calibration window: 7 calibration years is worse (Susie −0.59 → −1.49). A third year, or dry-only / wet-only years, gives no consistent gain (−0.005 to +0.014 bKGE). | E | T1 · run 4; B-dev | `results/long_record/`; `docs/calibration_improvement_research.md` §A–B | current |
+| F3.4 | Morris ranking is stable: satdk #1 in all six basins, top 3 satdk/maxsmc/refkdt in 4 of 6. | E | T1 · six basins | `results/screen_gage-10154200_r8/`, `results/basins/summary.md` | current |
+| F3.5 | Screening costs skill. Where Morris kept all 13, the gain is from seeds (+0.03). Where it dropped params, recalibrating them gives 0.545 → 0.655. Re-screening at the optimum loses the gain (test 2). | E | T1 · sweep-44 | `results/screen_seeds_control/summary.md` | current |
+| F3.6 | Search effort is the main gain: all 13 at 2000 × best of 3 gives +0.064 dev / +0.047 confirm basin-median bKGE (46–56% of catchments better vs 9–10% worse). Per call, 500 × 3 ≈ 2000 × 1. | E | T1 · B-dev, B-confirm | `docs/calibration_improvement_research.md` | current |
+| F3.7 | Cheap objective, prior, range and window changes are within seed noise: sqrt blend +0.002 dev / −0.004 confirm, priors −0.013/−0.021, daily scoring −0.07, np-KGE −0.12. | E | T1 · B-dev | `docs/calibration_improvement_research.md` §C | current |
+| F3.8 | Params within 1% of a bound cluster by basin (21 of 24 parameter-bounds), not along the river network. Arid basins peg water holding (maxsmc high + wltsmc low); humid basins peg Kn low and refkdt high. | E | T1 · M2 · sweep-44 | `scripts/brief/pegged.py` (PR #7) | current |
+| F3.9 | Optimizer at 1,503 evaluations: NSGA-II pop 50 vs one DDS run, basin-median paired diff +0.002 [90% CI −0.002, +0.010] (seed 1) and +0.004 [+0.001, +0.013] (seed 2). NSGA-II pop 20 and PA-DDS: no gain. DDS seed-to-seed 0.000. | E | T1 · sweep-45 (1,685 cats) | branch `optimizers-rebased`, `scripts/optimizer_compare.py`; Mac `~/cal/optim/compare_1503.md` | current |
+| F3.10 | DDS leaves 14% of calibrated values within 1% of a bound, vs 7% for NSGA-II (pop 50) and 8% for PA-DDS. Part of the "pegged parameters" result (F3.8) is likely a DDS artifact. | E | T1 · sweep-45 | same as F3.9 | current |
+| F3.11 | Flow-vs-ET Pareto fronts: holding ET within ±10% costs a median 0.005 flow KGE, but ≥ 0.3 in about 10% of catchments. | E | T1 · sweep-45 | branch `optimizers-rebased` | current |
+| F3.12 | All 13 params at 500 × 3 (M2) vs the sweep default (M1): non-arid held-out 0.61 → 0.65 (≥ 0.5: 21 → 23 of 30); snowmelt-arid −0.66 → −0.20; rain-fed arid unchanged or worse. | E | T1 · M1 vs M2 · sweep-44 | `brief_build/all13_500x3/` (outside the repo); `scripts/variant_sweep.py` | current |
+| F3.13 | The data pin satdk in 38% of catchments, b 24%, maxsmc 22%, Cgw 21%; Kn and Klf barely matter. Non-identifiable params must still leave their defaults. | E | T1 · M2 · sweep-44 | `scripts/brief/fig_param_tests.py` (test 1) | current |
+| F3.14 | Budget beats optimizer: 1,503 → 10,000 evaluations gives held-out basin diff +0.018 [+0.010, +0.030] with DDS and +0.022 [+0.014, +0.034] with NSGA-II pop 100. | E | T1 · sweep-45 | `results/optimizers/summary.md` (PR #11) | current |
+| F3.15 | At 10,000 evaluations NSGA-II − DDS is +0.002 [+0.000, +0.003] (better in 67% of basins), calibration KGE identical (0.806). Per catchment they diverge both ways: NSGA-II ahead by > 0.05 calibration KGE on 11%, DDS on 9%. | E | T1 · sweep-45 | same as F3.14 | current |
+| F3.16 | At 10,000 evaluations pegging is DDS 17% vs NSGA-II 13% (1,503: 14% vs 7%). Holding ET within ±10% still costs a median 0.003 flow KGE, ≥ 0.29 in ~10% of catchments. | E | T1 · sweep-45 | same as F3.14 | current |
+| F3.17 | Structure variant 1 (no Noah calibration; 12 dev basins where stage 1 ran, 459 catchments): held-out basin diff vs current +0.000 (seeds 1–3) / −0.020 [−0.045, +0.001] (seeds 4–6), within current-design seed noise [−0.002, +0.016]. Pooled held-out falls 0.429 → 0.388 / 0.435; mixed snow/rain loses most (0.651 → 0.586 / 0.517). Stage 1 helps modestly, mainly in mixed basins. | E | T1 · B-dev (stage-1 basins) | Mac `~/cal/structure/compare_v1.md` | superseded by F3.18 |
+| F3.18 | Stage 1 earns its place. Without Noah calibration (12 B-dev basins where stage 1 runs, 459 catchments) held-out KGE falls 0.43 → 0.39; basin diff +0.000 [−0.044, +0.000], 8% of basins better; catchments +0.05 / −0.05: 18% / 36% (seeds 4–6: −0.020 [−0.045, +0.001]). The loss is in high flows (top-10% NSE −0.41 → −0.62) and low-flow volume (error −2% → +19%), mostly mixed snow/rain (0.65 → 0.59) and snowmelt-arid. | E | T1 · M2 · B-dev (stage-1 basins) | `results/scorecard/structure_v1_v2/v1/` (PR #14) | current |
+| F3.19 | Running stage 1 everywhere (peak SWE ≥ 10 mm, no fit gate; 24 B-dev basins, 875 catchments) adds nothing: held-out 0.45 = 0.45, basin diff +0.000 [+0.000, +0.002] (seeds 4–6: +0.002 [−0.000, +0.012]). Keep the current gate. | E | T1 · M2 · B-dev | `results/scorecard/structure_v1_v2/v2/` (PR #14) | current |
+
+## Experiments
+
+| ID | Experiment | Status | Date | Result |
+|---|---|---|---|---|
+| X3.1 | Morris screening, Provo (28 params, 8 trajectories) | done | 2026-11-23 | F3.4, F2.1 |
+| X3.2 | Six-basin pool, single stage (held-out catchment KGE 0.34 → 0.78 median) | done | 2026-11-23 | `results/basins/summary.md` |
+| X3.3 | Two-stage on six basins, then stage 2b (warm start, ET band) | done | 2026-11-24 | F3.1 |
+| X3.4 | Run 1: iteration study, 6 basins × 5 budgets × 3 seeds | done | 2026-11-26 | F3.2 |
+| X3.5 | Run 2: arid objectives at Susie Ck (5 variants × 3 seeds) | done | 2026-11-26 | F2.9 |
+| X3.6 | Run 4: 10-year record | done | 2026-11-27 | F3.3 |
+| X3.7 | 44-basin sweep, ngencal defaults (M1) | done | 2026-11-30 | F2.8 |
+| X3.8 | All-13 500 × 3 rerun of the sweep (M2) | done | 2026-11-30 | F3.12 |
+| X3.9 | Parameter tests 1–2: identifiability, re-screen at the optimum | done | 2026-11-30 | F3.13, F3.5 |
+| X3.10 | Improvement research: dev/confirm kernel variants, search matrix, year configs | done | 2026-11-30 | F3.6, F3.7, F3.3 (PR #8) |
+| X3.11 | Control run: screened sets with 3 seeds (seeds vs params) | done | 2026-12-01 | F3.5 |
+| X3.12 | Pegged parameters by basin and class | done | 2026-12-01 | F3.8 |
+| X3.13 | Stage 1 (snow) speed: Noah-only, f64 output | done | 2026-11-30 | F5.7 |
+| X3.14 | Optimizer bake-off: DDS vs NSGA-II (pop 20/50/100) vs PA-DDS at 1,503 and 10,000 evaluations, 45 basins | done | 2026-12-02 | F3.9, F3.10, F3.11, F3.14, F3.15, F3.16; `results/optimizers/summary.md` (PR #11) |
+| X3.15 | Pipeline-structure variants 0–4 on B-dev (plan below) | running | 2026-12-02 | v0–v2 done: F3.18, F3.19. v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code. Budgets: v0 = stage 1 201 + CFE 3 × 501; v3 = v0 + 301 coupled + CFE 3 × 501; v4 = 1,503 joint. Budget control for v3: v0 + a second CFE round (seeds 4–6, best of 6) |
+
+## Decisions
+
+| ID | Decision | Status | Who | Date |
+|---|---|---|---|---|
+| D3.1 | Two-stage design (Noah snow vs SWE where gated; CFE vs flow + ET with `kge_et`, ±10% band) | made | Will | 2026-11-24 |
+| D3.2 | All 13 CFE params, no Morris screening (screening stays a diagnostic) | pending | Will (working choice [H]) | |
+| D3.3 | Search budget (iterations × seeds); 500 is not settled as the default | pending | Will, after VM timing | |
+| D3.4 | Optimizer: keep DDS; put the effort into search budget instead (NSGA-II gains +0.002, F3.15; budget +0.02, F3.14) | made | Will | 2026-12-02 |
+| D3.5 | Keep hourly KGE + ET band; no priors, no objective blends | pending | Will (research recommends) | |
+
+## Detail
+
+### Parameters
+
+- Stage 1 (Noah snow, only where gated in): MFSNO, SCAMAX, RSURF_SNOW, HVT with `above_table = "HVB"`.
+  SCAMAX has the largest effect on correlation (snowmelt timing).
+- Stage 2 (CFE, 13): satdk, maxsmc, b, wltsmc, refkdt (core); Cgw, expon, max_gw_storage (groundwater /
+  recession); slope, satpsi, Kn, Klf, alpha_fc (shape). SCAMAX and HVT are not in stage 2, because flow
+  calibration used HVT as a PET knob.
+- Left at defaults: Noah params inert in PET mode (F2.1); CWP, BEXP, SMCMAX (near-zero effect on flow).
+- Candidate: a PET multiplier (`input_scale:` in the bmi-driver fork; in the kernel). Raised flow, not ET,
+  at Greenbrier (X2.2); dropped for now (F3.7).
+
+### Objectives and split sample
+
+| Stage / case | Objective | Status |
+|---|---|---|
+| Stage 1 snow | SWE KGE at NWM 3-hourly times | [E] VT 0.71 → 0.90 |
+| Stage 2 | `kge_et` = 1 − sqrt((1 − KGE)² + (w·e)²), e = max(0, \|ET_cfe/ET_nwm − 1\| − 0.1) | [E] working default |
+| Screening ranking | bounded KGE = KGE / (2 − KGE) | [E] |
+| Low flows / arid | blends, Split KGE, KGE', np-KGE, daily | [E] within noise or worse (F3.7) |
+
+Split sample: WY2017 spin-up, calibrate WY2018–19, held-out WY2020–21. Longer records and other windows
+don't help (F3.3).
+
+### Pipeline flowchart (design as of 2026-11-24, from the strategy doc §1)
+
+```mermaid
+flowchart TD
+    A[Catchment: VPU subset, crosswalk, AORC forcing, NWM targets] --> QA{Target QA}
+    QA -->|fails| FB[Fallback: regionalize params from donors]
+    QA -->|pass| CL[Classify regime]
+    CL --> SN{Real snow AND poor baseline SWE fit?}
+    SN -->|yes| S1[Stage 1: Noah snow vs NWM SWE]
+    SN -->|no| KEEP[Noah table values]
+    S1 --> SAVE[Run Noah once, save QINSUR + PET]
+    KEEP --> SAVE
+    SAVE --> S2[Stage 2: CFE vs NWM flow + ET, Rust kernel]
+    S2 --> ACC{Acceptance checks}
+    ACC -->|pass| OK[Accept]
+    ACC -->|fail| FB
+```
+
+The three-level flowchart page (private artifact https://claude.ai/artifact/MpPhLcqEXzz3vLLp21V26G) is the
+current picture; update it when the design changes.
+
+### Pipeline-structure tests (plan, 2026-12-02; carried verbatim from the strategy doc §7)
+
+Status-log row (2026-12-02): **Pipeline-structure tests planned** (Will + advisor) [P: §7]: vary how each stage is calibrated (no Noah calibration, stage 1 without the fit-quality gate, a second Noah/CFE round, joint Noah + CFE, routed evaluation) on the 24 dev basins. Optimizer bake-off running first (branch `optimizers`: DDS vs NSGA-II / PA-DDS at 1,503 and 10,000 evaluations, 45 sweep basins); early 1,503-evaluation result: NSGA-II held-out median +0.003 over one DDS run, within noise so far.
+
+
+Question: is calibrating Noah once (snow only, vs SWE) and then CFE (vs flow + ET) the best order and split, or does another route through the stages do better? Each variant changes one stage and keeps the rest of the current design.
+
+| # | Variant | Tests | Real Noah runs |
+|---|---|---|---|
+| 0 | Current: stage 1 Noah vs NWM SWE where peak SWE ≥ 50 mm, saved Noah outputs, CFE kernel 3 × 500 DDS vs flow + ET | reference | one pass |
+| 1 | No Noah calibration anywhere (default Noah, then CFE as in 0) | does stage 1 earn its place? | one pass |
+| 2 | Stage 1 on every catchment with NWM snow (peak SWE ≥ 10 mm), no fit-quality gate | is the gated stage 1 too narrow? | stage 1 on more catchments |
+| 3 | Variant 0, then Noah vs flow with CFE fixed, then CFE again | does a second round help? | one Noah + CFE calibration |
+| 4 | Noah + CFE in one search vs flow + ET | does splitting the stages cost skill? | every evaluation |
+| 5 | Optimizer per stage (DDS, NSGA-II, PA-DDS) | search method | none (kernel) |
+
+Predictions, written before the runs [H]:
+- Outside snow and mixed basins the variants differ little: in NGIAB's PET mode most Noah parameters are inert (screening, §3), so Noah mostly sets snowmelt timing.
+- Variant 4 gives about the same held-out flow but worse ET or SWE: the flow-only joint runs of 2026-11-23/24 bought flow through Noah ET and grew glaciers (§3 Stage 1; `results/two_stage/summary.md`).
+- An ET target for Noah alone is ill-posed: in PET mode Noah removes only canopy evaporation and sublimation, and CFE produces the rest of the ET, so ET enters through variants 3 and 4.
+- Routing can't change the per-catchment score (the target is unrouted catchment inflow), so it is an evaluation metric, not a calibration variant, for now.
+
+Protocol:
+- The 24 dev basins of the sweep split; only the winner is confirmed on the 20 confirm basins.
+- 2 seeds per variant; differences smaller than the seed-to-seed spread count as no difference.
+- One scorecard per variant: held-out (WY2020–21) flow KGE vs NWM per QA-passing catchment, ET ratio, SWE KGE vs NWM (snow catchments), routed outlet KGE vs NWM streamflow (once `evaluate --route` exists), and compute per 1,000 catchments (it has to scale to CONUS).
+- Variants 1 and 2 only change basins where stage 1 ran or would run (12 of the 24 dev basins ran it in the sweep); elsewhere they equal variant 0.
+- Order: 5 (running), then 1 and 2 (mostly configuration), then 3 and 4 (need a runner for Noah calibrated against flow with CFE coupled). Routed evaluation is added to all variants once built.
+- Later, separate question: calibrating against routed flow at outlets (fewer targets; the gauge-style design the NWM target was meant to avoid).
+
