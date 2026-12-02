@@ -48,7 +48,17 @@ Rerunning the same command resumes an interrupted run. Data and runs go to `./wo
 
 The default method (time windows, iterations, parameter ranges, thresholds) is
 `ngencal/method_default.toml`; `--method` takes a file of changes, and the common settings have
-command-line options (`uv run ngencal basin --help`). VPU and CONUS runs are planned.
+command-line options (`uv run ngencal basin --help`).
+
+### A whole VPU
+
+    uv run ngencal vpu 09 --seeds 3 --max-gb 175 --piece-months 1
+
+Every catchment of the VPU, in four resumable steps: prep (ngiab-prep in forcing pieces, joined),
+targets (NWM for the whole VPU), calibrate (blocks of 2,000 catchments on the Rust kernel, best of
+`--seeds`), report (`summary.md`: medians over catchments that pass target QA, by class). `--max-gb`
+stops the run (resumably) when the home folder passes that size. Not yet in VPU mode: stage 1 snow,
+screening (every parameter in the method is calibrated) and the USGS comparison. CONUS is planned.
 
 ## Repository layout
 

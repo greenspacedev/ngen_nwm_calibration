@@ -53,7 +53,7 @@ def main():
     s = V.load(work)
     rc = tomllib.loads((V.REPO / s["config"]).read_text())["run"]
     windows = {"calib": (rc["score_start"], rc["score_end"]), "valid": (a.valid_start, a.valid_end)}
-    run_dir = V.REPO / "runs" / s["name"]
+    run_dir = V.run_dir(s)
     t_all = time.time()
     for i, b in enumerate(s["blocks"]):
         bd = run_dir / "blocks" / b
