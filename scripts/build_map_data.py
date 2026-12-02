@@ -66,6 +66,9 @@ def num(id_str):
     return int(str(id_str).split("-")[1])
 
 
+DECIMALS = 5  # lon/lat decimals; 4 (~10 m) keeps VPU-size bundles small
+
+
 def to_geojson(gdf: gpd.GeoDataFrame, path: Path, id_col: str, tol_m: float):
     g = gdf.copy()
     g["geometry"] = g.geometry.simplify(tol_m, preserve_topology=True)
@@ -77,7 +80,7 @@ def to_geojson(gdf: gpd.GeoDataFrame, path: Path, id_col: str, tol_m: float):
             if isinstance(v, float):
                 f["properties"][k] = round(v, 4)
         for ring in _rings(f["geometry"]):
-            ring[:] = [[round(x, 5), round(y, 5)] for x, y in ring]
+            ring[:] = [[round(x, DECIMALS), round(y, DECIMALS)] for x, y in ring]
     path.write_text(json.dumps(feats, separators=(",", ":")))
     return path.stat().st_size
 
@@ -103,9 +106,12 @@ def main():
     ap.add_argument("--reference", type=Path)
     ap.add_argument("--crosswalk", type=Path)
     ap.add_argument("--simplify", type=float, default=15.0, help="metres")
+    ap.add_argument("--decimals", type=int, default=5, help="lon/lat decimals (4 = ~10 m)")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
+    global DECIMALS
+    DECIMALS = a.decimals
 
     qc = pd.read_csv(a.qc / "qc_catchments.csv")
     if "runoff_mm_yr" in qc and "precip_mm_yr" in qc:
@@ -114,7 +120,8 @@ def main():
         ev = pd.read_csv(a.eval)
         v = ev[ev.window == "valid"].pivot_table(index="cat_id", columns="variant", values="kge")
         qc["kge_valid"] = qc.divide_id.map(v.get("calibrated"))
-        qc["kge_valid_base"] = qc.divide_id.map(v.get("baseline"))
+        base = v["baseline"] if "baseline" in v else v.get("baseline_cfe")  # basin runs / VPU runs
+        qc["kge_valid_base"] = qc.divide_id.map(base)
     keep = ["divide_id", "wb_id", "areasqkm", "tot_drainage_areasqkm", "has_flowline", "nwm_area_km2"] + \
         [k for k in STATS if k in qc]
     qc = qc[[c for c in dict.fromkeys(keep) if c in qc]]
