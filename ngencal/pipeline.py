@@ -21,7 +21,8 @@ class Run:
     method: dict
     engine: Engine
     threads: int
-    targets: str = "nwm"      # nwm | budget | k2 | clusters
+    targets: str = "k2"       # k2 | nwm | budget | clusters
+    orphans: bool = False     # add orphan NWM reaches to their home catchments (scripts/orphan_targets.py)
     route: bool = False
     prep_from: Path | None = None
     state: dict = field(default_factory=dict)
@@ -37,8 +38,15 @@ class Run:
         return self.ws.basin(self.gid, self.label)
 
     @property
-    def nwm(self) -> Path:
+    def nwm_fetched(self) -> Path:
+        """NWM folder as fetched (crosswalk from the hydrofabric's ids only)."""
         return self.ws.nwm(self.gid, self.label)
+
+    @property
+    def nwm(self) -> Path:
+        """NWM folder of this run's crosswalk: the fetched one, or its _orph copy with --orphans."""
+        f = self.nwm_fetched
+        return f.with_name(f"{f.name}_orph") if self.orphans else f
 
     @property
     def nwm_targets(self) -> Path:
@@ -52,11 +60,11 @@ class Run:
     # ---- state
     def load_state(self, force_new_method: bool):
         f = self.dir / "state.json"
-        fp = fingerprint({"method": self.method, "targets": self.targets})
+        fp = fingerprint({"method": self.method, "targets": self.targets} | ({"orphans": True} if self.orphans else {}))
         if f.exists():
             self.state = json.loads(f.read_text())
             if self.state.get("fingerprint") != fp and not force_new_method:
-                raise SystemExit(f"run {self.name} exists with a different method or targets; use another --name, "
+                raise SystemExit(f"run {self.name} exists with a different method, targets or orphans setting; use another --name, "
                                  "or --restart to start it over")
         if not f.exists() or self.state.get("fingerprint") != fp:
             self.state = {"gage": self.gid, "fingerprint": fp, "steps": {}}

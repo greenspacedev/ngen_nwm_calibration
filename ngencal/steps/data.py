@@ -50,7 +50,7 @@ def prep(run: Run):
 
 
 def targets(run: Run):
-    n, p = run.nwm, run.method["period"]
+    n, p = run.nwm_fetched, run.method["period"]
     logs = run.dir / "logs"
     did = []
     if not (n / "target_check.csv").exists() or not list(n.glob("nwm_chrtout_*.nc")):
@@ -66,9 +66,18 @@ def targets(run: Run):
     if not usgs.exists():
         ok = fetch_usgs_daily(run.gid, p["start"], p["end"], usgs)
         did.append("USGS" if ok else "USGS unavailable")
-    reaches = len(pd.read_csv(n / "crosswalk.csv"))
+    info = {}
+    if run.orphans:
+        if not (run.nwm / "target_check.csv").exists():
+            sh(python() + [SCRIPTS / "orphan_targets.py", n, run.basin, p["start"], p["end"]],
+               logs / "orphan_targets.log", progress_prefix="orphan reaches")
+            did.append("orphan reaches")
+        xw = pd.read_csv(run.nwm / "crosswalk.csv")
+        info["orphan_reaches"] = int(xw.orphan.sum())
+    reaches = len(pd.read_csv(run.nwm / "crosswalk.csv"))
     what = ("fetched " + ", ".join(did)) if did else "reused"
-    return "done", f"{what}; {reaches} NWM reaches", {"nwm_reaches": reaches}
+    orph = f" ({info['orphan_reaches']} orphans added)" if run.orphans else ""
+    return "done", f"{what}; {reaches} NWM reaches{orph}", {"nwm_reaches": reaches} | info
 
 
 def fetch_usgs_daily(gid: str, start: str, end: str, out) -> bool:
