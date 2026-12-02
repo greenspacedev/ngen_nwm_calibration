@@ -174,7 +174,7 @@ def report(a):
     # only basins every arm has, so arms are compared on the same catchments
     common = set.intersection(*(set(df[df.arm == x].gage) for x in arms))
     ok = ok[ok.gage.isin(common)]
-    df.to_csv(out / "per_catchment.csv", index=False)
+    df.to_csv(out / "per_catchment.csv", index=False)  # read back with dtype={"gage": str}
 
     card = {}
     for x in arms:
@@ -235,7 +235,7 @@ def markdown(card, arms, ref, ok, root) -> str:
         c = card[x]
         L.append(f"| {x} | {c['catchments']} | {f(c['kge_calib'])} | **{f(c['kge_valid'])}** | {f(c['kge_valid_basin_median'])} | "
                  f"{f(c.get('kge_r'))} | {f(c.get('kge_alpha'))} | {f(c.get('kge_beta'))} | {f(c.get('nse'))} | "
-                 f"{f(c.get('nse_high'))} | {f(c.get('log_nse'))} | {f(c.get('bias_high'), 0 if False else 2, True)} | "
+                 f"{f(c.get('nse_high'))} | {f(c.get('log_nse'))} | {f(c.get('bias_high'), 2, True)} | "
                  f"{f(c.get('bias_low'), 2, True)} | {f(c.get('et_ratio_cfe'))} | "
                  f"{'–' if c['pegged'] is None else f'{c['pegged']:.0%}'} |")
     if ref and len(arms) > 1:
