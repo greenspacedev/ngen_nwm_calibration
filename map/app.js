@@ -90,8 +90,10 @@ map.on("load", () => {
   $("stat").addEventListener("change", (e) => qc.setStat(e.target.value));
   qc.setStat(first);
 
+  const on = new Set((q.get("on") || "").split(",").filter(Boolean)); // local use: ?on=routing_250m
   for (const box of document.querySelectorAll("#layers input")) {
     const name = box.dataset.layer;
+    if (on.has(name)) box.checked = true;
     if ((name === "nwm_reaches" || name === "nwm_catchments") && !qc.available(name)) {
       box.checked = false; box.disabled = true; box.parentElement.title = "not in this region's bundle";
     }
