@@ -21,7 +21,7 @@ Layer 5 tooling (Rust phase 4, VM, data prep) and reporting run alongside every 
 | Day | Work | IDs |
 |---|---|---|
 | Wed (done) | layer docs + hub; PRs #6–#9, #11, #12; merge order set | G0 |
-| Wed (Will) | merge #6, #7, #8; #9 after its `--targets` default goes back to `nwm`; approve branch cleanup | G0 |
+| Wed (Will) | merge #6, #7, #8, #9 (done: #9's default is back to `nwm`; stale branches deleted, kept as local `archive/*` tags) | G0 |
 | Wed (Claude) | branch `run-manifest`: manifest.json per run, `method_m1.toml` / `method_m2.toml`, benchmark set files (B-dev, B-confirm, B-region) in the repo | G0, Q5.5, D0.3 |
 | Wed 15:30 | optimizer 10k results → merge #11; structure variants start on the Mac | X3.14, X3.15 |
 | Wed night (Claude) | rebase #12 on main, hub links to main; scorecard script v0 on existing sweep results | G0, Q0.1 |
@@ -32,6 +32,5 @@ Layer 5 tooling (Rust phase 4, VM, data prep) and reporting run alongside every 
 
 ## Merge order (2026-12-02)
 
-1. #6 `vpu-cli` · 2. #7 `advisor-followups` · 3. #8 `improve-research-v2` · 4. #9 `target-qc` (revert the
-`--targets k2` default first unless D1.3 is decided) · 5. #11 `optimizers-rebased` (after its 10k results) ·
+1. #6 `vpu-cli` · 2. #7 `advisor-followups` · 3. #8 `improve-research-v2` · 4. #9 `target-qc` (default reverted to `nwm`) · 5. #11 `optimizers-rebased` (after its 10k results) ·
 6. `methodology` (this branch; rebase on main first).

@@ -17,7 +17,7 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q1.1 | k² map-area correction of flow targets | decide | adopt or not (D1.3); PR #9's WIP flips the ngencal default to `k2` | F1.8, X1.5, D1.3 |
+| Q1.1 | k² map-area correction of flow targets | decide | adopt or not (D1.3); `--targets k2` is available in ngencal (PR #9), default stays `nwm` | F1.8, X1.5, D1.3 |
 | Q1.2 | Orphan NWM reaches (in no NextGen flowpath) | decide | absorb into the containing divide (D1.4); `--orphans` exists, experimental | F1.5, F1.6, D1.4 |
 | Q1.3 | Giant cross-border divides | decide | own class or exclude (D1.5) | F1.5, D1.5 |
 | Q1.4 | Surface runoff piles onto larger channels | decide | clusters (a) vs area redistribution (b) vs fallback (c) (D1.6) | F1.4, F1.12, X1.3, X1.7, D1.6 |

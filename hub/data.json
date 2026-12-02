@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 14:30",
+ "built": "2026-12-02 14:34",
  "branch": "methodology",
- "commit": "c2fc367 + uncommitted docs",
+ "commit": "69e4379 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
@@ -349,7 +349,7 @@
      "id": "Q1.1",
      "thread": "k² map-area correction of flow targets",
      "status": "decide",
-     "next_step": "adopt or not (D1.3); PR #9's WIP flips the ngencal default to `k2`",
+     "next_step": "adopt or not (D1.3); `--targets k2` is available in ngencal (PR #9), default stays `nwm`",
      "links": "F1.8, X1.5, D1.3",
      "layer": 1,
      "kind": "threads",
@@ -2609,7 +2609,7 @@
    },
    {
     "day": "Wed (Will)",
-    "work": "merge #6, #7, #8; #9 after its `--targets` default goes back to `nwm`; approve branch cleanup",
+    "work": "merge #6, #7, #8, #9 (done: #9's default is back to `nwm`; stale branches deleted, kept as local `archive/*` tags)",
     "ids": "G0"
    },
    {
@@ -2648,7 +2648,7 @@
     "ids": "Q0.8, G1"
    }
   ],
-  "merge_order": "1. #6 `vpu-cli` · 2. #7 `advisor-followups` · 3. #8 `improve-research-v2` · 4. #9 `target-qc` (revert the `--targets k2` default first unless D1.3 is decided) · 5. #11 `optimizers-rebased` (after its 10k results) · 6. `methodology` (this branch; rebase on main first).",
+  "merge_order": "1. #6 `vpu-cli` · 2. #7 `advisor-followups` · 3. #8 `improve-research-v2` · 4. #9 `target-qc` (default reverted to `nwm`) · 5. #11 `optimizers-rebased` (after its 10k results) · 6. `methodology` (this branch; rebase on main first).",
   "week_title": "This week (2026-12-02 → lab review Fri 2026-12-05)"
  }
 }
