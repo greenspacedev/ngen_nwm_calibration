@@ -1,0 +1,119 @@
+{
+ "arm": "M2",
+ "gage": "04197100",
+ "set": "",
+ "source": "/Users/wburns/cal/rerun_all13/all13_500x3/04197100",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/sweep-04197100/bundle",
+ "uncalibrated": false,
+ "class": "rain",
+ "qa_flag": {
+  "cat-678624": false,
+  "cat-678622": false,
+  "cat-678621": false,
+  "cat-678625": false,
+  "cat-678623": false,
+  "cat-678600": false,
+  "cat-678641": false,
+  "cat-678601": false,
+  "cat-678630": false,
+  "cat-678653": false,
+  "cat-678628": false,
+  "cat-678654": false,
+  "cat-678626": false,
+  "cat-678655": false,
+  "cat-678620": false,
+  "cat-678651": false,
+  "cat-678618": false,
+  "cat-678635": false,
+  "cat-678629": false,
+  "cat-678619": false,
+  "cat-678598": false,
+  "cat-678652": false,
+  "cat-678634": false,
+  "cat-678593": false,
+  "cat-678631": false,
+  "cat-678597": false,
+  "cat-678617": false,
+  "cat-678633": false,
+  "cat-678640": false,
+  "cat-678594": false,
+  "cat-678632": false,
+  "cat-678636": false,
+  "cat-678638": false,
+  "cat-678596": false,
+  "cat-678599": false,
+  "cat-678627": false,
+  "cat-678643": false,
+  "cat-678637": false,
+  "cat-678603": false,
+  "cat-678644": false,
+  "cat-678602": false,
+  "cat-678648": false,
+  "cat-678645": false,
+  "cat-678639": false,
+  "cat-678595": false,
+  "cat-678649": false,
+  "cat-678642": false,
+  "cat-678646": false,
+  "cat-678647": false,
+  "cat-678650": false,
+  "cat-678604": false
+ },
+ "ranges": {
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "b": [
+   1.0,
+   15.0
+  ],
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "Cgw": [
+   1.8e-06,
+   0.01,
+   "log"
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "expon": [
+   1.0,
+   8.0
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ],
+  "max_gw_storage": [
+   0.01,
+   0.25
+  ],
+  "satpsi": [
+   0.01,
+   0.955
+  ],
+  "slope": [
+   0.0,
+   1.0
+  ],
+  "Kn": [
+   0.0,
+   1.0
+  ],
+  "Klf": [
+   0.0,
+   1.0
+  ],
+  "alpha_fc": [
+   0.1,
+   0.5
+  ]
+ },
+ "manifest": null
+}

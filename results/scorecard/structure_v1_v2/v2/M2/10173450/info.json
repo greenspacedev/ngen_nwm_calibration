@@ -1,0 +1,88 @@
+{
+ "arm": "M2",
+ "gage": "10173450",
+ "set": "",
+ "source": "/Users/wburns/cal/rerun_all13/all13_500x3/10173450",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/sweep-10173450/bundle",
+ "uncalibrated": false,
+ "class": "snow",
+ "qa_flag": {
+  "cat-2858562": false,
+  "cat-2858566": false,
+  "cat-2858567": false,
+  "cat-2858568": false,
+  "cat-2858565": false,
+  "cat-2858559": false,
+  "cat-2858557": false,
+  "cat-2858569": false,
+  "cat-2858564": false,
+  "cat-2858556": false,
+  "cat-2858558": false,
+  "cat-2858555": false,
+  "cat-2858575": false,
+  "cat-2858563": false,
+  "cat-2858571": false,
+  "cat-2858572": false,
+  "cat-2858574": false,
+  "cat-2858554": false,
+  "cat-2858553": false,
+  "cat-2858577": false,
+  "cat-2858570": false,
+  "cat-2858573": false,
+  "cat-2858576": false,
+  "cat-2858578": false,
+  "cat-2858579": false,
+  "cat-2858580": true,
+  "cat-2858552": true,
+  "cat-2858581": true
+ },
+ "ranges": {
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "b": [
+   1.0,
+   15.0
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ],
+  "satpsi": [
+   0.01,
+   0.955
+  ],
+  "Cgw": [
+   1.8e-06,
+   0.01,
+   "log"
+  ],
+  "expon": [
+   1.0,
+   8.0
+  ],
+  "Kn": [
+   0.0,
+   1.0
+  ],
+  "slope": [
+   0.0,
+   1.0
+  ],
+  "alpha_fc": [
+   0.1,
+   0.5
+  ]
+ },
+ "manifest": null
+}

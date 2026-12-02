@@ -1,0 +1,146 @@
+{
+ "M1": {
+  "basins": 44,
+  "catchments": 1668,
+  "excluded_qa": 237,
+  "kge_calib": 0.702069826213163,
+  "kge_valid": 0.38356860123195047,
+  "kge_valid_basin_median": 0.4617245935821107,
+  "kge_r": 0.6429059210998835,
+  "kge_alpha": 1.1177436649088546,
+  "kge_beta": 0.9361775355977926,
+  "nse": 0.07580905630668616,
+  "nse_high": 0.002110674236843968,
+  "log_nse": -3.2067965646016896,
+  "bias_high": -0.1371390588752668,
+  "bias_low": 0.41385609418120806,
+  "et_ratio_cfe": 0.9529041091045609,
+  "kge_daily": 0.42244719243619355,
+  "pegged": 0.10996691480562448,
+  "by_group": {
+   "arid (rain-fed)": -0.045,
+   "arid (snowmelt)": -0.743,
+   "arid-like": -0.548,
+   "mixed snow/rain": 0.317,
+   "rain": 0.678,
+   "snow": 0.564
+  },
+  "basins_by_group": {
+   "arid (rain-fed)": 9,
+   "arid (snowmelt)": 4,
+   "arid-like": 1,
+   "mixed snow/rain": 5,
+   "rain": 16,
+   "snow": 9
+  },
+  "by_set": {
+   "B-confirm": 0.555,
+   "B-dev": 0.281
+  },
+  "tags": []
+ },
+ "M2": {
+  "basins": 44,
+  "catchments": 1668,
+  "excluded_qa": 237,
+  "kge_calib": 0.777139047950129,
+  "kge_valid": 0.5159858342494049,
+  "kge_valid_basin_median": 0.5483459680609922,
+  "kge_r": 0.7037584508000105,
+  "kge_alpha": 1.0623907187112605,
+  "kge_beta": 0.9674549646710229,
+  "nse": 0.25679679069514944,
+  "nse_high": 0.12850745113773626,
+  "log_nse": -1.172075094555029,
+  "bias_high": -0.10930255410075257,
+  "bias_low": 0.49119213445113485,
+  "et_ratio_cfe": 0.9350125976426222,
+  "kge_daily": 0.5657566340252511,
+  "pegged": 0.09225589225589226,
+  "by_group": {
+   "arid (rain-fed)": -0.024,
+   "arid (snowmelt)": -0.203,
+   "arid-like": -0.289,
+   "mixed snow/rain": 0.562,
+   "rain": 0.698,
+   "snow": 0.664
+  },
+  "basins_by_group": {
+   "arid (rain-fed)": 9,
+   "arid (snowmelt)": 4,
+   "arid-like": 1,
+   "mixed snow/rain": 5,
+   "rain": 16,
+   "snow": 9
+  },
+  "by_set": {
+   "B-confirm": 0.623,
+   "B-dev": 0.453
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M1",
+   "basin_diff": 0.017678413086415767,
+   "ci90": [
+    0.012656799024213794,
+    0.03607678738707054
+   ],
+   "basins_better": 0.8863636363636364,
+   "catchment_diff_median": 0.03272176622941436,
+   "catchments_better_0.05": 0.44544364508393286,
+   "catchments_worse_0.05": 0.13009592326139088
+  }
+ },
+ "uncalibrated": {
+  "basins": 44,
+  "catchments": 1668,
+  "excluded_qa": 237,
+  "kge_calib": -0.3996590830642578,
+  "kge_valid": -1.4883368948015117,
+  "kge_valid_basin_median": -1.5451082156575562,
+  "kge_r": 0.37492760116416224,
+  "kge_alpha": 3.1195415559684796,
+  "kge_beta": 1.1262898390902176,
+  "nse": -7.458449040098563,
+  "nse_high": -5.824831275207012,
+  "log_nse": -11.809419076602886,
+  "bias_high": -0.14717436629476727,
+  "bias_low": 1.6750751981326397,
+  "et_ratio_cfe": 0.9341514199820244,
+  "kge_daily": -0.5201437162610122,
+  "pegged": null,
+  "by_group": {
+   "arid (rain-fed)": -6.122,
+   "arid (snowmelt)": -24.333,
+   "arid-like": -11.412,
+   "mixed snow/rain": -0.766,
+   "rain": -0.029,
+   "snow": -0.39
+  },
+  "basins_by_group": {
+   "arid (rain-fed)": 9,
+   "arid (snowmelt)": 4,
+   "arid-like": 1,
+   "mixed snow/rain": 5,
+   "rain": 16,
+   "snow": 9
+  },
+  "by_set": {
+   "B-confirm": -0.295,
+   "B-dev": -2.063
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M1",
+   "basin_diff": -1.5575963021111066,
+   "ci90": [
+    -3.749099609629315,
+    -0.6003981468896797
+   ],
+   "basins_better": 0.022727272727272728,
+   "catchment_diff_median": -1.6532990209640008,
+   "catchments_better_0.05": 0.014388489208633094,
+   "catchments_worse_0.05": 0.9616306954436451
+  }
+ }
+}
