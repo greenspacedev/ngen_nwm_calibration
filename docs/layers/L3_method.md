@@ -68,7 +68,7 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | X3.12 | Pegged parameters by basin and class | done | 2026-12-01 | F3.8 |
 | X3.13 | Stage 1 (snow) speed: Noah-only, f64 output | done | 2026-11-30 | F5.7 |
 | X3.14 | Optimizer bake-off: DDS vs NSGA-II (pop 20/50/100) vs PA-DDS at 1,503 and 10,000 evaluations, 45 basins | done | 2026-12-02 | F3.9, F3.10, F3.11, F3.14, F3.15, F3.16; `results/optimizers/summary.md` (PR #11) |
-| X3.15 | Pipeline-structure variants 0–4 on B-dev (plan below) | running | 2026-12-02 | v0–v2 done: F3.18, F3.19. v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code |
+| X3.15 | Pipeline-structure variants 0–4 on B-dev (plan below) | running | 2026-12-02 | v0–v2 done: F3.18, F3.19. v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code. Budgets: v0 = stage 1 201 + CFE 3 × 501; v3 = v0 + 301 coupled + CFE 3 × 501; v4 = 1,503 joint. Budget control for v3: v0 + a second CFE round (seeds 4–6, best of 6) |
 
 ## Decisions
 

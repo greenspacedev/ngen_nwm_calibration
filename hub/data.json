@@ -1,7 +1,7 @@
 {
  "built": "2026-12-02 16:36",
  "branch": "methodology",
- "commit": "3a86a07 + uncommitted docs",
+ "commit": "dfd05ec + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
@@ -1982,7 +1982,7 @@
      "experiment": "Pipeline-structure variants 0–4 on B-dev (plan below)",
      "status": "running",
      "date": "2026-12-02",
-     "result": "v0–v2 done: F3.18, F3.19. v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code",
+     "result": "v0–v2 done: F3.18, F3.19. v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code. Budgets: v0 = stage 1 201 + CFE 3 × 501; v3 = v0 + 301 coupled + CFE 3 × 501; v4 = 1,503 joint. Budget control for v3: v0 + a second CFE round (seeds 4–6, best of 6)",
      "layer": 3,
      "kind": "experiments",
      "refs": [
