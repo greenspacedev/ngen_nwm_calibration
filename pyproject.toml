@@ -15,6 +15,9 @@ dependencies = [
     "pyogrio",
     "dataretrieval>=1.4",
     "typer>=0.12",
+    "scipy>=1.13",
+    "pyproj>=3.6",
+    "shapely>=2.0",
 ]
 
 [project.scripts]
