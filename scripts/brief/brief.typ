@@ -100,6 +100,14 @@ only 1-4 reaches; in VPU 09 these reaches carry 22% of the region's inflow. (2) 
 runoff over its 250 m grid onto larger channels, so per-catchment surface targets are noisy
 (headwater reaches get little, mid-size rivers a lot). Map (private until shared): https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5k7\]
 
+\[Idea, a property of NWM itself: WRF-Hydro counts each cell of its Lambert conformal grid as exactly
+1 km2 (250 m cells as 62,500 m2), but the cells cover 1/k2 of that on the ground, k the map scale factor.
+So NWM's buckets and channels receive k2 of the runoff its own land model makes: about 95% over CONUS,
+93% in the northern tier, ~100% near 30N. Across 45 test basins the bucket inflow matches the land
+grid's runoff once divided by k2 (33 of 45 within 2%), and the loss explains most of NWM's per-basin
+water-budget gap. Correcting our targets for it brings calibrated outlet volume from 0.96 to 0.99 of
+USGS without changing the fit.\]
+
 Each catchment is classified from the NWM's own water balance and snow. Where snow matters, NOM snow is
 calibrated against NWM SWE. The original approach was to use a Morris screening to determine which of
 the 13 CFE parameters to tune, but calibrating all 13, keeping the best of three independent searches,
