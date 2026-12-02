@@ -1,0 +1,58 @@
+/*
+VOICE   control room: plain, exact, numbers first
+IDEA    a QC console beside the map; the map is the picture
+PICTURE the basin, catchments coloured by the chosen check, NWM reaches over NextGen's
+COLOUR  steel panel, black ink, white, one alarm red for failures
+TYPE    Inter Tight for heads, Inter for text; four sizes
+*/
+:root{color-scheme:light dark;
+  --panel:light-dark(#d5dbe0,#16191c);--ink:light-dark(#0d0f11,#eef1f3);--soft:light-dark(#4a5560,#9aa6b0);
+  --card:light-dark(#ffffff,#22272c);--line:light-dark(#b6bec5,#353c43);--alarm:#e8251a;--mapbg:light-dark(#eef0f1,#1c2024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);background:var(--panel);color:var(--ink);
+  font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+#panel{overflow-y:auto;padding:18px 18px 28px;border-right:1px solid var(--line)}
+#map{position:relative;height:100%;background:var(--mapbg)}
+h1{font:600 22px/1.1 "Inter Tight",Inter,sans-serif;margin:0 0 4px;text-wrap:balance}
+.sub{margin:0 0 14px;color:var(--soft)}
+.field{display:block;margin:0 0 12px;font-weight:500}
+select,input,button{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;
+  min-height:40px;padding:6px 10px;width:100%;margin-top:4px}
+button{width:auto;cursor:pointer;font-weight:600}
+:focus-visible{outline:2px solid var(--alarm);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:end}
+.note{color:var(--soft);font-size:13px;margin:4px 0 12px}
+#legend{display:grid;gap:3px;margin:2px 0}
+#legend div{display:flex;gap:8px;align-items:center;font-size:13px}
+#legend i{width:22px;height:12px;border-radius:2px;border:1px solid var(--line);flex:none}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 14px}
+.fig{background:var(--card);border-radius:6px;padding:8px 10px}
+.fig b{display:block;font:600 22px/1.1 "Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums}
+.fig b.bad{color:var(--alarm)}
+.fig span{font-size:13px;color:var(--soft)}
+fieldset{border:1px solid var(--line);border-radius:6px;margin:0 0 14px;padding:8px 10px}
+fieldset legend{font-weight:600;padding:0 4px}
+fieldset label{display:flex;gap:8px;align-items:center;min-height:32px;font-size:14px}
+fieldset input{width:auto;min-height:0;margin:0}
+fieldset small{color:var(--soft)}
+.sw{width:18px;height:10px;flex:none;border-radius:2px}
+.sw-fill{background:#998ec3}.sw-fp{background:#0a3d91;height:3px}.sw-nwm{background:repeating-linear-gradient(90deg,#18a0d8 0 5px,transparent 5px 8px);height:3px}
+.sw-nhd{border:1.5px dashed #5b2a86}.sw-grid{border:1px solid #202020}.sw-grid2{border:1px dotted #202020}
+#details{background:var(--card);border-radius:6px;padding:10px 12px;margin:0 0 14px}
+#details h2{font:600 17px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 6px}
+#details table{width:100%;border-collapse:collapse;font-size:13px}
+#details td{padding:3px 0;border-bottom:1px solid var(--line);vertical-align:top}
+#details td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#details .bad{color:var(--alarm);font-weight:600}
+#method{font-size:14px;margin:0 0 10px}
+#method summary{cursor:pointer;font-weight:600;min-height:32px}
+#method li{margin:0 0 6px}
+code{font-size:13px;overflow-wrap:anywhere}
+.foot{margin-top:16px}
+.maplibregl-ctrl-attrib{font-size:11px}
+@media(max-width:700px){
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:55vh minmax(0,1fr)}
+  #map{grid-row:1}#panel{grid-row:2;border-right:0;border-top:1px solid var(--line)}
+}

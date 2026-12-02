@@ -1,0 +1,19 @@
+{
+  "catchments": 7,
+  "with_target": 7,
+  "no_flowline": 0,
+  "nwm_reaches_mapped": 16,
+  "topo_ok": 5,
+  "topo_ok_loose": 6,
+  "multi_chain": 0,
+  "multi_exit": 0,
+  "exit_to": {
+    "ds": 5,
+    "unmapped": 1,
+    "converge1": 1
+  },
+  "orphan_reaches": 0,
+  "cats_with_orphans": 0,
+  "flag_rate_topo_ok": 0.2,
+  "flag_rate_topo_bad": 0.5
+}
