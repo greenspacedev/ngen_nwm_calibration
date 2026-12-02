@@ -14,14 +14,14 @@ tools and reports that use them.
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q0.1 | Scorecard script (one table for every run) | built | PR #14: `scripts/scorecard.py` + kernel diagnostics; first table F0.7; SWE, gaps, routed, USGS still to add | D0.2, F0.7 |
+| Q0.1 | Scorecard script (one table for every run) | built | merged (PR #14): `scripts/scorecard.py` + kernel diagnostics; first table F0.7; SWE, gaps, routed, USGS still to add | D0.2, F0.7 |
 | Q0.2 | Routed evaluation vs NWM streamflow (`evaluate --route`) | open | t-route on the VM; also decides routing scope (D0.5) | F0.1, D0.5 |
 | Q0.3 | Low-flow metrics in the scorecard | done | log NSE and low-flow volume error are in the scorecard (PR #14) | F0.3, F0.7 |
 | Q0.4 | NOAA brief v2 (target QC sentences in brackets) | running | Will writes the text; `scripts/brief/brief.typ` | F0.2, F1.8 |
 | Q0.5 | USGS as secondary validation only | done | reviewer framing adopted | D0.1 |
 | Q0.6 | White paper | open | Will writes; findings cite IDs | |
 | Q0.7 | Fixed benchmark sets (B-dev, B-confirm, B-region, B-gap, locked VPU) | decide | B-dev, B-confirm, B-region are in `ngencal/benchmarks/sets.toml` (PR #13); still to choose: the locked VPU and B-gap basins (D0.3) | D0.3 |
-| Q0.8 | Lab review, Friday 2026-12-05 | running | present by layer; six questions in the hub | D0.4 |
+| Q0.8 | Lab review, Friday 2026-12-05 | running | Will presents from the paper; Thursday: a detailed reading copy of the paper; six questions in the hub | D0.4 |
 
 ## Findings
 

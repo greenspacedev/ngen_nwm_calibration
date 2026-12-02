@@ -16,11 +16,11 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q3.1 | Optimizer: DDS vs NSGA-II vs PA-DDS | decide | done (X3.14): budget matters, optimizer barely does; choose D3.4 (merge PR #11) | X3.14, F3.9, F3.10, F3.11, D3.4 |
+| Q3.1 | Optimizer: DDS vs NSGA-II vs PA-DDS | done | DDS kept (D3.4); budget work continues under Q3.5 / D3.3 | X3.14, F3.14, F3.15, D3.4 |
 | Q3.2 | Pipeline-structure variants 0–2 | done | v0–v2 scored (F3.18, F3.19): keep stage 1 and its gate | X3.15, F3.18, F3.19 |
 | Q3.3 | Structure variants 3–4 (Noah vs flow with CFE coupled; joint search) | open | needs a runner | X3.15 |
 | Q3.4 | Parameter set: all 13 CFE params, no Morris screening | decide | adopt as default (D3.2) | F3.4, F3.5, F3.6, D3.2 |
-| Q3.5 | Search budget (500 × 3 vs 2000 × 3) | decide | after VM timing with the kernel (D3.3) | F3.2, F3.6, D3.3 |
+| Q3.5 | Search budget (500 × 3 vs 2000 × 3 vs 10,000) | decide | now the main method lever (D3.4): decide after VM timing with the kernel (D3.3) | F3.2, F3.6, F3.14, D3.3, D3.4 |
 | Q3.6 | Pegged parameters / range widths | open | partly a DDS artifact (F3.10); test ranges only after the optimizer is chosen | F3.8, F3.10 |
 | Q3.7 | Objective: low-flow term | open | sqrt/log blends within noise (F3.7); revisit only if the ceiling run shows a low-flow transfer gap | F3.7, F0.3 |
 | Q3.8 | Calibration window | done | 2 recent years stay; no older forcing for this | F3.3 |
@@ -77,7 +77,7 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | D3.1 | Two-stage design (Noah snow vs SWE where gated; CFE vs flow + ET with `kge_et`, ±10% band) | made | Will | 2026-11-24 |
 | D3.2 | All 13 CFE params, no Morris screening (screening stays a diagnostic) | pending | Will (working choice [H]) | |
 | D3.3 | Search budget (iterations × seeds); 500 is not settled as the default | pending | Will, after VM timing | |
-| D3.4 | Optimizer (DDS or NSGA-II): the difference is +0.002 at 10,000 evaluations (F3.15); budget is the bigger lever (F3.14) | pending | Will | |
+| D3.4 | Optimizer: keep DDS; put the effort into search budget instead (NSGA-II gains +0.002, F3.15; budget +0.02, F3.14) | made | Will | 2026-12-02 |
 | D3.5 | Keep hourly KGE + ET band; no priors, no objective blends | pending | Will (research recommends) | |
 
 ## Detail

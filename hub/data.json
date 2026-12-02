@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 16:26",
+ "built": "2026-12-02 16:34",
  "branch": "methodology",
- "commit": "b1477a0 + uncommitted docs",
+ "commit": "0ff81cb + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
@@ -17,7 +17,7 @@
      "id": "Q0.1",
      "thread": "Scorecard script (one table for every run)",
      "status": "built",
-     "next_step": "PR #14: `scripts/scorecard.py` + kernel diagnostics; first table F0.7; SWE, gaps, routed, USGS still to add",
+     "next_step": "merged (PR #14): `scripts/scorecard.py` + kernel diagnostics; first table F0.7; SWE, gaps, routed, USGS still to add",
      "links": "D0.2, F0.7",
      "layer": 0,
      "kind": "threads",
@@ -110,7 +110,7 @@
      "id": "Q0.8",
      "thread": "Lab review, Friday 2026-12-05",
      "status": "running",
-     "next_step": "present by layer; six questions in the hub",
+     "next_step": "Will presents from the paper; Thursday: a detailed reading copy of the paper; six questions in the hub",
      "links": "D0.4",
      "layer": 0,
      "kind": "threads",
@@ -1346,16 +1346,17 @@
     {
      "id": "Q3.1",
      "thread": "Optimizer: DDS vs NSGA-II vs PA-DDS",
-     "status": "decide",
-     "next_step": "done (X3.14): budget matters, optimizer barely does; choose D3.4 (merge PR #11)",
-     "links": "X3.14, F3.9, F3.10, F3.11, D3.4",
+     "status": "done",
+     "next_step": "DDS kept (D3.4); budget work continues under Q3.5 / D3.3",
+     "links": "X3.14, F3.14, F3.15, D3.4",
      "layer": 3,
      "kind": "threads",
      "refs": [
+      "D3.3",
       "D3.4",
-      "F3.10",
-      "F3.11",
-      "F3.9",
+      "F3.14",
+      "F3.15",
+      "Q3.5",
       "X3.14"
      ],
      "backrefs": []
@@ -1408,18 +1409,22 @@
     },
     {
      "id": "Q3.5",
-     "thread": "Search budget (500 × 3 vs 2000 × 3)",
+     "thread": "Search budget (500 × 3 vs 2000 × 3 vs 10,000)",
      "status": "decide",
-     "next_step": "after VM timing with the kernel (D3.3)",
-     "links": "F3.2, F3.6, D3.3",
+     "next_step": "now the main method lever (D3.4): decide after VM timing with the kernel (D3.3)",
+     "links": "F3.2, F3.6, F3.14, D3.3, D3.4",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "D3.3",
+      "D3.4",
+      "F3.14",
       "F3.2",
       "F3.6"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q3.1"
+     ]
     },
     {
      "id": "Q3.6",
@@ -1616,7 +1621,6 @@
      "refs": [],
      "backrefs": [
       "F3.10",
-      "Q3.1",
       "X3.14"
      ]
     },
@@ -1634,7 +1638,6 @@
       "F3.9"
      ],
      "backrefs": [
-      "Q3.1",
       "Q3.6",
       "X3.14"
      ]
@@ -1651,7 +1654,6 @@
      "refs": [],
      "backrefs": [
       "Q2.5",
-      "Q3.1",
       "X3.14"
      ]
     },
@@ -1698,6 +1700,8 @@
       "D3.4",
       "F3.15",
       "F3.16",
+      "Q3.1",
+      "Q3.5",
       "X3.14"
      ]
     },
@@ -1715,6 +1719,7 @@
      ],
      "backrefs": [
       "D3.4",
+      "Q3.1",
       "X3.14"
      ]
     },
@@ -2031,16 +2036,17 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "Q3.1",
       "Q3.5",
       "X5.5"
      ]
     },
     {
      "id": "D3.4",
-     "decision": "Optimizer (DDS or NSGA-II): the difference is +0.002 at 10,000 evaluations (F3.15); budget is the bigger lever (F3.14)",
-     "status": "pending",
+     "decision": "Optimizer: keep DDS; put the effort into search budget instead (NSGA-II gains +0.002, F3.15; budget +0.02, F3.14)",
+     "status": "made",
      "who": "Will",
-     "date": "",
+     "date": "2026-12-02",
      "layer": 3,
      "kind": "decisions",
      "refs": [
@@ -2048,7 +2054,8 @@
       "F3.15"
      ],
      "backrefs": [
-      "Q3.1"
+      "Q3.1",
+      "Q3.5"
      ]
     },
     {
@@ -2763,12 +2770,12 @@
    },
    {
     "day": "Wed 15:30",
-    "work": "done: optimizer 10k results (F3.14–F3.16) → Will merges #11, decides D3.4; structure v0–v2 done: keep stage 1 and its gate (F3.18, F3.19)",
+    "work": "done: optimizer 10k results (F3.14–F3.16) → #11 merged, DDS kept (D3.4); structure v0–v2 done: keep stage 1 and its gate (F3.18, F3.19)",
     "ids": "X3.14, X3.15"
    },
    {
     "day": "Wed (Claude)",
-    "work": "done: scorecard v0, PR #14, first table F0.7. Still to do: rebase #12 on main after #11/#14 merge",
+    "work": "done: scorecard v0 (PR #14, merged), first table F0.7; #12 rebased on main",
     "ids": "G0, Q0.1"
    },
    {
@@ -2778,7 +2785,7 @@
    },
    {
     "day": "Thu",
-    "work": "presentation prep: one slide per layer from the hub, the six Friday questions",
+    "work": "meeting prep: Will presents from the paper; Claude makes a reading copy with more detail (scorecard F0.7, F3.14–F3.19), plus the six Friday questions",
     "ids": "Q0.8"
    },
    {
