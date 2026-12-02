@@ -173,3 +173,21 @@ streamflow at the outlet reach (5 years, so storage is small).
   the VPU's NextGen area) and VPU 17 Columbia (1,569, 63 mm/yr); then 01 (142), 13 (133), 09 (56;
   103.6 with qSfc+qBucket). Elsewhere ~0. The orphan fix matters for 5 VPUs, mostly where NextGen
   stops at the border but NWM's network does not.
+
+## 9. Calibration absorbs bad surface targets by distorting soil parameters
+
+- [E, 45 sweep basins, 1,955 catchments; best_params of runs `sweep-<gage>` x
+  `sweep_components/per_catchment.csv`] Held-out KGE barely depends on surface pile-up (catchment
+  Spearman 0.02 with surface share, 0.15 with surface depth relative to the basin median), so the
+  calibration fits even physically wrong targets. It does so with parameters at their range limits:
+  share of parameters within 2% of a bound is 26% where the catchment gets < 0.1x the basin's median
+  surface inflow, 21% at 0.1-0.5x, 16% at 0.5-2x, 13% at 2-5x, 19% above 5x.
+- Signature where surface water was routed away (< 0.1x): maxsmc at its maximum 35% (vs 7% for
+  0.5-2x), satdk at its maximum 21% (5%), wltsmc at its minimum 36% (6%): soils made to swallow all
+  rain so no surface runoff forms. Where surface water piles up (> 5x): maxsmc at max 18%, b at max
+  12%.
+- What it means: per-catchment KGE against NWM is not a sufficient quality signal; parameters from
+  starved or piled-up catchments are target artefacts, not soil properties, and would mislead
+  regionalization or a CONUS parameter map. [P] Flag them (surface depth vs basin median from
+  `qc_components.py`, cheap) and exclude them from parameter transfer, or calibrate the surface part
+  on clusters (option a).
