@@ -105,8 +105,8 @@ runoff over its 250 m grid onto larger channels, so per-catchment surface target
 So NWM's buckets and channels receive k2 of the runoff its own land model makes: about 95% over CONUS,
 93% in the northern tier, ~100% near 30N. Across 45 test basins the bucket inflow matches the land
 grid's runoff once divided by k2 (33 of 45 within 2%), and the loss explains most of NWM's per-basin
-water-budget gap. Correcting our targets for it brings calibrated outlet volume from 0.96 to 0.99 of
-USGS without changing the fit.\]
+water-budget gap. Correcting our targets for it brings calibrated outlet volume from 0.92 to 0.96 of
+USGS (closer in 30 of 44 basins) without changing the fit.\]
 
 Each catchment is classified from the NWM's own water balance and snow. Where snow matters, NOM snow is
 calibrated against NWM SWE. The original approach was to use a Morris screening to determine which of
