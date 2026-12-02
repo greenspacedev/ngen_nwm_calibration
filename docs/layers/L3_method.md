@@ -18,7 +18,7 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 |---|---|---|---|---|
 | Q3.1 | Optimizer: DDS vs NSGA-II vs PA-DDS | done | DDS kept (D3.4); budget work continues under Q3.5 / D3.3 | X3.14, F3.14, F3.15, D3.4 |
 | Q3.2 | Pipeline-structure variants 0–2 | done | v0–v2 scored (F3.18, F3.19): keep stage 1 and its gate | X3.15, F3.18, F3.19 |
-| Q3.3 | Structure variants 3–4 (Noah vs flow with CFE coupled; joint search) | open | needs a runner | X3.15 |
+| Q3.3 | Structure variants 3–4 (Noah vs flow with CFE coupled; joint search) | running | runner on branch `structure-runner` (scripts/experiments/X3.15/); 12 stage-1 B-dev basins, seeds 1–2, on the Mac | X3.15 |
 | Q3.4 | Parameter set: all 13 CFE params, no Morris screening | decide | adopt as default (D3.2) | F3.4, F3.5, F3.6, D3.2 |
 | Q3.5 | Search budget (500 × 3 vs 2000 × 3 vs 10,000) | decide | now the main method lever (D3.4): decide after VM timing with the kernel (D3.3) | F3.2, F3.6, F3.14, D3.3, D3.4 |
 | Q3.6 | Pegged parameters / range widths | open | partly a DDS artifact (F3.10); test ranges only after the optimizer is chosen | F3.8, F3.10 |
@@ -68,7 +68,7 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | X3.12 | Pegged parameters by basin and class | done | 2026-12-01 | F3.8 |
 | X3.13 | Stage 1 (snow) speed: Noah-only, f64 output | done | 2026-11-30 | F5.7 |
 | X3.14 | Optimizer bake-off: DDS vs NSGA-II (pop 20/50/100) vs PA-DDS at 1,503 and 10,000 evaluations, 45 basins | done | 2026-12-02 | F3.9, F3.10, F3.11, F3.14, F3.15, F3.16; `results/optimizers/summary.md` (PR #11) |
-| X3.15 | Pipeline-structure variants 0–4 on B-dev (plan below) | done | 2026-12-02 | v0–v2: F3.18, F3.19; v3–v4 not built (Q3.3) |
+| X3.15 | Pipeline-structure variants 0–4 on B-dev (plan below) | running | 2026-12-02 | v0–v2 done: F3.18, F3.19. v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code |
 
 ## Decisions
 

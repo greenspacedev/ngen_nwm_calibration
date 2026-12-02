@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 16:34",
+ "built": "2026-12-02 16:36",
  "branch": "methodology",
- "commit": "0ff81cb + uncommitted docs",
+ "commit": "3a86a07 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
@@ -1379,17 +1379,15 @@
     {
      "id": "Q3.3",
      "thread": "Structure variants 3–4 (Noah vs flow with CFE coupled; joint search)",
-     "status": "open",
-     "next_step": "needs a runner",
+     "status": "running",
+     "next_step": "runner on branch `structure-runner` (scripts/experiments/X3.15/); 12 stage-1 B-dev basins, seeds 1–2, on the Mac",
      "links": "X3.15",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "X3.15"
      ],
-     "backrefs": [
-      "X3.15"
-     ]
+     "backrefs": []
     },
     {
      "id": "Q3.4",
@@ -1982,15 +1980,14 @@
     {
      "id": "X3.15",
      "experiment": "Pipeline-structure variants 0–4 on B-dev (plan below)",
-     "status": "done",
+     "status": "running",
      "date": "2026-12-02",
-     "result": "v0–v2: F3.18, F3.19; v3–v4 not built (Q3.3)",
+     "result": "v0–v2 done: F3.18, F3.19. v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code",
      "layer": 3,
      "kind": "experiments",
      "refs": [
       "F3.18",
-      "F3.19",
-      "Q3.3"
+      "F3.19"
      ],
      "backrefs": [
       "Q3.2",
