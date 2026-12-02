@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calibration hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a live research dashboard, dense and calm, read many times a day
+   IDEA a well-kept terminal session: Will's muted 16-colour palette on near-black, IDs in mono
+   PICTURE the layer stack, every open thread as a coloured chip; click one to see its evidence
+   COLOUR fixed dark (terminal mood): red = needs a decision, blue = running, yellow = built, green = done, magenta = planned
+   TYPE IBM Plex Sans for text, IBM Plex Mono for IDs and figures
+   LAYOUT status line, stack + detail panel, then decisions, in-motion work, registry, roadmap, method */
+:root{color-scheme:dark;--bg:#161615;--panel:#1e1e1c;--panel2:#252522;--line:#36352f;--ink:#e8e4d8;--mute:#bdb8ab;--dim:#8f8b80;--red:#b0605a;--red2:#8c4a42;--grn:#7aa07a;--yel:#b8a670;--blu:#7a98aa;--mag:#a87896;--cya:#8fb0a0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em;line-height:1.15;margin:0}
+h1{font-size:clamp(28px,4vw,40px)}
+h2{font-size:clamp(20px,2.4vw,25px);margin-bottom:10px}
+h3{font-size:16px;margin:16px 0 6px}
+a{color:var(--cya)}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9em}
+code{background:var(--panel2);padding:0 4px;border-radius:3px;overflow-wrap:anywhere}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1300px;margin:0 auto}
+.top{border-bottom:1px solid var(--line);background:var(--panel)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between}
+.stat{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--mute)}
+.stat b{font:600 22px "IBM Plex Mono",monospace;display:block;line-height:1.1}
+.stat .r b{color:var(--red)}.stat .u b{color:var(--blu)}.stat .y b{color:var(--yel)}
+.meta{font-size:13.5px;color:var(--dim);margin-top:6px}
+nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;padding:10px max(4vw,16px);border-bottom:1px solid var(--line)}
+nav a{text-decoration:none;color:var(--mute)}nav a:hover{color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--mute);margin:0 0 12px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:12px;height:12px;border-radius:2px;display:inline-block}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column-reverse;gap:7px}
+.layer{display:grid;grid-template-columns:40px minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.layer.on{border-color:var(--cya)}
+.num{background:var(--panel2);color:var(--cya);font:600 20px "IBM Plex Mono",monospace;display:flex;align-items:center;justify-content:center;border:0;cursor:pointer;min-height:44px}
+.lb{padding:9px 12px 11px}
+.lh{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.lh button{background:none;border:0;padding:0;color:var(--ink);font:600 16.5px "IBM Plex Sans",sans-serif;cursor:pointer}
+.lh i{font-style:normal;color:var(--mute);font-size:14px}
+.done{font-size:13px;color:var(--dim);margin:1px 0 7px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font:13px/1.3 "IBM Plex Sans",sans-serif;padding:5px 8px;border-radius:3px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;text-align:left;min-height:32px}
+.chip .mono{font-size:11.5px;opacity:.75;margin-right:5px}
+.chip:focus-visible,.num:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--cya);outline-offset:2px}
+.s-decide,.s-pending{background:var(--red2);border-color:var(--red);color:#f5e9e4}
+.s-running{background:#334a58;border-color:var(--blu)}
+.s-built,.s-queued{border-color:var(--yel);color:var(--yel)}
+.s-done,.s-made{border-color:var(--grn);color:var(--grn)}
+.s-open{border-style:dashed;color:var(--mute)}
+.s-planned{border-style:dashed;border-color:var(--mag);color:var(--mag)}
+.chip.sel{box-shadow:0 0 0 2px var(--cya)}
+.side{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:12px 14px}
+.evalc .chips{flex-direction:column}
+.detail h3{margin-top:0;font-size:17px}
+.detail dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:8px 0;font-size:14px}
+.detail dt{color:var(--dim)}
+.rel{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.rel button{display:flex;gap:8px;text-align:left;background:var(--panel2);border:1px solid var(--line);border-left-width:3px;border-radius:3px;color:var(--ink);padding:6px 8px;font:13.5px/1.4 "IBM Plex Sans",sans-serif;cursor:pointer;min-height:36px}
+.rel .mono{color:var(--cya);flex:none}
+.pill{font:600 11.5px "IBM Plex Mono",monospace;padding:1px 6px;border-radius:3px;border:1px solid;white-space:nowrap}
+.k-decide,.k-pending{color:var(--red);border-color:var(--red)}.k-running{color:var(--blu);border-color:var(--blu)}.k-built,.k-queued{color:var(--yel);border-color:var(--yel)}.k-done,.k-made,.k-current{color:var(--grn);border-color:var(--grn)}.k-open{color:var(--mute);border-color:var(--line)}.k-planned{color:var(--mag);border-color:var(--mag)}.k-superseded{color:var(--dim);border-color:var(--line)}
+.bl-1{border-left-color:var(--red)!important}.bl-2{border-left-color:var(--yel)!important}.bl-3{border-left-color:var(--blu)!important}.bl-4{border-left-color:var(--mag)!important}.bl-5{border-left-color:var(--cya)!important}.bl-0{border-left-color:var(--grn)!important}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}
+.list{display:flex;flex-direction:column;gap:5px}
+.zone{background:var(--panel)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tab,.lf{font:600 14px "IBM Plex Sans",sans-serif;background:var(--panel2);color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 12px;min-height:38px;cursor:pointer}
+.tab[aria-pressed=true],.lf[aria-pressed=true]{color:var(--bg);background:var(--cya);border-color:var(--cya)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+input[type=search]{font:16px "IBM Plex Sans",sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:40px;width:min(100%,280px)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1px solid var(--mute);padding:6px 10px 6px 0}
+td{border-bottom:1px solid var(--line);padding:7px 10px 7px 0;vertical-align:top}
+td.id{white-space:nowrap}
+td.id button{background:none;border:0;color:var(--cya);font:600 13px "IBM Plex Mono",monospace;cursor:pointer;padding:4px 0}
+.gates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+.gate{background:var(--panel2);border-top:3px solid var(--line);padding:9px 11px;font-size:13.5px;line-height:1.4}
+.gate b{display:block;font-size:15px;margin-bottom:3px}
+.gate.running{border-top-color:var(--blu)}.gate.done{border-top-color:var(--grn)}
+pre{background:var(--bg);border:1px solid var(--line);padding:12px;border-radius:4px;font:13px/1.45 "IBM Plex Mono",monospace;overflow-x:auto;margin:6px 0}
+.copy{font:600 14px "IBM Plex Sans",sans-serif;min-height:40px;padding:0 14px;border-radius:4px;border:1px solid var(--cya);background:transparent;color:var(--cya);cursor:pointer}
+.note{font-size:13.5px;color:var(--dim)}
+.empty{color:var(--dim);font-size:14px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.side{position:static}.evalc .chips{flex-direction:row}}
+@media(max-width:600px){table{font-size:13px}.stack-t thead{display:none}.stack-t tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack-t td{border:0;padding:1px 0}.stack-t td::before{content:attr(data-l);display:block;font-size:12px;color:var(--dim)}.layer{grid-template-columns:32px minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.detail{transition:border-color .3s}.detail.flash{border-color:var(--cya)}}
+</style>
+</head>
+<body>
+<header class="top band">
+<div class="wrap">
+<div>
+<h1>NextGen → NWM calibration hub</h1>
+<p class="meta" id="meta">Loading hub data…</p>
+</div>
+<div class="stat" id="stat"></div>
+</div>
+</header>
+<nav aria-label="Sections"><a href="#layers">Layers</a><a href="#decisions">Decisions waiting</a><a href="#motion">In motion</a><a href="#registry">Registry</a><a href="#roadmap">Roadmap</a><a href="#method">How we work</a></nav>
+
+<section class="band" id="layers">
+<div class="wrap">
+<div class="legend"><span><i class="sw" style="background:var(--red2);border:1px solid var(--red)"></i>Needs a decision</span><span><i class="sw" style="background:#334a58;border:1px solid var(--blu)"></i>Running</span><span><i class="sw" style="border:1.5px solid var(--yel)"></i>Built, not adopted</span><span><i class="sw" style="border:1.5px dashed var(--mute)"></i>Open</span><span><i class="sw" style="border:1.5px solid var(--grn)"></i>Done</span><span>Click a thread to see its evidence; click a layer number to filter everything below.</span></div>
+<div class="grid">
+<div>
+<div class="stack" id="stack"></div>
+<p class="note">Read bottom to top: each layer assumes the ones below it are settled.</p>
+</div>
+<div class="side">
+<div class="card detail" id="detail" aria-live="polite"><p class="empty">Select a thread, finding, experiment or decision.</p></div>
+<div class="card evalc" id="evalc"></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band zone" id="decisions">
+<div class="wrap">
+<h2 id="dec-h">Decisions waiting</h2>
+<div class="two" id="dec"></div>
+</div>
+</section>
+
+<section class="band" id="motion">
+<div class="wrap">
+<h2>In motion</h2>
+<div class="two"><div><h3>Experiments running, queued or planned</h3><div class="list" id="exp-live"></div></div><div><h3>Threads in progress</h3><div class="list" id="thr-live"></div></div></div>
+</div>
+</section>
+
+<section class="band zone" id="registry">
+<div class="wrap">
+<h2>Registry</h2>
+<div class="tabs" role="group" aria-label="Kind"><button class="tab" data-k="findings" aria-pressed="true">Findings</button><button class="tab" data-k="experiments" aria-pressed="false">Experiments</button><button class="tab" data-k="decisions" aria-pressed="false">Decisions</button><button class="tab" data-k="threads" aria-pressed="false">Threads</button></div>
+<div class="tools"><div class="tabs" role="group" aria-label="Layer" id="lfs" style="margin:0"></div><input type="search" id="q" placeholder="Search text or ID" aria-label="Search"></div>
+<div class="scroll"><table class="stack-t" id="reg"></table></div>
+</div>
+</section>
+
+<section class="band" id="roadmap">
+<div class="wrap">
+<h2>Roadmap</h2>
+<div class="gates" id="gates"></div>
+<h3 id="week-h">This week</h3>
+<div class="scroll"><table class="stack-t" id="week"></table></div>
+<h3>Merge order</h3>
+<p id="merge" class="note"></p>
+</div>
+</section>
+
+<section class="band zone" id="method">
+<div class="wrap">
+<h2>How we work</h2>
+<div class="two">
+<div>
+<h3>Every number carries five versioned inputs</h3>
+<p><b>T</b> target (T1 now; T2 after the L1 decisions) · <b>M</b> method (M1 sweep default; M2 all 13 params, 3 × 500) · <b>C</b> commit · <b>B</b> benchmark set (B-dev 24, B-confirm 20, B-region VPU 06/09, B-gap, locked VPU) · <b>P</b> period (calibrate WY2018–19, hold out WY2020–21). Tag: <code>[T1 · M2 · B-dev]</code>.</p>
+<h3>Where skill is lost</h3>
+<p>Per trusted catchment: a <b>ceiling</b> run (generous search) gives the structure gap (layer 2). Ceiling minus the production fit is the search gap (layer 3); calibration minus held-out is the transfer gap. Summed by class, the gaps say where work can pay off (X2.8, gate G2).</p>
+<h3>Statistics</h3>
+<p>Paired per catchment → basin median → median across basins; basin-block bootstrap 90% CI. Anything below the seed noise (basin median about ±0.02) counts as no difference. Choose on B-dev, report on B-confirm. Always show the denominators.</p>
+</div>
+<div>
+<h3>Experiment card</h3>
+<pre id="card">X-nn  &lt;short name&gt;
+Layer:      1 target | 2 model | 3 method | 4 coverage | 5 scale | 0 eval
+Question:   one sentence
+Hypothesis: what we think and why (cite F-ids)
+Prediction: written before running, with direction and size
+Design:     changed factor; fixed T / M / C; set B-dev; seeds &gt;= 2
+Metric:     primary + scorecard; paired per catchment
+Decide:     adopt if ... ; drop if ... ; else ...
+Cost:       machine, core-hours, disk; timebox
+Result:     results/&lt;name&gt;/summary.md -&gt; F-ids
+Decision:   D-id (or none)</pre>
+<p><button class="copy" id="copybtn" type="button">Copy card template</button> <span id="copymsg" class="note" aria-live="polite"></span></p>
+<p class="note">Source of truth: the layer docs in the repo. The page is rebuilt with <code>python3 scripts/hub/build_hub.py</code>. <a id="mlink" href="#">Full methodology</a>.</p>
+</div>
+</div>
+</div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let D=null,REPO="",items={},sel=null,kind="findings",lay=null,q="";
+const LN={0:"Evaluation",1:"Target",2:"Model",3:"Method",4:"Coverage",5:"Scale"};
+const md=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/PR #(\d+)/g,(m,n)=>`<a href="${REPO}/pull/${n}">PR #${n}</a>`);
+const title=r=>r.thread||r.finding||r.experiment||r.decision||"";
+const st=r=>r.kind==="findings"?(r.status||"current"):(r.status||"");
+const hid=id=>id.replace(".","-");
+function chip(r){return `<button class="chip s-${esc(st(r))}${sel===r.id?" sel":""}" data-id="${esc(r.id)}"><span class="mono">${esc(r.id)}</span>${md(r.thread)}</button>`}
+function relBtn(id){const r=items[id];if(!r)return"";return `<button class="bl-${r.layer}" data-id="${esc(id)}"><span class="mono">${esc(id)}</span><span>${md(title(r))}</span><span class="pill k-${esc(st(r))}">${esc(st(r))}</span></button>`}
+function stack(){
+ const L=D.layers.filter(l=>l.layer>0).sort((a,b)=>a.layer-b.layer);
+ $("stack").innerHTML=L.map(l=>`<div class="layer${lay===l.layer?" on":""}"><button class="num" data-layer="${l.layer}" aria-label="Filter to layer ${l.layer}">${l.layer}</button><div class="lb"><div class="lh"><button data-layer="${l.layer}">${esc(l.name)}</button><i>${esc(l.question)}</i></div><div class="done">Done when: ${esc(l.done_when)} <a href="${esc(l.doc)}">doc</a></div><div class="chips">${l.threads.map(chip).join("")}</div></div></div>`).join("");
+ const e=D.layers.find(l=>l.layer===0);
+ $("evalc").innerHTML=e?`<div class="lh"><button data-layer="0">${esc(e.name)}</button></div><div class="done">${esc(e.question)} <a href="${esc(e.doc)}">doc</a></div><div class="chips">${e.threads.map(chip).join("")}</div>`:"";
+}
+function detail(){
+ const r=items[sel],box=$("detail");
+ if(!r){box.innerHTML='<p class="empty">Select a thread, finding, experiment or decision.</p>';return}
+ const skip=new Set(["id","kind","layer","refs","backrefs","links",r.kind.slice(0,-1)]);
+ const rows=Object.entries(r).filter(([k,v])=>!skip.has(k)&&typeof v==="string"&&v);
+ const rel=[...new Set([...r.refs,...r.backrefs])].filter(x=>items[x]);
+ const L=D.layers.find(l=>l.layer===r.layer);
+ box.innerHTML=`<h3><span class="mono" style="color:var(--cya)">${esc(r.id)}</span> ${md(title(r))}</h3><div class="note">Layer ${r.layer} · ${esc(L?L.name:"")} · <a href="${esc(L?L.doc:"#")}">open doc</a></div><dl>${rows.map(([k,v])=>`<dt>${esc(k.replace(/_/g," "))}</dt><dd style="margin:0">${k==="status"?`<span class="pill k-${esc(v)}">${esc(v)}</span>`:md(v)}</dd>`).join("")}</dl>${rel.length?`<div class="note">Linked</div><div class="rel">${rel.map(relBtn).join("")}</div>`:""}`;
+ box.classList.add("flash");setTimeout(()=>box.classList.remove("flash"),400);
+}
+function lists(){
+ const all=Object.values(items);
+ const pend=all.filter(r=>r.kind==="decisions"&&r.status==="pending"&&(lay===null||r.layer===lay));
+ $("dec-h").textContent=`Decisions waiting (${pend.length})`;
+ const fri=pend.filter(r=>/friday/i.test(r.who||"")),rest=pend.filter(r=>!/friday/i.test(r.who||""));
+ const blk=(h,a)=>`<div><h3>${h}</h3><div class="rel">${a.length?a.map(r=>relBtn(r.id).replace("</button>",`<span class="note">${esc(r.who||"")}</span></button>`)).join(""):'<p class="empty">None.</p>'}</div></div>`;
+ $("dec").innerHTML=blk("For Friday's lab review",fri)+blk("For Will / the team",rest);
+ const live=all.filter(r=>r.kind==="experiments"&&["running","queued","planned"].includes(r.status)&&(lay===null||r.layer===lay)).sort((a,b)=>["running","queued","planned"].indexOf(a.status)-["running","queued","planned"].indexOf(b.status));
+ $("exp-live").innerHTML=live.length?`<div class="rel">${live.map(r=>relBtn(r.id)).join("")}</div>`:'<p class="empty">None.</p>';
+ const tl=all.filter(r=>r.kind==="threads"&&["running","built"].includes(r.status)&&(lay===null||r.layer===lay));
+ $("thr-live").innerHTML=tl.length?`<div class="rel">${tl.map(r=>relBtn(r.id)).join("")}</div>`:'<p class="empty">None.</p>';
+}
+const COLS={findings:[["finding","Finding"],["label","Label"],["tags","Tags"],["evidence","Evidence"]],experiments:[["experiment","Experiment"],["status","Status"],["date","Date"],["result","Result"]],decisions:[["decision","Decision"],["status","Status"],["who","Who"],["date","Date"]],threads:[["thread","Thread"],["status","Status"],["next_step","Next step"]]};
+function reg(){
+ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===kind));
+ $("lfs").innerHTML=[["all","All"],...[1,2,3,4,5,0].map(n=>[n,`${n} ${LN[n]}`])].map(([v,t])=>`<button class="lf" data-lf="${v}" aria-pressed="${(lay===null&&v==="all")||lay===v}">${t}</button>`).join("");
+ const ql=q.toLowerCase();
+ const rows=Object.values(items).filter(r=>r.kind===kind&&(lay===null||r.layer===lay)&&(!ql||JSON.stringify(r).toLowerCase().includes(ql)));
+ const C=COLS[kind];
+ $("reg").innerHTML=`<thead><tr><th>ID</th>${C.map(c=>`<th>${c[1]}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr><td class="id" data-l="ID"><button data-id="${esc(r.id)}">${esc(r.id)}</button></td>${C.map(([k,h])=>`<td data-l="${h}">${k==="status"?`<span class="pill k-${esc(r[k])}">${esc(r[k])}</span>`:md(r[k])}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${C.length+1}" class="empty">Nothing matches.</td></tr>`}</tbody>`;
+}
+function roadmap(){
+ const R=D.roadmap;
+ $("gates").innerHTML=R.gates.map(g=>`<div class="gate ${esc(g.status)}"><b><span class="mono">${esc(g.id)}</span> ${esc(g.gate)}</b><span class="pill k-${esc(g.status)}">${esc(g.status)}</span><div style="margin-top:5px">${md(g.what_it_takes)}</div>${g.blocked_by?`<div class="note" style="margin-top:4px">Blocked by: ${md(g.blocked_by)}</div>`:""}</div>`).join("");
+ $("week-h").textContent=R.week_title||"This week";
+ $("week").innerHTML=`<thead><tr><th>Day</th><th>Work</th><th>IDs</th></tr></thead><tbody>${R.week.map(w=>`<tr><td data-l="Day" style="white-space:nowrap">${esc(w.day)}</td><td data-l="Work">${md(w.work)}</td><td data-l="IDs" class="mono">${esc(w.ids)}</td></tr>`).join("")}</tbody>`;
+ $("merge").innerHTML=md(R.merge_order);
+}
+function header(){
+ const all=Object.values(items);
+ const n=f=>all.filter(f).length;
+ $("stat").innerHTML=`<span class="r"><b>${n(r=>r.kind==="decisions"&&r.status==="pending")}</b>decisions waiting</span><span class="u"><b>${n(r=>(r.kind==="experiments"||r.kind==="threads")&&r.status==="running")}</b>running</span><span class="y"><b>${n(r=>r.kind==="experiments"&&["queued","planned"].includes(r.status))}</b>queued / planned</span><span><b>${n(r=>r.kind==="findings"&&r.status!=="superseded")}</b>current findings</span>`;
+ $("meta").innerHTML=`Updated ${esc(D.built)} · <span class="mono">${esc(D.branch)} @ ${esc(D.commit)}</span> · <a href="${esc(D.methodology)}">methodology</a> · <a href="${esc(D.roadmap_doc)}">roadmap</a> · <a href="${esc(D.repo)}">repo</a>`;
+ $("mlink").href=D.methodology;
+}
+function render(){stack();detail();lists();reg()}
+function pick(id){if(!items[id])return;sel=id;try{history.replaceState(null,"","#"+hid(id))}catch(e){}render();if(window.innerWidth<900)$("detail").scrollIntoView({behavior:"smooth",block:"start"})}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-id],[data-layer],[data-lf],.tab");if(!b)return;
+ if(b.dataset.id){pick(b.dataset.id);return}
+ if(b.dataset.layer!==undefined){const v=+b.dataset.layer;lay=lay===v?null:v;render();return}
+ if(b.dataset.lf!==undefined){lay=b.dataset.lf==="all"?null:+b.dataset.lf;render();return}
+ if(b.classList.contains("tab")){kind=b.dataset.k;reg()}
+});
+$("q").addEventListener("input",e=>{q=e.target.value;reg()});
+$("copybtn").addEventListener("click",()=>{navigator.clipboard.writeText($("card").textContent).then(()=>{$("copymsg").textContent="Copied."},()=>{$("copymsg").textContent="Copy was blocked; select the text instead."})});
+fetch("data.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{
+ D=d;REPO=d.repo;
+ for(const l of d.layers)for(const k of ["threads","findings","experiments","decisions"])for(const r of l[k])items[r.id]=r;
+ const h=location.hash.slice(1).replace("-",".");if(items[h])sel=h;
+ header();roadmap();render();
+}).catch(err=>{$("meta").textContent="Couldn't load data.json ("+err.message+").";});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1).replace("-",".");if(items[h]&&h!==sel){sel=h;render()}});
+}
+</script>
+</body>
+</html>

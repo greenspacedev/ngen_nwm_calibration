@@ -1,0 +1,2634 @@
+{
+ "built": "2026-12-02 14:23",
+ "branch": "methodology",
+ "commit": "d252eae + uncommitted docs",
+ "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
+ "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
+ "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
+ "layers": [
+  {
+   "layer": 0,
+   "name": "Evaluation and reporting",
+   "question": "How is every result scored and reported, the same way every time?",
+   "done_when": "One scorecard script that every run reports through; every number in a brief or paper cites a finding ID.",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L0_evaluation.md",
+   "threads": [
+    {
+     "id": "Q0.1",
+     "thread": "Scorecard script (one table for every run)",
+     "status": "open",
+     "next_step": "build from `evaluate` plus the basin-block bootstrap in `optimizer_compare.py`",
+     "links": "D0.2",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.2"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.2",
+     "thread": "Routed evaluation vs NWM streamflow (`evaluate --route`)",
+     "status": "open",
+     "next_step": "t-route on the VM; also decides routing scope (D0.5)",
+     "links": "F0.1, D0.5",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.5",
+      "F0.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.3",
+     "thread": "Low-flow metrics in the scorecard",
+     "status": "open",
+     "next_step": "log NSE + volume error (NSE on the low-flow subset alone is unusable)",
+     "links": "F0.3",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "F0.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.4",
+     "thread": "NOAA brief v2 (target QC sentences in brackets)",
+     "status": "running",
+     "next_step": "Will writes the text; `scripts/brief/brief.typ`",
+     "links": "F0.2, F1.8",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "F0.2",
+      "F1.8"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.5",
+     "thread": "USGS as secondary validation only",
+     "status": "done",
+     "next_step": "reviewer framing adopted",
+     "links": "D0.1",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.6",
+     "thread": "White paper",
+     "status": "open",
+     "next_step": "Will writes; findings cite IDs",
+     "links": "",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.7",
+     "thread": "Fixed benchmark sets (B-dev, B-confirm, B-region, B-gap, locked VPU)",
+     "status": "decide",
+     "next_step": "choose the locked VPU and the B-gap basins (D0.3)",
+     "links": "D0.3",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.8",
+     "thread": "Lab review, Friday 2026-12-05",
+     "status": "running",
+     "next_step": "present by layer; six questions in the hub",
+     "links": "D0.4",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.4"
+     ],
+     "backrefs": []
+    }
+   ],
+   "findings": [
+    {
+     "id": "F0.1",
+     "finding": "Routed at Susie Ck, per-catchment calibrations beat NWM at the gauge only in the drought years and lose to NWM and climatology in WY2018–19. Only a lumped one-set-per-basin run beats NWM in its calibration years.",
+     "label": "E",
+     "tags": "T1 · Susie · run 6",
+     "evidence": "`results/basin_acceptance/summary.md`",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.2",
+      "X0.1"
+     ]
+    },
+    {
+     "id": "F0.2",
+     "finding": "Held-out USGS daily KGE over 44 basins: uncalibrated −0.05, calibrated 0.43, NWM 0.57. Calibration beats NWM in 12 and is within 0.05 in 20; arid and plains basins pull the median down.",
+     "label": "E",
+     "tags": "T1 · default method, 1 seed · sweep-44",
+     "evidence": "target_qc_findings §6 (k2test-nwm runs)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.4"
+     ]
+    },
+    {
+     "id": "F0.3",
+     "finding": "NSE vs NWM by flow regime: high flows fit (top-10% NSE 0.68–0.77 held-out daily, humid classes); low flows don't (log NSE 0.19 in rain basins, +15% volume).",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44",
+     "evidence": "`scripts/brief/nse_regimes.py` (PR #7)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.3",
+      "Q2.4",
+      "Q3.7",
+      "X0.3"
+     ]
+    },
+    {
+     "id": "F0.4",
+     "finding": "Hourly vs USGS, non-arid median: NWM 0.43, calibrated 0.50 (daily 0.67 / 0.68). The hourly gap is mostly routing lag (unrouted sums).",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44",
+     "evidence": "`scripts/brief/usgs_hourly.py`",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X0.2"
+     ]
+    },
+    {
+     "id": "F0.5",
+     "finding": "Seed noise floor: seed alone moves a basin median by up to ±0.02 and ~20% of catchments by > 0.05 bKGE each way.",
+     "label": "E",
+     "tags": "T1 · M1 · B-dev",
+     "evidence": "`docs/calibration_improvement_research.md`",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": []
+    },
+    {
+     "id": "F0.6",
+     "finding": "Quoting numbers from unfinished basin sets misleads: a 23-basin read gave calibrated 0.60 vs NWM 0.63 against USGS; all 44 basins give 0.43 vs 0.57.",
+     "label": "E",
+     "tags": "",
+     "evidence": "recap 2026-12-02 overnight",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": []
+    }
+   ],
+   "experiments": [
+    {
+     "id": "X0.1",
+     "experiment": "Run 6: basin-scale acceptance at Susie Ck (routed, scored at the gauge)",
+     "status": "done",
+     "date": "2026-11-28",
+     "result": "F0.1",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "F0.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X0.2",
+     "experiment": "Hourly USGS comparison, 44 basins",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "F0.4",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "F0.4"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X0.3",
+     "experiment": "NSE by flow regime (advisor)",
+     "status": "done",
+     "date": "2026-12-01",
+     "result": "F0.3",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "F0.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X0.4",
+     "experiment": "Re-baseline: M2 on B-dev, B-confirm, VPU 06, VPU 09 with T2 → the reference scorecard",
+     "status": "planned",
+     "date": "",
+     "result": "gate G1, needs T2",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "G1"
+     ],
+     "backrefs": []
+    }
+   ],
+   "decisions": [
+    {
+     "id": "D0.1",
+     "decision": "The target is NWM (\"as good as NWM\"); USGS is secondary validation only, never the motivation",
+     "status": "made",
+     "who": "reviewer via advisor; Will",
+     "date": "2026-12-01",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q0.5"
+     ]
+    },
+    {
+     "id": "D0.2",
+     "decision": "Primary metric: held-out hourly KGE vs the NWM target, median over QA-passing catchments, mean-flow benchmark (KGE −0.41) shown, not a 0.5 bar",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-11-30",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q0.1"
+     ]
+    },
+    {
+     "id": "D0.3",
+     "decision": "Benchmark sets, including a locked VPU and the B-gap basins",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q0.7"
+     ]
+    },
+    {
+     "id": "D0.4",
+     "decision": "Adopt the methodology (layers, versions, cards, docs)",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-02",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q0.8",
+      "Q5.5"
+     ]
+    },
+    {
+     "id": "D0.5",
+     "decision": "Routing in scope (channel params, outlet parity) or catchment inflow only (old open question 2)",
+     "status": "pending",
+     "who": "advisor (Friday Q5)",
+     "date": "",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q0.2"
+     ]
+    },
+    {
+     "id": "D0.6",
+     "decision": "Deliverable: parameters + provenance + confidence per catchment (Friday Q6)",
+     "status": "pending",
+     "who": "advisor",
+     "date": "",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    }
+   ]
+  },
+  {
+   "layer": 1,
+   "name": "Target",
+   "question": "What are we matching, and where can we trust it?",
+   "done_when": "A frozen target version (T2) and a per-catchment trust flag for all of CONUS.",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L1_target.md",
+   "threads": [
+    {
+     "id": "Q1.1",
+     "thread": "k² map-area correction of flow targets",
+     "status": "decide",
+     "next_step": "adopt or not (D1.3); PR #9's WIP flips the ngencal default to `k2`",
+     "links": "F1.8, X1.5, D1.3",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.3",
+      "F1.8",
+      "X1.5"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q1.2",
+     "thread": "Orphan NWM reaches (in no NextGen flowpath)",
+     "status": "decide",
+     "next_step": "absorb into the containing divide (D1.4); `--orphans` exists, experimental",
+     "links": "F1.5, F1.6, D1.4",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.4",
+      "F1.5",
+      "F1.6"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q1.3",
+     "thread": "Giant cross-border divides",
+     "status": "decide",
+     "next_step": "own class or exclude (D1.5)",
+     "links": "F1.5, D1.5",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.5",
+      "F1.5"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q1.4",
+     "thread": "Surface runoff piles onto larger channels",
+     "status": "decide",
+     "next_step": "clusters (a) vs area redistribution (b) vs fallback (c) (D1.6)",
+     "links": "F1.4, F1.12, X1.3, X1.7, D1.6",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.6",
+      "F1.12",
+      "F1.4",
+      "X1.3",
+      "X1.7"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q1.5",
+     "thread": "Lake reaches missing local inflow",
+     "status": "open",
+     "next_step": "test with Fulldom_hires (D1.7)",
+     "links": "F1.7, X1.6, D1.7",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.7",
+      "F1.7",
+      "X1.6"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q1.6",
+     "thread": "Per-catchment trust flag",
+     "status": "built",
+     "next_step": "combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column",
+     "links": "F1.3, F1.4, F4.1, D1.8",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.8",
+      "F1.3",
+      "F1.4",
+      "F4.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q1.7",
+     "thread": "Catchments with only some reaches missing (VPU 09)",
+     "status": "open",
+     "next_step": "count them; their targets are partial (low)",
+     "links": "X5.3",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "X5.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q1.8",
+     "thread": "Slivers and gauge-tag mismatches",
+     "status": "done",
+     "next_step": "`check_targets` flags slivers and runoff > P; gauge tags still checked by hand (Chehalis)",
+     "links": "F1.9",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "F1.9"
+     ],
+     "backrefs": []
+    }
+   ],
+   "findings": [
+    {
+     "id": "F1.1",
+     "finding": "`qSfcLatRunoff + qBucket` closes NWM's outlet balance within 1.3% at Provo; `q_lateral` is 16% short and zero on 8 reaches. qBucket is ~94% of inflow there.",
+     "label": "E",
+     "tags": "T1 · Provo",
+     "evidence": "`scripts/compare_nwm.py` (2026-11-23)",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X1.1"
+     ]
+    },
+    {
+     "id": "F1.2",
+     "finding": "`q_lateral` in the retro zarr is int32 at 0.1 m³/s (qSfc/qBucket at 1e-5): VPU 09 sum 0.77 of qSfc + qBucket, many exact zeros. Never use it.",
+     "label": "E",
+     "tags": "T1 · VPU 09",
+     "evidence": "target_qc_findings §7",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": []
+    },
+    {
+     "id": "F1.3",
+     "finding": "The ID crosswalk is sound. Area is within 0.5% of NHDPlus for 90% of catchments (CONUS 1.6% outside 0.8–1.25). 95% drain where NextGen says (69% exactly). The bucket part matches UGDRNOFF over the catchment (median 0.93, Greenbrier and VPU 09).",
+     "label": "E",
+     "tags": "T1 · CONUS, VPU 09, Greenbrier",
+     "evidence": "target_qc_findings §2–3; `results/target_qc/`",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.6",
+      "X1.4"
+     ]
+    },
+    {
+     "id": "F1.4",
+     "finding": "The per-catchment budget fails where surface runoff dominates (Greenbrier 52/58, VT 22/30): NWM routes overland flow on its 250 m grid. Surface depth tracks stream order (VPU 09: 2 mm/yr on 1st-order vs 51 on 4th-order reaches; 32% of reaches get ~0).",
+     "label": "E",
+     "tags": "T1 · six basins, VPU 09",
+     "evidence": "`results/target_budget/summary.md`; target_qc_findings §3",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "F2.3",
+      "Q1.4",
+      "Q1.6",
+      "Q2.5",
+      "X1.2"
+     ]
+    },
+    {
+     "id": "F1.5",
+     "finding": "131,588 orphan reaches (4.7%) carry ≥ 4,114 m³/s (VPU 04 2,192, VPU 17 1,569; 22% of VPU 09 inflow). 108 giant divides (> 1,000 km²) hold 6.4% of the hydrofabric's area, mostly cross-border.",
+     "label": "E",
+     "tags": "T1 · CONUS",
+     "evidence": "target_qc_findings §2, §8",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.2",
+      "Q1.3",
+      "X1.4"
+     ]
+    },
+    {
+     "id": "F1.6",
+     "finding": "Absorbing orphans into the divide that contains them gives the border divides 49–117 mm/yr (from ~0) and moves the VPU 09 25th-percentile accumulation ratio from 0.70 to 0.85.",
+     "label": "E",
+     "tags": "T1 · VPU 09",
+     "evidence": "target_qc_findings §4 (orphan_fix)",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.2",
+      "X1.4"
+     ]
+    },
+    {
+     "id": "F1.7",
+     "finding": "NWM lake outflow exceeds inflow by 61 m³/s in VPU 09 (not storage). Hypothesis: overland flow enters lake cells directly. 36% of VPU 06's near-zero catchments sit on lake reaches, vs 13% of the rest.",
+     "label": "H",
+     "tags": "T1 · VPU 06, VPU 09",
+     "evidence": "target_qc_findings §4",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.5"
+     ]
+    },
+    {
+     "id": "F1.8",
+     "finding": "WRF-Hydro counts each Lambert cell at its nominal area, so NWM channel inflow = k² × land runoff (CONUS 0.952; 33/45 basins within 2% of k²). Paired calibrations: outlet volume vs USGS 0.921 → 0.956, fit unchanged, Greenbrier ET tension unchanged.",
+     "label": "E",
+     "tags": "T1 vs T1+k² · sweep-45",
+     "evidence": "target_qc_findings §6; `results/target_qc/k2_calibration/pairs.json`",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.4",
+      "Q1.1",
+      "Q2.5",
+      "X1.5"
+     ]
+    },
+    {
+     "id": "F1.9",
+     "finding": "Sliver catchments mapped to a whole reach are uncalibratable (cat-2863832: 0.01 km², 2,560 mm/yr implied). `check_targets` flags slivers, runoff outside 1/3–3× the basin median, and runoff > P.",
+     "label": "E",
+     "tags": "T1 · Provo",
+     "evidence": "`scripts/fetch_nwm.py` (2026-11-23)",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.8"
+     ]
+    },
+    {
+     "id": "F1.10",
+     "finding": "VPU 09's low score is mostly real low-yield NWM hydrology: 1,416 of 1,936 low-flagged catchments have grid UGDRNOFF below 1/3 of the VPU median; only 50 lose water in the mapping.",
+     "label": "E",
+     "tags": "T1 · M2 · VPU 09",
+     "evidence": "target_qc_findings §3",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X1.4",
+      "X5.3"
+     ]
+    },
+    {
+     "id": "F1.11",
+     "finding": "Calibration absorbs bad surface targets by pushing soil params to bounds: 26% of values near a bound where surface inflow < 0.1× the basin median (16% at 0.5–2×). Those parameters are target artefacts.",
+     "label": "E",
+     "tags": "T1 · M1 · sweep-45",
+     "evidence": "target_qc_findings §9",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q4.4"
+     ]
+    },
+    {
+     "id": "F1.12",
+     "finding": "Option (b), budget-scaled targets, fixes ET but drifts from NWM per catchment (Greenbrier 0.47 → 0.11). Option (a), upstream clusters, fixes ET (1.30 → 1.03) and gives the best cluster-scale flow in budget-failing basins.",
+     "label": "E",
+     "tags": "T1 · 7 basins · run 3",
+     "evidence": "`results/target_options/summary.md`",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.4",
+      "X1.3"
+     ]
+    }
+   ],
+   "experiments": [
+    {
+     "id": "X1.1",
+     "experiment": "NWM target construction and outlet balance, Provo",
+     "status": "done",
+     "date": "2026-11-23",
+     "result": "F1.1",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X1.2",
+     "experiment": "Per-catchment target budget check, six basins",
+     "status": "done",
+     "date": "2026-11-25",
+     "result": "F1.4; `flag_budget` column",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.4"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X1.3",
+     "experiment": "Run 3: target options (b) budget-scaled vs (a) clusters, 7 basins × 3 seeds",
+     "status": "done",
+     "date": "2026-11-26",
+     "result": "F1.12",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.12"
+     ],
+     "backrefs": [
+      "Q1.4"
+     ]
+    },
+    {
+     "id": "X1.4",
+     "experiment": "Target QC: area, topology, orphans, bucket vs grid, accumulation (CONUS, VPU 09, Greenbrier, sweep)",
+     "status": "done",
+     "date": "2026-12-02",
+     "result": "F1.3, F1.5, F1.6, F1.10",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.10",
+      "F1.3",
+      "F1.5",
+      "F1.6"
+     ],
+     "backrefs": [
+      "Q5.6"
+     ]
+    },
+    {
+     "id": "X1.5",
+     "experiment": "k² paired calibrations, 45 basins (`k2test-{nwm,k2}-<gage>`)",
+     "status": "done",
+     "date": "2026-12-02",
+     "result": "F1.8",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.8"
+     ],
+     "backrefs": [
+      "Q1.1"
+     ]
+    },
+    {
+     "id": "X1.6",
+     "experiment": "Fulldom_hires test of the 250 m-grid and lake hypotheses",
+     "status": "planned",
+     "date": "",
+     "result": "needs D1.7",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "D1.7"
+     ],
+     "backrefs": [
+      "Q1.5"
+     ]
+    },
+    {
+     "id": "X1.7",
+     "experiment": "True grouped (cluster) calibration of the surface part",
+     "status": "planned",
+     "date": "",
+     "result": "needs D1.6",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "D1.6"
+     ],
+     "backrefs": [
+      "Q1.4"
+     ]
+    }
+   ],
+   "decisions": [
+    {
+     "id": "D1.1",
+     "decision": "Target uses `qSfcLatRunoff + qBucket`, never `q_lateral`",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-11-23",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    },
+    {
+     "id": "D1.2",
+     "decision": "Target per NextGen catchment = sum over the NWM catchments inside it (option C)",
+     "status": "made",
+     "who": "advisor",
+     "date": "2026-11-23",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    },
+    {
+     "id": "D1.3",
+     "decision": "Adopt the k² correction (land-consistent targets) or keep NWM flow as is. Same question as \"pure NWM vs NWM corrected for known artifacts\"",
+     "status": "pending",
+     "who": "Will + advisor (Friday Q1)",
+     "date": "",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q1.1"
+     ]
+    },
+    {
+     "id": "D1.4",
+     "decision": "Absorb orphan reaches into the containing divide",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q1.2"
+     ]
+    },
+    {
+     "id": "D1.5",
+     "decision": "Giant cross-border divides: own class, absorbed target, or exclude",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q1.3"
+     ]
+    },
+    {
+     "id": "D1.6",
+     "decision": "Surface part: (a) clusters, (b) area redistribution, (c) keep NWM + fallback. Working hypothesis: (a)",
+     "status": "pending",
+     "who": "advisor",
+     "date": "",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q1.4",
+      "X1.7"
+     ]
+    },
+    {
+     "id": "D1.7",
+     "decision": "Download Fulldom_hires (large) to test the 250 m / lake hypotheses",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q1.5",
+      "X1.6"
+     ]
+    },
+    {
+     "id": "D1.8",
+     "decision": "Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band gates \"target-unreliable\"",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q1.6"
+     ]
+    }
+   ]
+  },
+  {
+   "layer": 2,
+   "name": "Model capability",
+   "question": "Where can NGIAB's Noah-OWP + CFE reproduce a trusted target at all?",
+   "done_when": "A ceiling estimate per class, with every structural limit written up (and raised upstream where it is a model issue).",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L2_model.md",
+   "threads": [
+    {
+     "id": "Q2.1",
+     "thread": "Ceiling per class (skill-loss breakdown)",
+     "status": "open",
+     "next_step": "write the ceiling card; run on B-dev once T2 is frozen (gate G2)",
+     "links": "X2.8",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "G2",
+      "X2.8"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.2",
+     "thread": "Rain-fed low-yield: CFE runoff too linear",
+     "status": "open",
+     "next_step": "ceiling test; small SAC-SMA pilot if the structure gap dominates",
+     "links": "F2.5, F2.6, F2.8, X2.5, D2.2",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "D2.2",
+      "F2.5",
+      "F2.6",
+      "F2.8",
+      "X2.5"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.3",
+     "thread": "Snowmelt-arid: no bucket memory",
+     "status": "open",
+     "next_step": "ceiling test; all 13 params already rescue some (Jemez, Big Ck)",
+     "links": "F2.4, F3.12, X2.4, X2.6",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "F2.4",
+      "F3.12",
+      "X2.4",
+      "X2.6"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.4",
+     "thread": "Low flows (log NSE 0.19 in rain basins)",
+     "status": "open",
+     "next_step": "measure the low-flow structure gap in the ceiling run",
+     "links": "F0.3, F3.7",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "F0.3",
+      "F3.7"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.5",
+     "thread": "ET vs flow tension",
+     "status": "open",
+     "next_step": "mostly targets (F1.4) plus k² (F1.8); the residual is per catchment (F3.11)",
+     "links": "F2.3, F1.4, F3.11",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "F1.4",
+      "F1.8",
+      "F2.3",
+      "F3.11"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.6",
+     "thread": "PET mode as the production configuration",
+     "status": "decide",
+     "next_step": "team decision (D2.1)",
+     "links": "F2.1, D2.1",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "D2.1",
+      "F2.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.7",
+     "thread": "Snow timing: Vermont melts out ~10 days early after stage 1",
+     "status": "open",
+     "next_step": "forcing or Noah structure; low priority",
+     "links": "F2.2",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "F2.2"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.8",
+     "thread": "Alternative runoff structures (Xinanjiang, SAC-SMA)",
+     "status": "built",
+     "next_step": "Xinanjiang in Python CFE only (not the Rust kernel); scope is D2.2",
+     "links": "F2.4, X2.4, X2.6, D2.2",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "D2.2",
+      "F2.4",
+      "X2.4",
+      "X2.6"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.9",
+     "thread": "Known model quirks",
+     "status": "done",
+     "next_step": "documented; HVT ≥ HVB enforced; GW-init quirk replicated with a fix flag",
+     "links": "F2.7, D2.3",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "D2.3",
+      "F2.7"
+     ],
+     "backrefs": []
+    }
+   ],
+   "findings": [
+    {
+     "id": "F2.1",
+     "finding": "NGIAB runs Noah in PET mode (stomatal_resistance_option 4, evap_srfc_resistance_option 5). Six Noah params are exactly inert: MP, VCMX25, RSURF_EXP, DKSAT, REFKDT, SLOPE. CFE computes actual ET from Noah's PET.",
+     "label": "E",
+     "tags": "T1 · Provo",
+     "evidence": "`results/screen_gage-10154200_r8/` (2026-11-23)",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.6",
+      "X3.1"
+     ]
+    },
+    {
+     "id": "F2.2",
+     "finding": "Uncalibrated Noah SWE already matches NWM (peak within 8%; Provo KGE 0.92); Vermont melts out ~18 days early. Stage 1 raises VT SWE KGE 0.71 → 0.90, still ~10 days early.",
+     "label": "E",
+     "tags": "six basins",
+     "evidence": "`results/noah_swe/summary.md`, `results/two_stage/summary.md`",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.7",
+      "X2.1"
+     ]
+    },
+    {
+     "id": "F2.3",
+     "finding": "Total model ET runs ~25% high at Greenbrier: NWM's ET includes canopy evaporation and sublimation that Noah removes before CFE. Most of the ET-vs-flow trade-off is targets failing the budget (F1.4), not CFE structure.",
+     "label": "E",
+     "tags": "T1 · Greenbrier, six basins",
+     "evidence": "`results/two_stage/summary.md`, `results/target_budget/summary.md`",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [
+      "F1.4"
+     ],
+     "backrefs": [
+      "Q2.5",
+      "X2.2",
+      "X2.3"
+     ]
+    },
+    {
+     "id": "F2.4",
+     "finding": "Snowmelt-arid (Susie, Martin Ck): NWM's target is 63–91% qBucket, a smooth melt pulse; CFE-Schaake makes ~92% direct runoff in storm spikes. Xinanjiang removes the spikes but CFE's subsurface runs dry in drought.",
+     "label": "E",
+     "tags": "T1 · Susie, Martin, Cave Ck · run 7",
+     "evidence": "`results/arid_mechanism/summary.md`",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.3",
+      "Q2.8",
+      "X2.4"
+     ]
+    },
+    {
+     "id": "F2.5",
+     "finding": "Rain-fed arid: CFE's year-to-year runoff ratio is too flat. A per-water-year volume term (E1, w = 2) matches calibration-year volumes, but held-out years still miss. Only White Rock KS improved.",
+     "label": "E",
+     "tags": "T1 · arid dev basins",
+     "evidence": "branch `arid-wyvol` (archived); recap 2026-11-30",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.2",
+      "X2.5"
+     ]
+    },
+    {
+     "id": "F2.6",
+     "finding": "In arid basins CFE can't fit the driest year even when calibrated on it (median in-sample KGE −1.2); blind years drier than every calibration year are the worst case.",
+     "label": "E",
+     "tags": "T1 · 13 basins",
+     "evidence": "`docs/calibration_improvement_research.md` §A",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.2"
+     ]
+    },
+    {
+     "id": "F2.7",
+     "finding": "Model quirks: HVT < HVB grows perpetual snow (2 of 225 catchments); Noah TBOT is hard-coded to 263 K under OPT_TBOT=2; `set_value(\"max_gw_storage\")` doesn't rescale initial GW storage. Noah's BMI ACSNOM is melt per step.",
+     "label": "E",
+     "tags": "",
+     "evidence": "`results/noah_swe/summary.md`; recap 2026-11-23",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.9"
+     ]
+    },
+    {
+     "id": "F2.8",
+     "finding": "Held-out skill tracks wetness: held-out KGE vs log(NWM runoff ratio) r = 0.82 across the sweep, within classes too.",
+     "label": "E",
+     "tags": "T1 · M1 · sweep-36",
+     "evidence": "`improvement_2026-11-30/README.md`",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.2",
+      "X3.7"
+     ]
+    },
+    {
+     "id": "F2.9",
+     "finding": "Susie Ck (arid) fails the standard approach: held-out catchment KGE −0.36. Neither a 10-yr record (−1.49) nor any objective tried gives positive held-out KGE.",
+     "label": "E",
+     "tags": "T1 · Susie",
+     "evidence": "`results/basins/10321590.json`, `results/arid_objectives/`, `results/long_record/`",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X2.7",
+      "X3.5"
+     ]
+    }
+   ],
+   "experiments": [
+    {
+     "id": "X2.1",
+     "experiment": "Noah SWE baseline vs NWM, six basins",
+     "status": "done",
+     "date": "2026-11-24",
+     "result": "F2.2",
+     "layer": 2,
+     "kind": "experiments",
+     "refs": [
+      "F2.2"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X2.2",
+     "experiment": "Stage 2c: PET multiplier on Greenbrier (held-out 0.577 → 0.628, ET unchanged)",
+     "status": "done",
+     "date": "2026-11-24",
+     "result": "F2.3",
+     "layer": 2,
+     "kind": "experiments",
+     "refs": [
+      "F2.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X2.3",
+     "experiment": "Stage 2d: total-ET objective on Greenbrier (ET 1.32 → 1.23, flow 0.628 → 0.572)",
+     "status": "done",
+     "date": "2026-11-25",
+     "result": "F2.3",
+     "layer": 2,
+     "kind": "experiments",
+     "refs": [
+      "F2.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X2.4",
+     "experiment": "Run 7: arid mechanism, Xinanjiang pilot, component objective, calibration windows",
+     "status": "done",
+     "date": "2026-11-28",
+     "result": "F2.4",
+     "layer": 2,
+     "kind": "experiments",
+     "refs": [
+      "F2.4"
+     ],
+     "backrefs": [
+      "Q2.3",
+      "Q2.8"
+     ]
+    },
+    {
+     "id": "X2.5",
+     "experiment": "E1: per-water-year volume term in the kernel",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "F2.5",
+     "layer": 2,
+     "kind": "experiments",
+     "refs": [
+      "F2.5"
+     ],
+     "backrefs": [
+      "Q2.2"
+     ]
+    },
+    {
+     "id": "X2.6",
+     "experiment": "E2: Xinanjiang on the Mac (arid dev basins)",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "no fix (improvement research route 11)",
+     "layer": 2,
+     "kind": "experiments",
+     "refs": [],
+     "backrefs": [
+      "Q2.3",
+      "Q2.8"
+     ]
+    },
+    {
+     "id": "X2.7",
+     "experiment": "Susie Ck arid test basin",
+     "status": "done",
+     "date": "2026-11-25",
+     "result": "F2.9",
+     "layer": 2,
+     "kind": "experiments",
+     "refs": [
+      "F2.9"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X2.8",
+     "experiment": "Ceiling study: all 13 params, wide ranges, ~2000 × 5 seeds on B-dev; structure / search / transfer gaps by class",
+     "status": "planned",
+     "date": "",
+     "result": "gate G2",
+     "layer": 2,
+     "kind": "experiments",
+     "refs": [
+      "G2"
+     ],
+     "backrefs": [
+      "Q2.1"
+     ]
+    }
+   ],
+   "decisions": [
+    {
+     "id": "D2.1",
+     "decision": "Production runs Noah in PET mode (NGIAB default), or with options closer to NWM's Noah-MP",
+     "status": "pending",
+     "who": "team",
+     "date": "",
+     "layer": 2,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q2.6"
+     ]
+    },
+    {
+     "id": "D2.2",
+     "decision": "Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM",
+     "status": "pending",
+     "who": "advisor (Friday Q2)",
+     "date": "",
+     "layer": 2,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q2.2",
+      "Q2.8"
+     ]
+    },
+    {
+     "id": "D2.3",
+     "decision": "Constrain HVT ≥ HVB in stage 1 (`above_table = \"HVB\"`)",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-11-24",
+     "layer": 2,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q2.9"
+     ]
+    },
+    {
+     "id": "D2.4",
+     "decision": "Arid strategy (old open question 8): document the limit, change structure, or fallback/regionalize",
+     "status": "pending",
+     "who": "advisor",
+     "date": "",
+     "layer": 2,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    }
+   ]
+  },
+  {
+   "layer": 3,
+   "name": "Method",
+   "question": "Which calibration recipe gets closest to the ceiling at CONUS cost?",
+   "done_when": "A frozen method version (M3) that passes B-confirm.",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L3_method.md",
+   "threads": [
+    {
+     "id": "Q3.1",
+     "thread": "Optimizer: DDS vs NSGA-II vs PA-DDS",
+     "status": "running",
+     "next_step": "10,000-evaluation results ~15:30 on 12-02 (PR #11)",
+     "links": "X3.14, F3.9, F3.10, F3.11, D3.4",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D3.4",
+      "F3.10",
+      "F3.11",
+      "F3.9",
+      "X3.14"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.2",
+     "thread": "Pipeline-structure variants 0–2",
+     "status": "running",
+     "next_step": "queued on the Mac after the optimizer queue",
+     "links": "X3.15",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "X3.15"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.3",
+     "thread": "Structure variants 3–4 (Noah vs flow with CFE coupled; joint search)",
+     "status": "open",
+     "next_step": "needs a runner",
+     "links": "X3.15",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "X3.15"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.4",
+     "thread": "Parameter set: all 13 CFE params, no Morris screening",
+     "status": "decide",
+     "next_step": "adopt as default (D3.2)",
+     "links": "F3.4, F3.5, F3.6, D3.2",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D3.2",
+      "F3.4",
+      "F3.5",
+      "F3.6"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.5",
+     "thread": "Search budget (500 × 3 vs 2000 × 3)",
+     "status": "decide",
+     "next_step": "after VM timing with the kernel (D3.3)",
+     "links": "F3.2, F3.6, D3.3",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D3.3",
+      "F3.2",
+      "F3.6"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.6",
+     "thread": "Pegged parameters / range widths",
+     "status": "open",
+     "next_step": "partly a DDS artifact (F3.10); test ranges only after the optimizer is chosen",
+     "links": "F3.8, F3.10",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "F3.10",
+      "F3.8"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.7",
+     "thread": "Objective: low-flow term",
+     "status": "open",
+     "next_step": "sqrt/log blends within noise (F3.7); revisit only if the ceiling run shows a low-flow transfer gap",
+     "links": "F3.7, F0.3",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "F0.3",
+      "F3.7"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.8",
+     "thread": "Calibration window",
+     "status": "done",
+     "next_step": "2 recent years stay; no older forcing for this",
+     "links": "F3.3",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "F3.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.9",
+     "thread": "Stage 1 snow gate",
+     "status": "running",
+     "next_step": "structure variants v1 (no Noah calibration) and v2 (no fit gate)",
+     "links": "X3.15",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "X3.15"
+     ],
+     "backrefs": []
+    }
+   ],
+   "findings": [
+    {
+     "id": "F3.1",
+     "finding": "Two-stage calibration brings CFE ET within 0–22% of NWM (flow-only 3–48% off) and removes perpetual snow, at −0.02 to −0.12 held-out flow KGE. A warm start plus the ±10% ET band (stage 2b) recovers much of that.",
+     "label": "E",
+     "tags": "T1 · six basins",
+     "evidence": "`results/two_stage/summary.md`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X3.3"
+     ]
+    },
+    {
+     "id": "F3.2",
+     "finding": "Iterations (cold start, 1 seed): 100 → 500 gives +0.03 median; 500 → 2000 gives +0.015, about the seed-to-seed spread.",
+     "label": "E",
+     "tags": "T1 · six basins · run 1",
+     "evidence": "`results/iteration_study/summary.md`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.5",
+      "X3.4"
+     ]
+    },
+    {
+     "id": "F3.3",
+     "finding": "Calibration window: 7 calibration years is worse (Susie −0.59 → −1.49). A third year, or dry-only / wet-only years, gives no consistent gain (−0.005 to +0.014 bKGE).",
+     "label": "E",
+     "tags": "T1 · run 4; B-dev",
+     "evidence": "`results/long_record/`; `docs/calibration_improvement_research.md` §A–B",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.8",
+      "X3.10",
+      "X3.6"
+     ]
+    },
+    {
+     "id": "F3.4",
+     "finding": "Morris ranking is stable: satdk #1 in all six basins, top 3 satdk/maxsmc/refkdt in 4 of 6.",
+     "label": "E",
+     "tags": "T1 · six basins",
+     "evidence": "`results/screen_gage-10154200_r8/`, `results/basins/summary.md`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.4",
+      "X3.1"
+     ]
+    },
+    {
+     "id": "F3.5",
+     "finding": "Screening costs skill. Where Morris kept all 13, the gain is from seeds (+0.03). Where it dropped params, recalibrating them gives 0.545 → 0.655. Re-screening at the optimum loses the gain (test 2).",
+     "label": "E",
+     "tags": "T1 · sweep-44",
+     "evidence": "`results/screen_seeds_control/summary.md`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.4",
+      "X3.11",
+      "X3.9"
+     ]
+    },
+    {
+     "id": "F3.6",
+     "finding": "Search effort is the main gain: all 13 at 2000 × best of 3 gives +0.064 dev / +0.047 confirm basin-median bKGE (46–56% of catchments better vs 9–10% worse). Per call, 500 × 3 ≈ 2000 × 1.",
+     "label": "E",
+     "tags": "T1 · B-dev, B-confirm",
+     "evidence": "`docs/calibration_improvement_research.md`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.4",
+      "Q3.5",
+      "X3.10"
+     ]
+    },
+    {
+     "id": "F3.7",
+     "finding": "Cheap objective, prior, range and window changes are within seed noise: sqrt blend +0.002 dev / −0.004 confirm, priors −0.013/−0.021, daily scoring −0.07, np-KGE −0.12.",
+     "label": "E",
+     "tags": "T1 · B-dev",
+     "evidence": "`docs/calibration_improvement_research.md` §C",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.4",
+      "Q3.7",
+      "X3.10"
+     ]
+    },
+    {
+     "id": "F3.8",
+     "finding": "Params within 1% of a bound cluster by basin (21 of 24 parameter-bounds), not along the river network. Arid basins peg water holding (maxsmc high + wltsmc low); humid basins peg Kn low and refkdt high.",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44",
+     "evidence": "`scripts/brief/pegged.py` (PR #7)",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "F3.10",
+      "Q3.6",
+      "X3.12"
+     ]
+    },
+    {
+     "id": "F3.9",
+     "finding": "Optimizer at 1,503 evaluations: NSGA-II pop 50 vs one DDS run, basin-median paired diff +0.002 [90% CI −0.002, +0.010] (seed 1) and +0.004 [+0.001, +0.013] (seed 2). NSGA-II pop 20 and PA-DDS: no gain. DDS seed-to-seed 0.000.",
+     "label": "E",
+     "tags": "T1 · sweep-45 (1,685 cats)",
+     "evidence": "branch `optimizers-rebased`, `scripts/optimizer_compare.py`; Mac `~/cal/optim/compare_1503.md`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "F3.10",
+      "Q3.1",
+      "X3.14"
+     ]
+    },
+    {
+     "id": "F3.10",
+     "finding": "DDS leaves 14% of calibrated values within 1% of a bound, vs 7% for NSGA-II (pop 50) and 8% for PA-DDS. Part of the \"pegged parameters\" result (F3.8) is likely a DDS artifact.",
+     "label": "E",
+     "tags": "T1 · sweep-45",
+     "evidence": "same as F3.9",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [
+      "F3.8",
+      "F3.9"
+     ],
+     "backrefs": [
+      "Q3.1",
+      "Q3.6",
+      "X3.14"
+     ]
+    },
+    {
+     "id": "F3.11",
+     "finding": "Flow-vs-ET Pareto fronts: holding ET within ±10% costs a median 0.005 flow KGE, but ≥ 0.3 in about 10% of catchments.",
+     "label": "E",
+     "tags": "T1 · sweep-45",
+     "evidence": "branch `optimizers-rebased`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.5",
+      "Q3.1",
+      "X3.14"
+     ]
+    },
+    {
+     "id": "F3.12",
+     "finding": "All 13 params at 500 × 3 (M2) vs the sweep default (M1): non-arid held-out 0.61 → 0.65 (≥ 0.5: 21 → 23 of 30); snowmelt-arid −0.66 → −0.20; rain-fed arid unchanged or worse.",
+     "label": "E",
+     "tags": "T1 · M1 vs M2 · sweep-44",
+     "evidence": "`brief_build/all13_500x3/` (outside the repo); `scripts/variant_sweep.py`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.3",
+      "X3.8"
+     ]
+    },
+    {
+     "id": "F3.13",
+     "finding": "The data pin satdk in 38% of catchments, b 24%, maxsmc 22%, Cgw 21%; Kn and Klf barely matter. Non-identifiable params must still leave their defaults.",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44",
+     "evidence": "`scripts/brief/fig_param_tests.py` (test 1)",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X3.9"
+     ]
+    }
+   ],
+   "experiments": [
+    {
+     "id": "X3.1",
+     "experiment": "Morris screening, Provo (28 params, 8 trajectories)",
+     "status": "done",
+     "date": "2026-11-23",
+     "result": "F3.4, F2.1",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F2.1",
+      "F3.4"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.2",
+     "experiment": "Six-basin pool, single stage (held-out catchment KGE 0.34 → 0.78 median)",
+     "status": "done",
+     "date": "2026-11-23",
+     "result": "`results/basins/summary.md`",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [],
+     "backrefs": []
+    },
+    {
+     "id": "X3.3",
+     "experiment": "Two-stage on six basins, then stage 2b (warm start, ET band)",
+     "status": "done",
+     "date": "2026-11-24",
+     "result": "F3.1",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.4",
+     "experiment": "Run 1: iteration study, 6 basins × 5 budgets × 3 seeds",
+     "status": "done",
+     "date": "2026-11-26",
+     "result": "F3.2",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.2"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.5",
+     "experiment": "Run 2: arid objectives at Susie Ck (5 variants × 3 seeds)",
+     "status": "done",
+     "date": "2026-11-26",
+     "result": "F2.9",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F2.9"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.6",
+     "experiment": "Run 4: 10-year record",
+     "status": "done",
+     "date": "2026-11-27",
+     "result": "F3.3",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.7",
+     "experiment": "44-basin sweep, ngencal defaults (M1)",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "F2.8",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F2.8"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.8",
+     "experiment": "All-13 500 × 3 rerun of the sweep (M2)",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "F3.12",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.12"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.9",
+     "experiment": "Parameter tests 1–2: identifiability, re-screen at the optimum",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "F3.13, F3.5",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.13",
+      "F3.5"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.10",
+     "experiment": "Improvement research: dev/confirm kernel variants, search matrix, year configs",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "F3.6, F3.7, F3.3 (PR #8)",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.3",
+      "F3.6",
+      "F3.7"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.11",
+     "experiment": "Control run: screened sets with 3 seeds (seeds vs params)",
+     "status": "done",
+     "date": "2026-12-01",
+     "result": "F3.5",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.5"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.12",
+     "experiment": "Pegged parameters by basin and class",
+     "status": "done",
+     "date": "2026-12-01",
+     "result": "F3.8",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.8"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.13",
+     "experiment": "Stage 1 (snow) speed: Noah-only, f64 output",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "F5.7",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F5.7"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X3.14",
+     "experiment": "Optimizer bake-off: DDS vs NSGA-II (pop 20/50) vs PA-DDS at 1,503 and 10,000 evaluations, 45 basins",
+     "status": "running",
+     "date": "2026-12-02",
+     "result": "F3.9, F3.10, F3.11; 10k pending",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.10",
+      "F3.11",
+      "F3.9"
+     ],
+     "backrefs": [
+      "D3.4",
+      "Q3.1"
+     ]
+    },
+    {
+     "id": "X3.15",
+     "experiment": "Pipeline-structure variants 0–4 on B-dev (plan below)",
+     "status": "queued",
+     "date": "2026-12-02",
+     "result": "",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [],
+     "backrefs": [
+      "Q3.2",
+      "Q3.3",
+      "Q3.9"
+     ]
+    }
+   ],
+   "decisions": [
+    {
+     "id": "D3.1",
+     "decision": "Two-stage design (Noah snow vs SWE where gated; CFE vs flow + ET with `kge_et`, ±10% band)",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-11-24",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    },
+    {
+     "id": "D3.2",
+     "decision": "All 13 CFE params, no Morris screening (screening stays a diagnostic)",
+     "status": "pending",
+     "who": "Will (working choice [H])",
+     "date": "",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q3.4"
+     ]
+    },
+    {
+     "id": "D3.3",
+     "decision": "Search budget (iterations × seeds); 500 is not settled as the default",
+     "status": "pending",
+     "who": "Will, after VM timing",
+     "date": "",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q3.5",
+      "X5.5"
+     ]
+    },
+    {
+     "id": "D3.4",
+     "decision": "Optimizer (DDS or NSGA-II)",
+     "status": "pending",
+     "who": "after X3.14",
+     "date": "",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [
+      "X3.14"
+     ],
+     "backrefs": [
+      "Q3.1"
+     ]
+    },
+    {
+     "id": "D3.5",
+     "decision": "Keep hourly KGE + ET band; no priors, no objective blends",
+     "status": "pending",
+     "who": "Will (research recommends)",
+     "date": "",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    }
+   ]
+  },
+  {
+   "layer": 4,
+   "name": "Coverage",
+   "question": "What does every catchment the calibration can't serve get?",
+   "done_when": "Every catchment has parameters, a provenance tag (calibrated / transferred / default) and a confidence.",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L4_coverage.md",
+   "threads": [
+    {
+     "id": "Q4.1",
+     "thread": "Classification v2 (evidence-based)",
+     "status": "built",
+     "next_step": "wire into `ngencal classify`, with snow fraction from the prepared forcing (PR #7 has the scripts)",
+     "links": "F4.1, F4.2, F4.5, X4.2, D4.1",
+     "layer": 4,
+     "kind": "threads",
+     "refs": [
+      "D4.1",
+      "F4.1",
+      "F4.2",
+      "F4.5",
+      "X4.2"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q4.2",
+     "thread": "Regionalization at VPU scale",
+     "status": "open",
+     "next_step": "hold out accepted VPU 06 catchments and score transferred params against their own targets",
+     "links": "F4.4, X4.3",
+     "layer": 4,
+     "kind": "threads",
+     "refs": [
+      "F4.4",
+      "X4.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q4.3",
+     "thread": "Untested classes: true arid 6.3%, urban 3.1%, lakes 0.7%, barren; karst, glacier, regulated, pothole need data",
+     "status": "open",
+     "next_step": "pick one B-gap basin per type, starting with true arid (VPU 15) and urban",
+     "links": "F4.3",
+     "layer": 4,
+     "kind": "threads",
+     "refs": [
+      "F4.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q4.4",
+     "thread": "Keep target-artefact parameters out of transfer",
+     "status": "decide",
+     "next_step": "flag starved / piled-up catchments (cheap, `qc_components.py`) and exclude them as donors (D4.2)",
+     "links": "F1.11, D4.2",
+     "layer": 4,
+     "kind": "threads",
+     "refs": [
+      "D4.2",
+      "F1.11"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q4.5",
+     "thread": "Acceptance checks and thresholds",
+     "status": "decide",
+     "next_step": "per class or one CONUS bar (D4.3; Friday Q3)",
+     "links": "D4.3",
+     "layer": 4,
+     "kind": "threads",
+     "refs": [
+      "D4.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q4.6",
+     "thread": "Classifier misses",
+     "status": "open",
+     "next_step": "Coal Ck UT and Little Withlacoochee FL (low-yield but fine); Jemez/Susie subtype needs bucket share, not snow fraction alone; West Canyon bad subset",
+     "links": "F4.1",
+     "layer": 4,
+     "kind": "threads",
+     "refs": [
+      "F4.1"
+     ],
+     "backrefs": []
+    }
+   ],
+   "findings": [
+    {
+     "id": "F4.1",
+     "finding": "classify_v2 explains more of held-out KGE than the current classifier: η² 0.458 vs 0.396 (sweep), 0.347 vs 0.134 (VPU 06). 638 of VPU 06's 695 \"arid\" catchments become target-unreliable.",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-42, VPU 06",
+     "evidence": "`brief_build/followups_2026-12-01/classify_v2/`; `scripts/classify_v2*.py` (PR #7)",
+     "status": "current",
+     "layer": 4,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.6",
+      "Q4.1",
+      "Q4.6",
+      "X4.2"
+     ]
+    },
+    {
+     "id": "F4.2",
+     "finding": "Snow fraction must come from actual daily weather (AORC forcing, r = 0.957 vs CAMELS). 30-year normals miss near-freezing snow (Trinity CA 0.09 vs 0.43).",
+     "label": "E",
+     "tags": "43 CAMELS basins",
+     "evidence": "same",
+     "status": "current",
+     "layer": 4,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q4.1",
+      "X4.2"
+     ]
+    },
+    {
+     "id": "F4.3",
+     "finding": "7.6% of CONUS catchments lie in climates no test basin covers, mostly UNEP-arid (6.3%). There is no test basin for urban (3.1%), lake (0.7%) or barren catchments.",
+     "label": "E",
+     "tags": "random 2% of CONUS",
+     "evidence": "`classify_v2/coverage.md`",
+     "status": "current",
+     "layer": 4,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q4.3",
+      "X4.2"
+     ]
+    },
+    {
+     "id": "F4.4",
+     "finding": "Run 5 at Susie Ck: no donor variant beats the catchment's own calibration (best −1.27 vs −0.59). In-basin donors match it at basin scale (0.41–0.42 monthly vs USGS). Cross-basin (non-arid) donors give 4.7–5.4× USGS volume.",
+     "label": "E",
+     "tags": "T1 · Susie",
+     "evidence": "`results/regionalization/summary.md`",
+     "status": "current",
+     "layer": 4,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q4.2",
+      "X4.1"
+     ]
+    },
+    {
+     "id": "F4.5",
+     "finding": "The low-yield cut is at NWM runoff ratio 0.21 (bootstrap 0.16–0.29): median held-out KGE −0.03 below vs 0.69 above. Fitted on the sweep; VPU 06 is the out-of-sample test.",
+     "label": "E",
+     "tags": "T1 · M2 · sweep (1,567 cats)",
+     "evidence": "`classify_v2/evidence.json`",
+     "status": "current",
+     "layer": 4,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q4.1",
+      "X4.2"
+     ]
+    }
+   ],
+   "experiments": [
+    {
+     "id": "X4.1",
+     "experiment": "Run 5: regionalization at Susie Ck (nearest donors by attributes)",
+     "status": "done",
+     "date": "2026-11-28",
+     "result": "F4.4",
+     "layer": 4,
+     "kind": "experiments",
+     "refs": [
+      "F4.4"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X4.2",
+     "experiment": "classify_v2 test vs the current classifier (sweep, VPU 06, CONUS coverage)",
+     "status": "done",
+     "date": "2026-12-01",
+     "result": "F4.1, F4.2, F4.3, F4.5",
+     "layer": 4,
+     "kind": "experiments",
+     "refs": [
+      "F4.1",
+      "F4.2",
+      "F4.3",
+      "F4.5"
+     ],
+     "backrefs": [
+      "Q4.1"
+     ]
+    },
+    {
+     "id": "X4.3",
+     "experiment": "Regionalization at VPU scale (hold out accepted catchments)",
+     "status": "planned",
+     "date": "",
+     "result": "",
+     "layer": 4,
+     "kind": "experiments",
+     "refs": [],
+     "backrefs": [
+      "Q4.2"
+     ]
+    }
+   ],
+   "decisions": [
+    {
+     "id": "D4.1",
+     "decision": "Adopt classify_v2 in ngencal (with its fixes for the misses)",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 4,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q4.1"
+     ]
+    },
+    {
+     "id": "D4.2",
+     "decision": "Exclude starved / piled-up catchments as donors for transfer and parameter maps",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 4,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q4.4"
+     ]
+    },
+    {
+     "id": "D4.3",
+     "decision": "Acceptance thresholds: class-specific or one CONUS number, and who sets them (old open questions 6, 9)",
+     "status": "pending",
+     "who": "advisor (Friday Q3)",
+     "date": "",
+     "layer": 4,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q4.5"
+     ]
+    },
+    {
+     "id": "D4.4",
+     "decision": "Catchments that fail target QA or acceptance get regionalized params, tagged transferred or unverified",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 4,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    }
+   ]
+  },
+  {
+   "layer": 5,
+   "name": "Scale",
+   "question": "Can we run ~828k catchments reproducibly?",
+   "done_when": "A CONUS run from one tagged commit, every run with a manifest, on the VM.",
+   "doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/layers/L5_scale.md",
+   "threads": [
+    {
+     "id": "Q5.1",
+     "thread": "`ngencal vpu` (whole-VPU calibration)",
+     "status": "built",
+     "next_step": "merge PR #6; add stage 1, USGS and classify_v2 to VPU mode",
+     "links": "F5.3, X5.2, X5.3",
+     "layer": 5,
+     "kind": "threads",
+     "refs": [
+      "F5.3",
+      "X5.2",
+      "X5.3"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q5.2",
+     "thread": "Rust kernel phase 4 (bulk data prep, VPU driver)",
+     "status": "running",
+     "next_step": "student account, branch `cfe-rust`",
+     "links": "F5.1",
+     "layer": 5,
+     "kind": "threads",
+     "refs": [
+      "F5.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q5.3",
+     "thread": "Benchmark VM",
+     "status": "open",
+     "next_step": "rebuild on the new Proxmox VM (old one destroyed 2026-11-24); README step by step",
+     "links": "",
+     "layer": 5,
+     "kind": "threads",
+     "refs": [],
+     "backrefs": [
+      "X5.5"
+     ]
+    },
+    {
+     "id": "Q5.4",
+     "thread": "Forcing prep cost and reliability",
+     "status": "open",
+     "next_step": "VPU 09 prep took 2 h 11 m, 19.6 GB; ngiab-prep hangs, hence a watchdog",
+     "links": "F5.4",
+     "layer": 5,
+     "kind": "threads",
+     "refs": [
+      "F5.4"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q5.5",
+     "thread": "Run manifests and method versions (methodology §2)",
+     "status": "open",
+     "next_step": "`ngencal` writes `runs/<name>/manifest.json`; `method_*.toml` per M version",
+     "links": "D0.4",
+     "layer": 5,
+     "kind": "threads",
+     "refs": [
+      "D0.4"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q5.6",
+     "thread": "QC map tool / OmniMap merge",
+     "status": "decide",
+     "next_step": "share it, and merge into Josh's OmniMap (D5.3)",
+     "links": "X1.4",
+     "layer": 5,
+     "kind": "threads",
+     "refs": [
+      "D5.3",
+      "X1.4"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q5.7",
+     "thread": "Native engine",
+     "status": "done",
+     "next_step": "default on macOS and Linux; Docker optional",
+     "links": "F5.6, D5.2",
+     "layer": 5,
+     "kind": "threads",
+     "refs": [
+      "D5.2",
+      "F5.6"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q5.8",
+     "thread": "ngen NetCDF forcing bug, upstream report",
+     "status": "open",
+     "next_step": "Will to raise with Josh before filing upstream",
+     "links": "F5.5, D5.4",
+     "layer": 5,
+     "kind": "threads",
+     "refs": [
+      "D5.4",
+      "F5.5"
+     ],
+     "backrefs": []
+    }
+   ],
+   "findings": [
+    {
+     "id": "F5.1",
+     "finding": "The Rust CFE kernel is bit-for-bit with C CFE on 11,925 golden catchment-runs: 0.67 core-ms per catchment-iteration, vs ~130 ms per iteration in bmi-driver. Stage 2 is at parity with calibrate.py on six basins.",
+     "label": "E",
+     "tags": "six basins",
+     "evidence": "`results/cfe_rust/README.md`",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q5.2",
+      "X5.4"
+     ]
+    },
+    {
+     "id": "F5.2",
+     "finding": "ngen's per-step BMI glue is > 90% of instructions (physics < 10%). bmi-driver is 8–8.6× faster and matches ngen to 1.8e-6 (forked for per-catchment params).",
+     "label": "E",
+     "tags": "Provo",
+     "evidence": "profiling 2026-11-23; greenspacedev/bmi-driver",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X5.1"
+     ]
+    },
+    {
+     "id": "F5.3",
+     "finding": "VPU 06: 14,167 catchments, 73 min on 16 cores, held-out 0.19 → 0.78 (12,719 pass QA). VPU 09: 11,134 catchments, calibration 48 min, −2.43 → 0.30 (8,041 pass QA).",
+     "label": "E",
+     "tags": "T1 · M2 · B-region",
+     "evidence": "`results/vpu06/README.md`; `runs/vpu09_mac/`",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q5.1",
+      "X5.2",
+      "X5.3"
+     ]
+    },
+    {
+     "id": "F5.4",
+     "finding": "Joined 5-yr forcing is ~25 GB (VPU 06) and 19.6 GB (VPU 09); VPU 09's raw AORC cache is ~5.5 GB/week, so it preps in 1-month pieces. Kernel bundles are ~3.9 GB per 2,000-catchment block.",
+     "label": "E",
+     "tags": "B-region",
+     "evidence": "recaps 2026-11-30, 2026-12-01",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q5.4"
+     ]
+    },
+    {
+     "id": "F5.5",
+     "finding": "With `enable_cache: false` (the NGIAB default), ngen reads the wrong catchment's forcing rows whenever a process holds a subset of the file (all MPI runs). Came in with CIROH-UA/ngen PR #40.",
+     "label": "E",
+     "tags": "",
+     "evidence": "`docs/ngen-netcdf-forcing-bug.txt`",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q5.8"
+     ]
+    },
+    {
+     "id": "F5.6",
+     "finding": "The native engine is bit-identical to Docker on Linux. macOS is not bit-identical (median KGE diff ~5e-5) and needs `-ffp-contract=off` on Noah and CFE.",
+     "label": "E",
+     "tags": "",
+     "evidence": "`engine/build_native.sh`; PR #1, #4",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q5.7"
+     ]
+    },
+    {
+     "id": "F5.7",
+     "finding": "Stage 1 dominates a basin's compute: Noah ~27 ms per catchment-year plus ~0.14 s per launch. Noah-only runs with f64 output take 0.39 → 0.31 s per iteration, same search path.",
+     "label": "E",
+     "tags": "Black R VT",
+     "evidence": "strategy history 2026-11-30",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X3.13"
+     ]
+    }
+   ],
+   "experiments": [
+    {
+     "id": "X5.1",
+     "experiment": "Profiling; bmi-driver fork with per-catchment params",
+     "status": "done",
+     "date": "2026-11-23",
+     "result": "F5.2",
+     "layer": 5,
+     "kind": "experiments",
+     "refs": [
+      "F5.2"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X5.2",
+     "experiment": "VPU 06 full region (blockwise kernel, benchmac)",
+     "status": "done",
+     "date": "2026-11-30",
+     "result": "F5.3",
+     "layer": 5,
+     "kind": "experiments",
+     "refs": [
+      "F5.3"
+     ],
+     "backrefs": [
+      "Q5.1"
+     ]
+    },
+    {
+     "id": "X5.3",
+     "experiment": "VPU 09 through `ngencal vpu` (first end-to-end CLI run)",
+     "status": "done",
+     "date": "2026-12-01",
+     "result": "F5.3, F1.10",
+     "layer": 5,
+     "kind": "experiments",
+     "refs": [
+      "F1.10",
+      "F5.3"
+     ],
+     "backrefs": [
+      "Q1.7",
+      "Q5.1"
+     ]
+    },
+    {
+     "id": "X5.4",
+     "experiment": "Rust kernel phases 0–3 and parity test",
+     "status": "done",
+     "date": "2026-11-26",
+     "result": "F5.1",
+     "layer": 5,
+     "kind": "experiments",
+     "refs": [
+      "F5.1"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X5.5",
+     "experiment": "VM timing of a VPU (sets the budget, D3.3)",
+     "status": "planned",
+     "date": "",
+     "result": "waits on Q5.3",
+     "layer": 5,
+     "kind": "experiments",
+     "refs": [
+      "D3.3",
+      "Q5.3"
+     ],
+     "backrefs": []
+    }
+   ],
+   "decisions": [
+    {
+     "id": "D5.1",
+     "decision": "The Rust CFE kernel is required for production (CONUS ≈ 38 days without it on 24 vCPU, 2–3.5 days with it)",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-11-24",
+     "layer": 5,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    },
+    {
+     "id": "D5.2",
+     "decision": "Native engine is the default setup on macOS and Linux; Docker optional",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-01",
+     "layer": 5,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q5.7"
+     ]
+    },
+    {
+     "id": "D5.3",
+     "decision": "Share the QC map and merge it into OmniMap",
+     "status": "pending",
+     "who": "Will",
+     "date": "",
+     "layer": 5,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q5.6"
+     ]
+    },
+    {
+     "id": "D5.4",
+     "decision": "Always `enable_cache: true` for NetCDF forcing",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-11-23",
+     "layer": 5,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q5.8"
+     ]
+    },
+    {
+     "id": "D5.5",
+     "decision": "The repo is public; only tooling and related files go up",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-01",
+     "layer": 5,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": []
+    }
+   ]
+  }
+ ],
+ "roadmap": {
+  "gates": [
+   {
+    "id": "G0",
+    "gate": "Consolidate",
+    "status": "running",
+    "what_it_takes": "merge or close branches; layer docs and hub; manifests in ngencal",
+    "blocked_by": "PRs #6–#9, #11, methodology PR"
+   },
+   {
+    "id": "G1",
+    "gate": "Freeze T2 + re-baseline",
+    "status": "open",
+    "what_it_takes": "decide D1.3–D1.6; rerun M2 on B-dev, B-confirm, VPU 06, VPU 09 (X0.4)",
+    "blocked_by": "D1.3, D1.4, D1.5, D1.6"
+   },
+   {
+    "id": "G2",
+    "gate": "Skill-loss breakdown",
+    "status": "open",
+    "what_it_takes": "ceiling study on B-dev (X2.8), gaps by class",
+    "blocked_by": "G1"
+   },
+   {
+    "id": "G3",
+    "gate": "Method",
+    "status": "open",
+    "what_it_takes": "optimizer, structure variants, ranges, aimed by G2; freeze M3; confirm on B-confirm",
+    "blocked_by": "G2, X3.14, X3.15"
+   },
+   {
+    "id": "G4",
+    "gate": "Coverage",
+    "status": "open",
+    "what_it_takes": "classify_v2 in ngencal, regionalization at VPU scale, B-gap basins",
+    "blocked_by": "D4.1–D4.3"
+   },
+   {
+    "id": "G5",
+    "gate": "Regional",
+    "status": "open",
+    "what_it_takes": "3–4 diverse VPUs, including the locked VPU, on the VM",
+    "blocked_by": "Q5.3 (VM), D0.3"
+   },
+   {
+    "id": "G6",
+    "gate": "CONUS",
+    "status": "open",
+    "what_it_takes": "one tagged commit, manifests, parameters + provenance per catchment",
+    "blocked_by": "G5"
+   }
+  ],
+  "week": [
+   {
+    "day": "Wed",
+    "work": "layer docs + hub; PRs for every live branch; merge order set",
+    "ids": "G0"
+   },
+   {
+    "day": "Wed 15:30",
+    "work": "optimizer 10k results; structure variants start on the Mac",
+    "ids": "X3.14, X3.15"
+   },
+   {
+    "day": "Thu",
+    "work": "Will merges PRs in order; branch cleanup (approved list); manifest in ngencal; scorecard script started",
+    "ids": "G0, Q5.5, Q0.1"
+   },
+   {
+    "day": "Thu",
+    "work": "decide what Friday asks: target definition (D1.3), model limits (D2.2), acceptance (D4.3), stats, routing (D0.5), deliverable (D0.6)",
+    "ids": "Q0.8"
+   },
+   {
+    "day": "Fri",
+    "work": "lab review; record answers as decisions",
+    "ids": "Q0.8"
+   }
+  ],
+  "merge_order": "1. #6 `vpu-cli` · 2. #7 `advisor-followups` · 3. #8 `improve-research-v2` · 4. #9 `target-qc` (revert the `--targets k2` default first unless D1.3 is decided) · 5. #11 `optimizers-rebased` (after its 10k results) · 6. `methodology` (this branch; rebase on main first).",
+  "week_title": "This week (2026-12-02 → lab review Fri 2026-12-05)"
+ }
+}

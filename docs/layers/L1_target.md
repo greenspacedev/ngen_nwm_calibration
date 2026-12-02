@@ -1,0 +1,93 @@
+---
+layer: 1
+name: Target
+question: What are we matching, and where can we trust it?
+done_when: A frozen target version (T2) and a per-catchment trust flag for all of CONUS.
+---
+
+# Layer 1: Target
+
+Per NextGen catchment, the target is NWM Retrospective v3.0 `qSfcLatRunoff + qBucket`, summed over the
+NWM reaches (COMIDs) the flowpath was built from (`network.hf_id`). Reaches split between flowpaths are
+shared by length. ET and SWE targets come from the 1 km LDASOUT grid by exact polygon overlap. Full
+write-up of the 2026-12-02 QC: [`target_qc_findings.md`](../target_qc_findings.md) (branch `target-qc`,
+PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5k7.
+
+## Threads
+
+| ID | Thread | Status | Next step | Links |
+|---|---|---|---|---|
+| Q1.1 | k² map-area correction of flow targets | decide | adopt or not (D1.3); PR #9's WIP flips the ngencal default to `k2` | F1.8, X1.5, D1.3 |
+| Q1.2 | Orphan NWM reaches (in no NextGen flowpath) | decide | absorb into the containing divide (D1.4); `--orphans` exists, experimental | F1.5, F1.6, D1.4 |
+| Q1.3 | Giant cross-border divides | decide | own class or exclude (D1.5) | F1.5, D1.5 |
+| Q1.4 | Surface runoff piles onto larger channels | decide | clusters (a) vs area redistribution (b) vs fallback (c) (D1.6) | F1.4, F1.12, X1.3, X1.7, D1.6 |
+| Q1.5 | Lake reaches missing local inflow | open | test with Fulldom_hires (D1.7) | F1.7, X1.6, D1.7 |
+| Q1.6 | Per-catchment trust flag | built | combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column | F1.3, F1.4, F4.1, D1.8 |
+| Q1.7 | Catchments with only some reaches missing (VPU 09) | open | count them; their targets are partial (low) | X5.3 |
+| Q1.8 | Slivers and gauge-tag mismatches | done | `check_targets` flags slivers and runoff > P; gauge tags still checked by hand (Chehalis) | F1.9 |
+
+## Findings
+
+| ID | Finding | Label | Tags | Evidence | Status |
+|---|---|---|---|---|---|
+| F1.1 | `qSfcLatRunoff + qBucket` closes NWM's outlet balance within 1.3% at Provo; `q_lateral` is 16% short and zero on 8 reaches. qBucket is ~94% of inflow there. | E | T1 · Provo | `scripts/compare_nwm.py` (2026-11-23) | current |
+| F1.2 | `q_lateral` in the retro zarr is int32 at 0.1 m³/s (qSfc/qBucket at 1e-5): VPU 09 sum 0.77 of qSfc + qBucket, many exact zeros. Never use it. | E | T1 · VPU 09 | target_qc_findings §7 | current |
+| F1.3 | The ID crosswalk is sound. Area is within 0.5% of NHDPlus for 90% of catchments (CONUS 1.6% outside 0.8–1.25). 95% drain where NextGen says (69% exactly). The bucket part matches UGDRNOFF over the catchment (median 0.93, Greenbrier and VPU 09). | E | T1 · CONUS, VPU 09, Greenbrier | target_qc_findings §2–3; `results/target_qc/` | current |
+| F1.4 | The per-catchment budget fails where surface runoff dominates (Greenbrier 52/58, VT 22/30): NWM routes overland flow on its 250 m grid. Surface depth tracks stream order (VPU 09: 2 mm/yr on 1st-order vs 51 on 4th-order reaches; 32% of reaches get ~0). | E | T1 · six basins, VPU 09 | `results/target_budget/summary.md`; target_qc_findings §3 | current |
+| F1.5 | 131,588 orphan reaches (4.7%) carry ≥ 4,114 m³/s (VPU 04 2,192, VPU 17 1,569; 22% of VPU 09 inflow). 108 giant divides (> 1,000 km²) hold 6.4% of the hydrofabric's area, mostly cross-border. | E | T1 · CONUS | target_qc_findings §2, §8 | current |
+| F1.6 | Absorbing orphans into the divide that contains them gives the border divides 49–117 mm/yr (from ~0) and moves the VPU 09 25th-percentile accumulation ratio from 0.70 to 0.85. | E | T1 · VPU 09 | target_qc_findings §4 (orphan_fix) | current |
+| F1.7 | NWM lake outflow exceeds inflow by 61 m³/s in VPU 09 (not storage). Hypothesis: overland flow enters lake cells directly. 36% of VPU 06's near-zero catchments sit on lake reaches, vs 13% of the rest. | H | T1 · VPU 06, VPU 09 | target_qc_findings §4 | current |
+| F1.8 | WRF-Hydro counts each Lambert cell at its nominal area, so NWM channel inflow = k² × land runoff (CONUS 0.952; 33/45 basins within 2% of k²). Paired calibrations: outlet volume vs USGS 0.921 → 0.956, fit unchanged, Greenbrier ET tension unchanged. | E | T1 vs T1+k² · sweep-45 | target_qc_findings §6; `results/target_qc/k2_calibration/pairs.json` | current |
+| F1.9 | Sliver catchments mapped to a whole reach are uncalibratable (cat-2863832: 0.01 km², 2,560 mm/yr implied). `check_targets` flags slivers, runoff outside 1/3–3× the basin median, and runoff > P. | E | T1 · Provo | `scripts/fetch_nwm.py` (2026-11-23) | current |
+| F1.10 | VPU 09's low score is mostly real low-yield NWM hydrology: 1,416 of 1,936 low-flagged catchments have grid UGDRNOFF below 1/3 of the VPU median; only 50 lose water in the mapping. | E | T1 · M2 · VPU 09 | target_qc_findings §3 | current |
+| F1.11 | Calibration absorbs bad surface targets by pushing soil params to bounds: 26% of values near a bound where surface inflow < 0.1× the basin median (16% at 0.5–2×). Those parameters are target artefacts. | E | T1 · M1 · sweep-45 | target_qc_findings §9 | current |
+| F1.12 | Option (b), budget-scaled targets, fixes ET but drifts from NWM per catchment (Greenbrier 0.47 → 0.11). Option (a), upstream clusters, fixes ET (1.30 → 1.03) and gives the best cluster-scale flow in budget-failing basins. | E | T1 · 7 basins · run 3 | `results/target_options/summary.md` | current |
+
+## Experiments
+
+| ID | Experiment | Status | Date | Result |
+|---|---|---|---|---|
+| X1.1 | NWM target construction and outlet balance, Provo | done | 2026-11-23 | F1.1 |
+| X1.2 | Per-catchment target budget check, six basins | done | 2026-11-25 | F1.4; `flag_budget` column |
+| X1.3 | Run 3: target options (b) budget-scaled vs (a) clusters, 7 basins × 3 seeds | done | 2026-11-26 | F1.12 |
+| X1.4 | Target QC: area, topology, orphans, bucket vs grid, accumulation (CONUS, VPU 09, Greenbrier, sweep) | done | 2026-12-02 | F1.3, F1.5, F1.6, F1.10 |
+| X1.5 | k² paired calibrations, 45 basins (`k2test-{nwm,k2}-<gage>`) | done | 2026-12-02 | F1.8 |
+| X1.6 | Fulldom_hires test of the 250 m-grid and lake hypotheses | planned | | needs D1.7 |
+| X1.7 | True grouped (cluster) calibration of the surface part | planned | | needs D1.6 |
+
+## Decisions
+
+| ID | Decision | Status | Who | Date |
+|---|---|---|---|---|
+| D1.1 | Target uses `qSfcLatRunoff + qBucket`, never `q_lateral` | made | Will | 2026-11-23 |
+| D1.2 | Target per NextGen catchment = sum over the NWM catchments inside it (option C) | made | advisor | 2026-11-23 |
+| D1.3 | Adopt the k² correction (land-consistent targets) or keep NWM flow as is. Same question as "pure NWM vs NWM corrected for known artifacts" | pending | Will + advisor (Friday Q1) | |
+| D1.4 | Absorb orphan reaches into the containing divide | pending | Will | |
+| D1.5 | Giant cross-border divides: own class, absorbed target, or exclude | pending | Will | |
+| D1.6 | Surface part: (a) clusters, (b) area redistribution, (c) keep NWM + fallback. Working hypothesis: (a) | pending | advisor | |
+| D1.7 | Download Fulldom_hires (large) to test the 250 m / lake hypotheses | pending | Will | |
+| D1.8 | Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band gates "target-unreliable" | pending | Will | |
+
+## Detail
+
+### Target QA as implemented (carried from the strategy doc, §1 notes)
+
+- `fetch_nwm.py check_targets` flags runoff depth outside 1/3–3× the basin median, runoff > precipitation
+  and missing targets. It caught the Provo sliver (cat-2863832) and the low Sipsey target (cat-486443).
+- `scripts/check_budget.py` adds `flag_budget` (P − ET − Q more than 10 points of P from the basin's). It
+  predicts held-out skill in all six basins but fails 90% of Greenbrier, so it isn't an exclusion rule (D1.8).
+- Gauge tags must still be checked by hand (Chehalis: the hydrofabric's 12020000 tag is really 12020525).
+  A CONUS run needs an automated check.
+- Lakes: `qSfcLatRunoff + qBucket` is a land flux before routing, so a lake inside a catchment should not
+  break the target in principle [P]. F1.7 suggests NWM may route some overland flow straight into lake
+  cells, which would leave lake catchments' targets too dry [H].
+
+### What the QC means for calibration (target_qc_findings §5)
+
+- The ID mapping is sound for the bucket part and for area. The two real problems are NWM water with no
+  NextGen home (orphans, giant divides; regional, predictable per VPU from `conus/by_vpu.csv`), and surface
+  runoff landing on reaches by terrain routing, which makes per-catchment surface targets noisy.
+- VPUs 13, 09, 17 and 04 need the orphan fix before they are run.
+- The k² choice: dividing flow targets by k² at the catchment centroid gives targets consistent with NWM's
+  own land model (and with its ET/SWE targets). Keeping them as is emulates NWM streamflow. Either way,
+  report that NWM's lateral inflow under-counts its land runoff by 0–7% depending on latitude.
