@@ -138,12 +138,15 @@ streamflow at the outlet reach (5 years, so storage is small).
 - Budget [E, 45 basins]: the predicted P - ET - Q residual (Q/P)(1/k^2 - 1) tracks the observed one
   (Spearman 0.76; mean 1.9% vs 1.5% of P): most of NWM's basin-wide budget gap (2026-11-25) is this
   area loss.
-- Calibration test [E, partial: 23 of 45 basins, paired runs `k2test-{nwm,k2}-<gage>` on the Mac,
-  default method, 1 seed]: with k^2-corrected targets the calibrated outlet volume moves from 0.957
-  to 0.990 of USGS (held-out; closer to 1 in 14 of 23; NWM itself 1.02). Held-out catchment KGE vs
-  own targets unchanged (median -0.001), vs plain NWM -0.011; ET/NWM 1.026 -> 1.022 (closer in 14);
-  USGS daily KGE 0.603 -> 0.587 (better in 9; within seed noise). So the correction fixes volume,
-  not fit; it does not remove the ET-vs-flow tension at Greenbrier (ET 1.3x either way).
+- Calibration test [E, all 45 basins, paired runs `k2test-{nwm,k2}-<gage>` on the Mac, default
+  method, 1 seed; `k2_calibration/pairs.json`]: with k^2-corrected targets the calibrated outlet
+  volume moves from 0.921 to 0.956 of USGS (held-out median; closer to 1 in 30 of 44 basins with
+  usable USGS; NWM itself 1.007). Fit unchanged: catchment KGE vs own targets median difference
+  0.000 (better in 22 of 45); USGS daily KGE 0.431 -> 0.467 but better in only 23 of 44 (noise);
+  ET/NWM 0.974 -> 0.938 (closer in 21). So the correction fixes volume, not fit, and does not remove
+  the ET-vs-flow tension at Greenbrier (ET 1.3x either way).
+- For reference, same runs: held-out USGS daily KGE uncalibrated -0.05, calibrated 0.43, NWM 0.57
+  (calibration beats NWM in 12 of 44, within 0.05 in 20); arid and plains basins pull the median down.
 - What it means:
   - Our flow targets are NWM volume over the true (Albers) catchment area, so they are ~5% short of
     the water NWM's own land model (and its ET and SWE targets) imply. A calibration that matches NWM
