@@ -1,0 +1,7 @@
+# M2: all 13 CFE parameters (no Morris screening), best of 3 DDS seeds x 500 iterations, stage 1 where
+# gated in (brief all-13 results; VPU 06 and VPU 09 ran it without stage 1). docs/layers/L3_method.md D3.2.
+[screen]
+enabled = false
+
+[calibrate]
+seeds = 3
