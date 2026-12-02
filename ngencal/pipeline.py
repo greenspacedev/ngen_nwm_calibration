@@ -21,7 +21,7 @@ class Run:
     method: dict
     engine: Engine
     threads: int
-    targets: str = "k2"       # k2 | nwm | budget | clusters
+    targets: str = "nwm"      # nwm | budget | k2 | clusters
     orphans: bool = False     # add orphan NWM reaches to their home catchments (scripts/orphan_targets.py)
     route: bool = False
     prep_from: Path | None = None
