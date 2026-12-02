@@ -15,6 +15,16 @@
   },
   "orphan_reaches": 1,
   "cats_with_orphans": 1,
+  "area_ratio_quantiles": {
+    "0.05": 0.997,
+    "0.25": 0.999,
+    "0.5": 1.0,
+    "0.75": 1.001,
+    "0.95": 1.004
+  },
+  "area_ratio_outside_0.8_1.25": 0,
+  "orphan_area_km2": 0.0,
+  "divide_area_km2": 362.6,
   "flag_rate_topo_ok": 0.0,
   "flag_rate_topo_bad": 0.0
 }

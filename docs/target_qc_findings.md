@@ -116,3 +116,39 @@ streamflow at the outlet reach (5 years, so storage is small).
   The bucket/grid check gives a per-catchment test of which catchments need it.
 - [P] Pick VPUs for the next runs with `conus/by_vpu.csv`: VPUs 13, 09, 17, 04 need the orphan
   fix first.
+
+## 6. NWM loses ~5% of its land runoff between grid and channel (map projection)
+
+- Code [E, wrf_hydro_nwm_public@ca0beb5]: on a projected grid (NWM v3.0 CONUS: `DXRT = 250.0`,
+  `UDMP_OPT = 1`), `get_dxdy_mp` (`src/Routing/module_HYDRO_utils.F90`) gives every land and routing
+  cell its nominal area dx*dy. The bucket inflow (`module_GW_baseflow.F90`) and the channel inflow are
+  depth x that nominal area. The NWM grid is Lambert conformal on a sphere (standard parallels 30/60N);
+  a "1 km" cell covers 1/k^2 km^2 of ground, k the map scale factor. So the volume NWM puts in its
+  buckets and channels is k^2 times the water its land model makes: k^2 = 1.01 at 28N, 0.95 at 38N,
+  0.93 at 45N. Area-weighted over CONUS (RouteLink lat/lon x NHDPlus area): 0.952, a 4.8% loss.
+- Greenbrier [E, GWOUT zarr]: bucket inflow 171.0 mm/yr vs land-grid UGDRNOFF 181.1 mm/yr: 0.944;
+  k^2 there 0.946. Not storage: bucket depth rose 6 mm over the 5 years; mean inflow = outflow.
+- Sweep basins, all 45 [E, `sweep_components/k2_test.txt`, `per_basin.csv`]: basin-total bucket/grid
+  ratio 0.87-1.22, median 0.95; divided by k^2 it centres on 1.00 (mean 1.003): 33 of 45 basins
+  within 2% of k^2, vs 4 of 45 within 2% of 1. Southern Texas (k^2 ~1.00) shows 1.006/1.006; the
+  northern tier (k^2 0.933) 0.99-1.00. Outliers: Florida 02312200 (0.947 vs k^2 1.014; flat wetland)
+  and Kansas 07145700 (0.873) below; four small dry/snowy Great Basin and Wyoming basins above
+  (09306242 1.22, 10172700 1.05, 10023000 1.02, 09210500 0.99 vs 0.94) [H: deep percolation or snow
+  over cells outside the bucket weights; not checked].
+- Budget [E, 45 basins]: the predicted P - ET - Q residual (Q/P)(1/k^2 - 1) tracks the observed one
+  (Spearman 0.76; mean 1.9% vs 1.5% of P): most of NWM's basin-wide budget gap (2026-11-25) is this
+  area loss.
+- Calibration test [E, partial: 23 of 45 basins, paired runs `k2test-{nwm,k2}-<gage>` on the Mac,
+  default method, 1 seed]: with k^2-corrected targets the calibrated outlet volume moves from 0.957
+  to 0.990 of USGS (held-out; closer to 1 in 14 of 23; NWM itself 1.02). Held-out catchment KGE vs
+  own targets unchanged (median -0.001), vs plain NWM -0.011; ET/NWM 1.026 -> 1.022 (closer in 14);
+  USGS daily KGE 0.603 -> 0.587 (better in 9; within seed noise). So the correction fixes volume,
+  not fit; it does not remove the ET-vs-flow tension at Greenbrier (ET 1.3x either way).
+- What it means:
+  - Our flow targets are NWM volume over the true (Albers) catchment area, so they are ~5% short of
+    the water NWM's own land model (and its ET and SWE targets) imply. A calibration that matches NWM
+    flow and NWM ET at once has to hide that 5%; part of the ET-vs-flow trade-off [H].
+  - [P] Option: divide flow targets by k^2 at the catchment centroid (exact, cheap) to get
+    land-consistent targets; or keep them as NWM flow, if the goal is to emulate NWM's streamflow.
+    Will/advisor call. Either way, say it in the brief: NWM's lateral inflow under-counts its own
+    land runoff by 0-7% depending on latitude.

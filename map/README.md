@@ -7,7 +7,7 @@ in the browser from their LCC definition). Click a catchment for its numbers, it
 its 1 km land cells. Findings: `docs/target_qc_findings.md`.
 
 Run locally: `python -m http.server -d map 8765`, open http://127.0.0.1:8765/#gage-03180500.
-Local-only URL options: `?stat=sfc_mm&cat=cat-796202`.
+Local-only URL options: `?stat=sfc_mm&cat=cat-796202&on=routing_250m,nwm_catchments`.
 
 ## Data
 

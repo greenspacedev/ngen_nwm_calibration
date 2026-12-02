@@ -63,7 +63,7 @@ def basin(
     screen: Annotated[Optional[bool], typer.Option("--screen/--no-screen", help="Morris screening of the CFE params", rich_help_panel=G_METHOD)] = None,
     snow: Annotated[Optional[bool], typer.Option("--snow/--no-snow", help="stage 1 (Noah snow vs NWM SWE) where gated in", rich_help_panel=G_METHOD)] = None,
     snow_iterations: Annotated[Optional[int], typer.Option(help="DDS iterations for stage 1", rich_help_panel=G_METHOD)] = None,
-    targets: Annotated[str, typer.Option(help="nwm (per catchment), budget (budget-scaled) or clusters (planned)", rich_help_panel=G_METHOD)] = "nwm",
+    targets: Annotated[str, typer.Option(help="nwm (per catchment), budget (budget-scaled), k2 (NWM map-area loss undone; experimental) or clusters (planned)", rich_help_panel=G_METHOD)] = "nwm",
     route: Annotated[bool, typer.Option(help="also route with t-route and score the outlet hourly (planned; Docker)", rich_help_panel=G_METHOD)] = False,
     prep_from: Annotated[Optional[Path], typer.Option(help="copy an existing NGIAB folder instead of running ngiab-prep", rich_help_panel=G_STEPS)] = None,
     steps: Annotated[Optional[str], typer.Option(help=f"only these steps (comma list of {','.join(STEP_NAMES)})", rich_help_panel=G_STEPS)] = None,
@@ -233,8 +233,8 @@ def _run_basin(gage, workspace, name, engine, threads, m, targets, route, prep_f
     from .pipeline import Run, run_steps
     from .steps.report import final_lines
     ui.VERBOSE = verbose
-    if targets not in ("nwm", "budget", "clusters"):
-        raise SystemExit("--targets must be nwm, budget or clusters")
+    if targets not in ("nwm", "budget", "k2", "clusters"):
+        raise SystemExit("--targets must be nwm, budget, k2 or clusters")
     if targets == "clusters":
         raise SystemExit("--targets clusters: planned (true grouped calibration, option (a)); use nwm or budget for now")
     ws = Workspace.resolve(workspace)
