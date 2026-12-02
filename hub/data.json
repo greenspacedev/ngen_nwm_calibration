@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 14:34",
+ "built": "2026-12-02 14:37",
  "branch": "methodology",
- "commit": "69e4379 + uncommitted docs",
+ "commit": "bc1823b + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/methodology/docs/roadmap.md",
@@ -95,7 +95,7 @@
      "id": "Q0.7",
      "thread": "Fixed benchmark sets (B-dev, B-confirm, B-region, B-gap, locked VPU)",
      "status": "decide",
-     "next_step": "choose the locked VPU and the B-gap basins (D0.3)",
+     "next_step": "B-dev, B-confirm, B-region are in `ngencal/benchmarks/sets.toml` (PR #13); still to choose: the locked VPU and B-gap basins (D0.3)",
      "links": "D0.3",
      "layer": 0,
      "kind": "threads",
@@ -2200,8 +2200,8 @@
     {
      "id": "Q5.1",
      "thread": "`ngencal vpu` (whole-VPU calibration)",
-     "status": "built",
-     "next_step": "merge PR #6; add stage 1, USGS and classify_v2 to VPU mode",
+     "status": "done",
+     "next_step": "merged (PR #6); still to add: stage 1, USGS and classify_v2 in VPU mode",
      "links": "F5.3, X5.2, X5.3",
      "layer": 5,
      "kind": "threads",
@@ -2254,8 +2254,8 @@
     {
      "id": "Q5.5",
      "thread": "Run manifests and method versions (methodology §2)",
-     "status": "open",
-     "next_step": "`ngencal` writes `runs/<name>/manifest.json`; `method_*.toml` per M version",
+     "status": "built",
+     "next_step": "PR #13: `runs/<name>/manifest.json`, `ngencal/methods/M1.toml`, `M2.toml`; Mac must run from a git clone",
      "links": "D0.4",
      "layer": 5,
      "kind": "threads",
@@ -2609,12 +2609,12 @@
    },
    {
     "day": "Wed (Will)",
-    "work": "merge #6, #7, #8, #9 (done: #9's default is back to `nwm`; stale branches deleted, kept as local `archive/*` tags)",
+    "work": "merged #6, #7, #8, #9 (done; #9's default is back to `nwm`; stale branches deleted, kept as local `archive/*` tags)",
     "ids": "G0"
    },
    {
     "day": "Wed (Claude)",
-    "work": "branch `run-manifest`: manifest.json per run, `method_m1.toml` / `method_m2.toml`, benchmark set files (B-dev, B-confirm, B-region) in the repo",
+    "work": "done: PR #13 (run manifest, `ngencal/methods/M1.toml` / `M2.toml`, `ngencal/benchmarks/sets.toml`)",
     "ids": "G0, Q5.5, D0.3"
    },
    {

@@ -16,11 +16,11 @@ the CLI design in [`cli_plan.md`](../cli_plan.md), and phase 4 notes in [`notes_
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q5.1 | `ngencal vpu` (whole-VPU calibration) | built | merge PR #6; add stage 1, USGS and classify_v2 to VPU mode | F5.3, X5.2, X5.3 |
+| Q5.1 | `ngencal vpu` (whole-VPU calibration) | done | merged (PR #6); still to add: stage 1, USGS and classify_v2 in VPU mode | F5.3, X5.2, X5.3 |
 | Q5.2 | Rust kernel phase 4 (bulk data prep, VPU driver) | running | student account, branch `cfe-rust` | F5.1 |
 | Q5.3 | Benchmark VM | open | rebuild on the new Proxmox VM (old one destroyed 2026-11-24); README step by step | |
 | Q5.4 | Forcing prep cost and reliability | open | VPU 09 prep took 2 h 11 m, 19.6 GB; ngiab-prep hangs, hence a watchdog | F5.4 |
-| Q5.5 | Run manifests and method versions (methodology §2) | open | `ngencal` writes `runs/<name>/manifest.json`; `method_*.toml` per M version | D0.4 |
+| Q5.5 | Run manifests and method versions (methodology §2) | built | PR #13: `runs/<name>/manifest.json`, `ngencal/methods/M1.toml`, `M2.toml`; Mac must run from a git clone | D0.4 |
 | Q5.6 | QC map tool / OmniMap merge | decide | share it, and merge into Josh's OmniMap (D5.3) | X1.4 |
 | Q5.7 | Native engine | done | default on macOS and Linux; Docker optional | F5.6, D5.2 |
 | Q5.8 | ngen NetCDF forcing bug, upstream report | open | Will to raise with Josh before filing upstream | F5.5, D5.4 |
