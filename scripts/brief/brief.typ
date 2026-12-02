@@ -85,6 +85,18 @@ Noah-OWP-Modular (NOM) and CFE. The calibration search runs a Rust rewrite of CF
 standard CFE to within about 10#super[−7] KGE, and all reported scores come from the standard modules
 run in ngen.
 
+\[Idea, how the target is built: NWM reaches are assigned to NextGen catchments by ID (the hydrofabric
+records the NHDPlus reach ID each flowpath came from, which NWM also uses), not by overlapping areas;
+a reach split between flowpaths is shared by length. ET and snow are assigned by area, from the 1 km
+land grid.\]
+
+\[Idea, QC of that mapping (in progress): checked against NWM's own river network (RouteLink) for all
+of CONUS: the assigned reaches drain where NextGen says in 95% of catchments (most of the rest only
+move a confluence by one flowpath, which doesn't change an unrouted target). 4.7% of NWM reaches belong
+to no catchment, mostly across the Canadian and Mexican borders, where 108 very large divides (6.4% of
+the hydrofabric's area) carry the inflow of only 1-4 NWM reaches. Area check against NHDPlus: TBD.
+Map tool for inspecting this: TBD link.\]
+
 Each catchment is classified from the NWM's own water balance and snow. Where snow matters, NOM snow is
 calibrated against NWM SWE. The original approach was to use a Morris screening to determine which of
 the 13 CFE parameters to tune, but calibrating all 13, keeping the best of three independent searches,
