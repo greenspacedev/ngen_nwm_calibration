@@ -1,0 +1,60 @@
+# Benchmark sets (docs/methodology.md §2). A run's manifest lists every set its gage or VPU belongs to.
+# B-dev / B-confirm: random half per basin group of the 44-basin sweep (seed 1, 2026-11-30;
+# improvement_2026-11-30/dev_confirm_split.csv). Choose methods on B-dev, report on B-confirm.
+# B-region: whole VPUs used as regional tests. The locked VPU (decision D0.3) is added here once chosen,
+# under [locked], and must not be run until the method is frozen.
+
+[B-dev]
+gages = [
+  "06344600",  # arid (rain-fed)
+  "06853800",  # arid (rain-fed)
+  "07315200",  # arid (rain-fed)
+  "09447800",  # arid (rain-fed)
+  "10166430",  # arid (rain-fed)
+  "10172700",  # arid (snowmelt)
+  "10321590",  # arid (snowmelt)
+  "10329500",  # arid-like
+  "01052500",  # mixed snow/rain
+  "01510000",  # mixed snow/rain
+  "08378500",  # mixed snow/rain
+  "02014000",  # rain
+  "02092500",  # rain
+  "02312200",  # rain
+  "03180500",  # rain
+  "03340800",  # rain
+  "04197100",  # rain
+  "05592050",  # rain
+  "07145700",  # rain
+  "04040500",  # snow
+  "09210500",  # snow
+  "10173450",  # snow
+  "11523200",  # snow
+  "12186000",  # snow
+]
+
+[B-confirm]
+gages = [
+  "09306242",  # arid (rain-fed)
+  "09497980",  # arid (rain-fed)
+  "09512280",  # arid (rain-fed)
+  "11224500",  # arid (rain-fed)
+  "08324000",  # arid (snowmelt)
+  "10023000",  # arid (snowmelt)
+  "04296000",  # mixed snow/rain
+  "06431500",  # mixed snow/rain
+  "02118500",  # rain
+  "02450250",  # rain
+  "03159540",  # rain
+  "03439000",  # rain
+  "03498500",  # rain
+  "03500000",  # rain
+  "08066300",  # rain
+  "12020000",  # rain
+  "10154200",  # snow
+  "10234500",  # snow
+  "10242000",  # snow
+  "12141300",  # snow
+]
+
+[B-region]
+vpus = ["06", "09"]
