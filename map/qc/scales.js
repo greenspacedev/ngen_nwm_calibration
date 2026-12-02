@@ -31,6 +31,10 @@ export const SCALES = {
   ugdrnoff_mm_yr: { kind: "interp", stops: [[0, "#ffffcc"], [50, "#a1dab4"], [150, "#41b6c4"], [300, "#2c7fb8"], [600, "#253494"]] },
   bucket_ratio: { kind: "ratio", stops: RATIO,
     note: "qBucket in the target / NWM underground runoff over the catchment's own area (1 km grid). 1 = the ID mapping hands the catchment the water its land makes." },
+  bucket_ratio_k2: { kind: "ratio", stops: RATIO,
+    note: "Bucket / grid ratio divided by k², NWM's map-projection area factor (WRF-Hydro counts each Lambert cell as exactly 1 km², so its buckets get k² of the land's water: 0.93 at 45°N, 1.0 at 30°N). 1 = fully explained." },
+  k2: { kind: "ratio", stops: RATIO,
+    note: "k²: the share of the land model's runoff volume NWM passes to its buckets and channels at this latitude (Lambert conformal grid, cells counted as their nominal area)." },
 };
 
 const value = (k) => ["to-number", ["get", k]];

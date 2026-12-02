@@ -74,6 +74,10 @@
    "label": "Grid underground runoff (mm/yr)",
    "description": "NWM land-model UGDRNOFF averaged over the catchment by 1 km cell overlap"
   },
+  "bucket_ratio_k2": {
+   "label": "Bucket / grid ratio \u00f7 k\u00b2",
+   "description": "bucket_ratio / k2: what is left after NWM's map-projection area loss"
+  },
   "bucket_ratio": {
    "label": "Bucket / grid ratio",
    "description": "qBucket target / UGDRNOFF from the 1 km grid over the catchment (1 = the crosswalk gives the catchment the land NWM's buckets drain)"

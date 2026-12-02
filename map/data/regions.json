@@ -1,1 +1,8 @@
-[{"id":"gage-03180500","label":"Greenbrier R. at Durbin, WV (03180500)"},{"id":"vpu09","label":"VPU 09: Souris-Red-Rainy (large, ~35 MB)"}]
+[{"id":"gage-03180500","label":"Greenbrier R., WV: surface pile-up on the outlet reach"},
+ {"id":"gage-01052500","label":"Diamond R., NH: a clean basin (bucket = k² × grid)"},
+ {"id":"gage-05592050","label":"Robinson Ck, IL: target 94% surface runoff"},
+ {"id":"gage-09447800","label":"Bonita Ck, AZ: arid, 71% of targets flagged"},
+ {"id":"gage-10321590","label":"Susie Ck, NV: snowmelt-arid, orphan reaches"},
+ {"id":"gage-03498500","label":"Little R., TN: interior orphan reaches"},
+ {"id":"gage-02312200","label":"Little Withlacoochee R., FL: wetland, k² exception"},
+ {"id":"vpu09","label":"VPU 09: Souris-Red-Rainy (large, ~35 MB)"}]
