@@ -1,0 +1,126 @@
+{
+ "arm": "v1",
+ "gage": "12186000",
+ "set": "",
+ "source": "/Users/wburns/cal/ngencal/workspace/runs/v1-12186000",
+ "bundle": "/Users/wburns/cal/ngencal/workspace/runs/v1-12186000/bundle",
+ "uncalibrated": false,
+ "class": "snow",
+ "qa_flag": {
+  "cat-3061399": false,
+  "cat-3061370": false,
+  "cat-3061366": false,
+  "cat-3061380": false,
+  "cat-3061367": false,
+  "cat-3061406": false,
+  "cat-3061368": false,
+  "cat-3061365": false,
+  "cat-3061378": false,
+  "cat-3061379": false,
+  "cat-3061374": false,
+  "cat-3061376": false,
+  "cat-3061377": false,
+  "cat-3061412": false,
+  "cat-3061179": false,
+  "cat-3061384": false,
+  "cat-3061369": false,
+  "cat-3061383": false,
+  "cat-3061372": false,
+  "cat-3061185": false,
+  "cat-3061408": false,
+  "cat-3061183": false,
+  "cat-3061371": false,
+  "cat-3061403": false,
+  "cat-3061387": false,
+  "cat-3061389": false,
+  "cat-3061385": false,
+  "cat-3061390": false,
+  "cat-3061411": false,
+  "cat-3061373": false,
+  "cat-3061400": false,
+  "cat-3061181": false,
+  "cat-3061394": false,
+  "cat-3061391": false,
+  "cat-3061382": false,
+  "cat-3061398": false,
+  "cat-3061375": false,
+  "cat-3061401": false,
+  "cat-3061407": false,
+  "cat-3061184": false,
+  "cat-3061386": true,
+  "cat-3061182": false,
+  "cat-3061381": true,
+  "cat-3061186": false,
+  "cat-3061188": false,
+  "cat-3061397": false,
+  "cat-3061392": false,
+  "cat-3061410": false,
+  "cat-3061395": false,
+  "cat-3061180": true,
+  "cat-3061393": false,
+  "cat-3061187": true,
+  "cat-3061396": true,
+  "cat-3061388": true,
+  "cat-3061402": true,
+  "cat-3061404": true,
+  "cat-3061409": true,
+  "cat-3061405": true
+ },
+ "ranges": {
+  "b": [
+   1.0,
+   15.0
+  ],
+  "satpsi": [
+   0.01,
+   0.955
+  ],
+  "satdk": [
+   1e-07,
+   0.000726,
+   "log"
+  ],
+  "maxsmc": [
+   0.16,
+   0.7
+  ],
+  "refkdt": [
+   0.1,
+   4.0
+  ],
+  "slope": [
+   0.0,
+   1.0
+  ],
+  "max_gw_storage": [
+   0.01,
+   0.25
+  ],
+  "expon": [
+   1.0,
+   8.0
+  ],
+  "Cgw": [
+   1.8e-06,
+   0.01,
+   "log"
+  ],
+  "Klf": [
+   0.0,
+   1.0
+  ],
+  "Kn": [
+   0.0,
+   1.0
+  ],
+  "wltsmc": [
+   0.01,
+   0.138
+  ],
+  "alpha_fc": [
+   0.1,
+   0.5
+  ]
+ },
+ "manifest": null
+}
