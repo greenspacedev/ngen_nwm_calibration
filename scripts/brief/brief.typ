@@ -85,6 +85,29 @@ Noah-OWP-Modular (NOM) and CFE. The calibration search runs a Rust rewrite of CF
 standard CFE to within about 10#super[−7] KGE, and all reported scores come from the standard modules
 run in ngen.
 
+\[Idea, how the target is built: NWM reaches are assigned to NextGen catchments by ID (the hydrofabric
+records the NHDPlus reach ID each flowpath came from, which NWM also uses), not by overlapping areas;
+a reach split between flowpaths is shared by length. ET and snow are assigned by area, from the 1 km
+land grid.\]
+
+\[Idea, QC of that mapping (in progress): checked for all of CONUS against NWM's own river network
+(RouteLink) and the NHDPlus areas. The ID mapping holds: catchment areas match NHDPlus within 0.5% in
+90% of catchments, the assigned reaches drain where NextGen says in 95%, and each catchment's bucket
+inflow matches the groundwater runoff NWM's land model makes on that catchment (median 0.93). Two
+real problems: (1) 4.7% of NWM reaches belong to no NextGen catchment, mostly across the Canadian
+and Mexican borders, where 108 very large divides (6.4% of the hydrofabric's area) get the inflow of
+only 1-4 reaches; in VPU 09 these reaches carry 22% of the region's inflow. (2) NWM routes surface
+runoff over its 250 m grid onto larger channels, so per-catchment surface targets are noisy
+(headwater reaches get little, mid-size rivers a lot). Map (private until shared): https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5k7\]
+
+\[Idea, a property of NWM itself: WRF-Hydro counts each cell of its Lambert conformal grid as exactly
+1 km2 (250 m cells as 62,500 m2), but the cells cover 1/k2 of that on the ground, k the map scale factor.
+So NWM's buckets and channels receive k2 of the runoff its own land model makes: about 95% over CONUS,
+93% in the northern tier, ~100% near 30N. Across 45 test basins the bucket inflow matches the land
+grid's runoff once divided by k2 (33 of 45 within 2%), and the loss explains most of NWM's per-basin
+water-budget gap. Correcting our targets for it brings calibrated outlet volume from 0.92 to 0.96 of
+USGS (closer in 30 of 44 basins) without changing the fit.\]
+
 Each catchment is classified from the NWM's own water balance and snow. Where snow matters, NOM snow is
 calibrated against NWM SWE. The original approach was to use a Morris screening to determine which of
 the 13 CFE parameters to tune, but calibrating all 13, keeping the best of three independent searches,

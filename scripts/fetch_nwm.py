@@ -13,7 +13,9 @@ Writes to <out_dir>:
 Notes:
     - The network table's hf_id is the NOAA reference fabric / NHDPlus COMID, which is NWM's
       feature_id. The lowest hf_hydroseq on a flowpath is its downstream end.
-    - Per-catchment NWM lateral inflow = sum of q_lateral over all rows with that cat_id.
+    - Per-catchment NWM lateral inflow = sum of qSfcLatRunoff + qBucket over all rows with that
+      cat_id (weighted by the crosswalk). Not q_lateral: the retrospective zarr packs q_lateral at
+      0.1 m3/s, so small reaches read 0 and it sums ~23% low (docs/target_qc_findings.md section 7).
     - NWM times are the model valid time (end of the hour), as stored in the zarr. No shift
       is applied here; alignment with t-route output is checked separately.
 """
@@ -95,7 +97,11 @@ def main():
     ids = np.unique(xw["nwm_feature_id"].values)  # a reach shared by two flowpaths is listed twice
     missing = np.setdiff1d(ids, ds.feature_id.values)
     if len(missing):
-        raise ValueError(f"NWM reaches not in the zarr: {missing}")
+        # hydrofabric ids NWM doesn't have (seen near the Canadian border): their share of a target
+        # is absent, as in fetch_nwm_vpu.py's missing_reaches.csv
+        print(f"WARNING: {len(missing)} crosswalk reaches not in the zarr (left out): {missing}")
+        xw[xw.nwm_feature_id.isin(missing)].to_csv(out_dir / "missing_reaches.csv", index=False)
+        ids = np.setdiff1d(ids, missing)
 
     sub = ds[VARS].sel(feature_id=ids, time=slice(start, end))
     t0 = time.time()

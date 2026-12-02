@@ -1,0 +1,2 @@
+# VPU-size bundles are large; rebuild with scripts/build_map_data.py
+vpu*/

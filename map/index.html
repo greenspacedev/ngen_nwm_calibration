@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NWM to NextGen target QC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="panel">
+  <header>
+    <h1>NWM &rarr; NextGen target QC</h1>
+    <p id="region-name" class="sub">Loading&hellip;</p>
+  </header>
+
+  <label class="field">Region
+    <select id="region"></select>
+  </label>
+  <label class="field">Colour catchments by
+    <select id="stat"></select>
+  </label>
+  <div id="legend" aria-live="polite"></div>
+  <p id="legend-note" class="note"></p>
+
+  <section id="summary" class="figs"></section>
+
+  <fieldset id="layers">
+    <legend>Layers</legend>
+    <label><input type="checkbox" data-layer="divides" checked> <span class="sw sw-fill"></span> NextGen catchments</label>
+    <label><input type="checkbox" data-layer="flowpaths" checked> <span class="sw sw-fp"></span> NextGen flowpaths</label>
+    <label><input type="checkbox" data-layer="nwm_reaches" checked> <span class="sw sw-nwm"></span> NWM reaches <small>(red = in no catchment)</small></label>
+    <label><input type="checkbox" data-layer="nwm_catchments"> <span class="sw sw-nhd"></span> NHDPlus catchments of NWM reaches</label>
+    <label><input type="checkbox" data-layer="land_1km" checked> <span class="sw sw-grid"></span> NWM 1 km land grid <small id="g-land_1km"></small></label>
+    <label><input type="checkbox" data-layer="routing_250m"> <span class="sw sw-grid2"></span> NWM 250 m routing grid <small id="g-routing_250m"></small></label>
+    <label><input type="checkbox" data-layer="basemap" checked> Basemap <small>(OpenStreetMap; needs internet)</small></label>
+  </fieldset>
+
+  <form id="find" class="field">
+    <label for="find-id">Find a catchment</label>
+    <div class="row"><input id="find-id" placeholder="cat-796195" autocomplete="off"><button>Go</button></div>
+    <p id="find-msg" class="note"></p>
+  </form>
+
+  <section id="details"><p class="note">Click a catchment to see its NWM reaches, its 1 km land cells and its numbers.</p></section>
+
+  <details id="method">
+    <summary>How the targets are built</summary>
+    <ul>
+      <li><b>Flow</b> is mapped by ID. Each NextGen flowpath <code>wb-N</code> lists the NHDPlus reaches (COMIDs) it came from; NWM uses the same COMIDs. The target for <code>cat-N</code> is NWM's <code>qSfcLatRunoff + qBucket</code> summed over those reaches. A reach split across flowpaths is shared by length.</li>
+      <li><b>ET and snow</b> are mapped by area: each catchment's share of every 1 km land cell it overlaps (yellow cells when you click one).</li>
+      <li>In NWM, <code>qBucket</code> reaches a channel through NHDPlus catchment polygons on the 1 km grid; <code>qSfcLatRunoff</code> is routed across the 250 m grid to channel cells, so it can cross catchment lines.</li>
+      <li><b>Checks</b>: area (NextGen vs NHDPlus area of the mapped reaches), topology (do the mapped reaches drain where NextGen says, using NWM's RouteLink), orphans (NWM reaches in no catchment), and the earlier runoff and budget flags.</li>
+    </ul>
+  </details>
+  <p class="note foot">Built by <code>scripts/build_map_data.py</code> from <code>scripts/qc_crosswalk.py</code>; layer ids follow OmniMap's (cat-N, wb-N, COMID).</p>
+</aside>
+<main id="map" aria-label="Map"></main>
+
+<script src="vendor/proj4.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

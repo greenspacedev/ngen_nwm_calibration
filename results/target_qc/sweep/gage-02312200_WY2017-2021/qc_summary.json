@@ -1,0 +1,29 @@
+{
+  "catchments": 15,
+  "with_target": 15,
+  "no_flowline": 0,
+  "nwm_reaches_mapped": 37,
+  "topo_ok": 11,
+  "topo_ok_loose": 13,
+  "multi_chain": 0,
+  "multi_exit": 0,
+  "exit_to": {
+    "ds": 11,
+    "converge1": 2,
+    "unmapped": 2
+  },
+  "orphan_reaches": 0,
+  "cats_with_orphans": 0,
+  "area_ratio_quantiles": {
+    "0.05": 0.977,
+    "0.25": 0.998,
+    "0.5": 1.0,
+    "0.75": 1.001,
+    "0.95": 1.008
+  },
+  "area_ratio_outside_0.8_1.25": 0,
+  "orphan_area_km2": 0.0,
+  "divide_area_km2": 365.7,
+  "flag_rate_topo_ok": 0.0,
+  "flag_rate_topo_bad": 0.0
+}
