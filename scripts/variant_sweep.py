@@ -20,6 +20,9 @@ Variant knobs:
   --iterations N, --seeds K  DDS budget; with K > 1 the best seed per catchment is kept (as ngencal)
   --seed-start S             first seed (default 1); --seed-start 2 --seeds 1 gives an independent replicate
   --split dev|confirm|all    only the basins on that side of the dev/confirm split (--split-file)
+  --set optimizer=nsga2      search: dds (default), nsga2, nsga2_mo, padds (see rust/cfe-calib/src/optim.rs);
+                             --set pop_size=N for NSGA-II; the budget is still --iterations + 1 evaluations
+  --prune                    delete each seed's history.csv and checkpoint data once read (large budgets)
 
 Writes <out>/<variant>/<gage>/{config.toml, seed*/, best_params.csv, score_calib.csv,
 score_valid.csv} and appends one row per basin to <out>/<variant>/summary.csv: medians over
@@ -103,6 +106,7 @@ def main():
     ap.add_argument("--exclude", nargs="*", default=[])
     ap.add_argument("--cfe-calib", default=str(REPO / "rust" / "target" / "release" / "cfe-calib"))
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--prune", action="store_true", help="delete history.csv and checkpoint data per seed")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
@@ -146,6 +150,10 @@ def main():
                 run([a.cfe_calib, "calibrate", cfg_f, "--bundle", rd / "bundle", "--name", f"seed{s}",
                      "--out-root", gd, "--repo", "/", "--seed", s, "--threads", a.threads], log)
             per.append(pd.read_csv(sd / "best_params.csv").assign(seed=s))
+            if a.prune:
+                (sd / "history.csv").unlink(missing_ok=True)
+                for f in (sd / "checkpoint").glob("*.f64"):
+                    f.unlink()
         best = (pd.concat(per).sort_values("kge", ascending=False).groupby("cat_id", sort=False).head(1)
                 .drop(columns="seed").sort_values("cat_id"))
         best.to_csv(gd / "best_params.csv", index=False)
