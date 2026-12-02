@@ -152,3 +152,24 @@ streamflow at the outlet reach (5 years, so storage is small).
     land-consistent targets; or keep them as NWM flow, if the goal is to emulate NWM's streamflow.
     Will/advisor call. Either way, say it in the brief: NWM's lateral inflow under-counts its own
     land runoff by 0-7% depending on latitude.
+
+
+## 7. q_lateral in the retrospective zarr is too coarse to use
+
+- [E, zarr encodings] NWM retrospective v3.0 CHRTOUT zarr stores `q_lateral` as int32 with scale
+  0.1 m3/s (and `streamflow` 0.01 m3/s), but `qSfcLatRunoff` and `qBucket` at 1e-5 m3/s.
+- [E, VPU 09, 40,313 non-lake reaches with orphans] sum of q_lateral 424.5 vs qSfcLatRunoff + qBucket
+  548.2 m3/s (0.77); per reach median 0.26 with many exact zeros; the gap shrinks with stream order
+  (0.74 on first-order reaches, 0.83 on fourth) as expected from rounding small values.
+- Our targets use qSfcLatRunoff + qBucket (chosen on 2026-11 because q_lateral didn't close the
+  outlet balance, `compare_nwm.py`); this is the reason. Anyone pulling NWM lateral inflow from the
+  retrospective zarr for small reaches (NGIAB tools, other calibration efforts) should do the same.
+  Hourly streamflow on small headwater reaches is also quantised to 0.01 m3/s.
+
+## 8. Orphan inflow across CONUS
+
+- [E, `conus/orphan_inflow_by_vpu.csv`, q_lateral, so a lower bound per section 7] 4,114 m3/s of NWM
+  lateral inflow enters orphan reaches. Almost all in VPU 04 Great Lakes (2,192 m3/s, 218 mm/yr over
+  the VPU's NextGen area) and VPU 17 Columbia (1,569, 63 mm/yr); then 01 (142), 13 (133), 09 (56;
+  103.6 with qSfc+qBucket). Elsewhere ~0. The orphan fix matters for 5 VPUs, mostly where NextGen
+  stops at the border but NWM's network does not.

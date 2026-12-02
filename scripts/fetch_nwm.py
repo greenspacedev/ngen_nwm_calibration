@@ -13,7 +13,9 @@ Writes to <out_dir>:
 Notes:
     - The network table's hf_id is the NOAA reference fabric / NHDPlus COMID, which is NWM's
       feature_id. The lowest hf_hydroseq on a flowpath is its downstream end.
-    - Per-catchment NWM lateral inflow = sum of q_lateral over all rows with that cat_id.
+    - Per-catchment NWM lateral inflow = sum of qSfcLatRunoff + qBucket over all rows with that
+      cat_id (weighted by the crosswalk). Not q_lateral: the retrospective zarr packs q_lateral at
+      0.1 m3/s, so small reaches read 0 and it sums ~23% low (docs/target_qc_findings.md section 7).
     - NWM times are the model valid time (end of the hour), as stored in the zarr. No shift
       is applied here; alignment with t-route output is checked separately.
 """
