@@ -63,5 +63,15 @@
     "ds;other;unmapped": 1
   },
   "orphan_reaches": 131588,
-  "cats_with_orphans": 14948
+  "cats_with_orphans": 14948,
+  "area_ratio_quantiles": {
+    "0.05": 0.995,
+    "0.25": 0.999,
+    "0.5": 1.0,
+    "0.75": 1.001,
+    "0.95": 1.005
+  },
+  "area_ratio_outside_0.8_1.25": 12855,
+  "orphan_area_km2": 461.2,
+  "divide_area_km2": 8253937.7
 }

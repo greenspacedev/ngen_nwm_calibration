@@ -25,6 +25,12 @@ export const SCALES = {
   n_orphan_in: { kind: "step", stops: [[0, "#e5e5e5"], [1, "#fdae61"], [10, "#f46d43"], [100, "#a50026"]],
     note: "NWM reaches mapped to no NextGen catchment that drain into this one. Their inflow is in NWM but in no target." },
   exit_to: { kind: "exit" },
+  sfc_mm: { kind: "interp", stops: [[0, "#ffffcc"], [100, "#a1dab4"], [400, "#41b6c4"], [1000, "#2c7fb8"], [3000, "#253494"]],
+    note: "NWM surface inflow (qSfcLatRunoff) the crosswalk gives each catchment. NWM routes surface runoff over its 250 m grid to channel cells, so it can pile up on some reaches and skip others." },
+  bkt_mm: { kind: "interp", stops: [[0, "#ffffcc"], [50, "#a1dab4"], [150, "#41b6c4"], [300, "#2c7fb8"], [600, "#253494"]] },
+  ugdrnoff_mm_yr: { kind: "interp", stops: [[0, "#ffffcc"], [50, "#a1dab4"], [150, "#41b6c4"], [300, "#2c7fb8"], [600, "#253494"]] },
+  bucket_ratio: { kind: "ratio", stops: RATIO,
+    note: "qBucket in the target / NWM underground runoff over the catchment's own area (1 km grid). 1 = the ID mapping hands the catchment the water its land makes." },
 };
 
 const value = (k) => ["to-number", ["get", k]];

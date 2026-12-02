@@ -19,12 +19,12 @@ const GRID_ZOOM = { land_1km: 9, routing_250m: 11 }; // lines appear from these 
 
 export function addQcLayers(map, bundle, ui) {
   const { meta } = bundle;
-  const has = (k) => bundle[k] && bundle[k].features?.length;
+  const has = (k) => (bundle[k] && bundle[k].features?.length) || (bundle.lazy && k in bundle.lazy);
 
   map.addSource("qc-divides", { type: "geojson", data: bundle.divides });
   map.addSource("qc-flowpaths", { type: "geojson", data: bundle.flowpaths });
   map.addSource("qc-nwm-reaches", { type: "geojson", data: has("nwm_reaches") ? bundle.nwm_reaches : EMPTY });
-  map.addSource("qc-nwm-catchments", { type: "geojson", data: has("nwm_catchments") ? bundle.nwm_catchments : EMPTY });
+  map.addSource("qc-nwm-catchments", { type: "geojson", data: bundle.nwm_catchments || EMPTY });
   map.addSource("qc-grid-land_1km", { type: "geojson", data: EMPTY });
   map.addSource("qc-grid-routing_250m", { type: "geojson", data: EMPTY });
   map.addSource("qc-sel-cells", { type: "geojson", data: EMPTY });
@@ -52,6 +52,9 @@ export function addQcLayers(map, bundle, ui) {
       "line-width": ["interpolate", ["linear"], ["zoom"], 7, 0.6, 13, 2.2],
       "line-dasharray": [1.5, 1],
     } });
+  map.addLayer({ id: "qc-nwm-points", type: "circle", source: "qc-nwm-reaches", filter: ["==", ["geometry-type"], "Point"],
+    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, 1.2, 12, 4],
+      "circle-color": ["case", ["==", ["get", "orphan"], 1], "#d7191c", "#18a0d8"], "circle-opacity": 0.8 } });
   map.addLayer({ id: "qc-sel-reaches", type: "line", source: "qc-nwm-reaches", filter: ["==", ["get", "wb_id"], "-"],
     paint: { "line-color": "#f2c400", "line-width": 5, "line-opacity": 0.9 } });
   map.addLayer({ id: "qc-sel-catchments", type: "line", source: "qc-nwm-catchments", filter: ["==", ["get", "wb_id"], "-"],
@@ -83,7 +86,7 @@ export function addQcLayers(map, bundle, ui) {
 
   function setLayer(name, on) {
     const ids = {
-      divides: ["qc-divides-fill"], flowpaths: ["qc-flowpaths"], nwm_reaches: ["qc-nwm-reaches"],
+      divides: ["qc-divides-fill"], flowpaths: ["qc-flowpaths"], nwm_reaches: ["qc-nwm-reaches", "qc-nwm-points"],
       nwm_catchments: ["qc-nwm-catchments-line"],
     }[name];
     if (name in gridOn) {
@@ -93,6 +96,17 @@ export function addQcLayers(map, bundle, ui) {
       return;
     }
     for (const id of ids || []) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    // large optional layers load the first time they are switched on (bundle.lazy[name]() -> geojson)
+    if (on && !bundle[name] && bundle.lazy?.[name]) {
+      const load = bundle.lazy[name];
+      delete bundle.lazy[name];
+      ui.status?.(`Loading ${name.replace("_", " ")}…`);
+      load().then((fc) => {
+        bundle[name] = fc;
+        map.getSource(`qc-${name.replace("_", "-")}`).setData(fc);
+        ui.status?.("");
+      }).catch((e) => ui.status?.(`Could not load ${name}: ${e.message}`));
+    }
   }
 
   // ---- selection ------------------------------------------------------

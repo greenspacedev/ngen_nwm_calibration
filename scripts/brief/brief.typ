@@ -90,12 +90,15 @@ records the NHDPlus reach ID each flowpath came from, which NWM also uses), not 
 a reach split between flowpaths is shared by length. ET and snow are assigned by area, from the 1 km
 land grid.\]
 
-\[Idea, QC of that mapping (in progress): checked against NWM's own river network (RouteLink) for all
-of CONUS: the assigned reaches drain where NextGen says in 95% of catchments (most of the rest only
-move a confluence by one flowpath, which doesn't change an unrouted target). 4.7% of NWM reaches belong
-to no catchment, mostly across the Canadian and Mexican borders, where 108 very large divides (6.4% of
-the hydrofabric's area) carry the inflow of only 1-4 NWM reaches. Area check against NHDPlus: TBD.
-Map tool for inspecting this: TBD link.\]
+\[Idea, QC of that mapping (in progress): checked for all of CONUS against NWM's own river network
+(RouteLink) and the NHDPlus areas. The ID mapping holds: catchment areas match NHDPlus within 0.5% in
+90% of catchments, the assigned reaches drain where NextGen says in 95%, and each catchment's bucket
+inflow matches the groundwater runoff NWM's land model makes on that catchment (median 0.93). Two
+real problems: (1) 4.7% of NWM reaches belong to no NextGen catchment, mostly across the Canadian
+and Mexican borders, where 108 very large divides (6.4% of the hydrofabric's area) get the inflow of
+only 1-4 reaches; in VPU 09 these reaches carry 22% of the region's inflow. (2) NWM routes surface
+runoff over its 250 m grid onto larger channels, so per-catchment surface targets are noisy
+(headwater reaches get little, mid-size rivers a lot). Map: link TBD.\]
 
 Each catchment is classified from the NWM's own water balance and snow. Where snow matters, NOM snow is
 calibrated against NWM SWE. The original approach was to use a Morris screening to determine which of
