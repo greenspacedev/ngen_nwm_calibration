@@ -13,9 +13,6 @@ Goal: one parameter set per NextGen catchment (~800k) so that Noah-OWP-Modular +
 
 | Date | Change |
 |---|---|
-| 2026-12-02 | **Pipeline-structure tests planned** (Will + advisor) [P: §7]: vary how each stage is calibrated (no Noah calibration, stage 1 without the fit-quality gate, a second Noah/CFE round, joint Noah + CFE, routed evaluation) on the 24 dev basins. Optimizer bake-off running first (branch `optimizers`: DDS vs NSGA-II / PA-DDS at 1,503 and 10,000 evaluations, 45 sweep basins); early 1,503-evaluation result: NSGA-II held-out median +0.003 over one DDS run, within noise so far. |
-| 2026-12-01 | **Classification v2 (test version)** [E: §2, `scripts/classify_v2.py`]: climate from PRISM normals + AORC forcing (UNEP aridity zones, Knoben 2018 indices, Koeppen seasonality), snow cuts fitted on CAMELS streamflow timing (0.26 / 0.69), NWM target checked against Budyko (Fu, CAMELS band) before it can set a class, low-yield cut fitted on held-out skill (NWM runoff ratio 0.21, not 0.10), landscape modifiers from the hydrofabric. Explains more of held-out KGE than the current classifier (sweep eta^2 0.458 vs 0.396; VPU 06 0.347 vs 0.134) and fixes the VPU 06 "arid" artifact (638/695 become target-unreliable). 7.6% of CONUS catchments are in climates no test basin covers (mostly true arid), plus untested urban, lake, karst, glacier and pothole types. Not wired into ngencal yet. |
-| 2026-12-01 | **Pegged parameters and NSE by flow regime** (advisor) [E: `scripts/brief/pegged.py`, `nse_regimes.py`]: values within 1% of a bound cluster by basin (21/24 parameter-bounds, beyond class), not by river-network neighbours; arid basins peg the water-holding combination (maxsmc high + wltsmc low, phi 0.55); humid basins peg Kn low and refkdt high with seeds agreeing (range candidates); Klf at 0 is the untouched default. NSE vs NWM: high flows fit (top 10%, held-out daily median 0.68-0.77 in humid classes), low flows don't (log NSE 0.19 in rain basins, +15% volume). |
 | 2026-11-30 | **Stage 1 (snow) speed** [E: Mac timings, Black River 04296000, 27 gated catchments]: stage 1 is most of a basin's compute (201 full model launches). Noah dominates: ~27 ms per catchment-year on one M4 core plus ~0.14 s per launch, linear in simulated years; CFE + SLoTH add ~10%, CSV output ~8%. Change (branch `snow-speed`): stage 1 runs Noah only with f64 output (`noah_only`, `output_format` in calibrate.py; ngencal turns both on). Same search path as before (params identical over 30 iterations, KGE within 4e-13), model time 0.39 → 0.31 s/iteration. Next: test fewer iterations (Black River median SWE KGE 0.92 at 50 vs 0.93 at 200) [P], and whether the spin-up year can go (−33%) [H]. |
 | 2026-11-28 | **Component objective and calibration windows (run 7, afternoon)** [E: `results/arid_mechanism/summary.md` §4]: new `component_weight` / `share_weight` objective in `calibrate.py` (CFE subsurface vs NWM `qBucket`, direct-runoff share vs `qSfcLatRunoff` share). At Susie Ck it reaches slow-flow KGE ~0.5 in calibration and drives surface flow to 0%, but held-out stays dry (-0.64). Calibration window (Schaake, 3 seeds): 2-yr -0.57, 3-yr -2.1, 5-yr wet+dry -1.7; Xinanjiang 5-yr gives the best calibration fit (0.37) and -0.76 held-out; Martin Ck windows -0.45 / -0.46 / -0.54 (no effect). Neither the objective nor the window fixes snowmelt-arid (question 8). Next [P]: SAC-SMA in place of CFE, wider Xinanjiang b/x ranges, or a fallback rule (advisor). |
 | 2026-11-28 | **Arid mechanism + structure pilots (run 7, laptop)** [E: `results/arid_mechanism/summary.md`]: at Susie Ck the held-out failure is timing (r ~0, alpha ~2, volume 0.85): CFE-Schaake makes ~92% direct runoff and one-day storm spikes (10 days = 42% of CFE held-out volume, 3% of NWM's), while NWM's target is 63-80% `qBucket`, a smooth spring-melt pulse that ignores autumn/winter rain. Schaake runoff P²/(P+Ic) has a floor on dry soil; widening/pinning refkdt (to 300) or shallower soil doesn't remove the spikes, and CFE-Schaake can't fit `qBucket` alone (KGE -0.28 cal). Xinanjiang (NWM v3.0's own partitioning per the CFE source; Python only, Rust is Schaake-only) removes the spikes (direct runoff 0%) but CFE's subsurface runs dry in the drought (held-out -0.75 vs warm Schaake control -0.49; +bigger/slower GW -0.73, cluster daily -0.23 vs -0.50). Two new arid basins: Martin Ck NV (10329500, snowmelt) repeats Susie (-0.52, r 0.04, NWM 91% bucket); Cave Ck AZ (09512280, rain-fed ephemeral) fails mildly on volume (-0.11, r 0.51, beta 0.34, NWM 95% surface). [H] arid is two classes; snowmelt-arid needs a structure/objective that reproduces NWM's bucket memory. Next [P]: component objective (CFE subsurface vs `qBucket`, direct vs `qSfcLatRunoff`) and a calibration window with wet and dry years. |
@@ -96,72 +93,7 @@ Notes on the chart:
 | Baseline CFE ET / NWM ET | `compare_noah_swe.py` [E] | ET term needed? |
 | Slope, crop fraction, tile-drain proxy | hydrofabric attributes [P] | flat/ag class |
 
-### Classification v2: evidence-based axes (test version, 2026-12-01)
-
-Code: `scripts/classify_v2.py` (rules + evidence steps), `scripts/classify_v2_compare.py`; outputs in
-`brief_build/followups_2026-12-01/classify_v2/` (not in git). Not yet wired into `ngencal`.
-
-**Why.** The draft classes below label catchments from NWM's own outputs with untuned thresholds. An NWM
-artifact therefore becomes a class: 695 VPU 06 mainstem/reservoir catchments were labelled arid. Absolute SWE
-thresholds mislabel wet snowy basins. There's no confidence, and flat/ag was never detected. v2 separates
-*what the climate is* (independent data) from *what NWM does* (the target), and checks the second against
-the first. Every cut is either a published convention or fitted on data, and is recorded in `evidence.json`.
-
-| Axis | Index | Data | Cut / class | Basis |
-|---|---|---|---|---|
-| Climate: aridity | AI = P / PET | PRISM 1991-2020 4 km normals (Daly et al. 2008); PET Hargreaves & Samani (1985), FAO-56 eq. 52 | UNEP (1992) zones: hyper-arid < 0.05, arid < 0.20, semi-arid < 0.50, dry sub-humid < 0.65, humid | published convention |
-| Climate: aridity, seasonality | Im, Im_r (monthly moisture index) | same | descriptors, no cut | Knoben, Woods & Freer (2018, WRR 54:5088), Willmott & Feddema (1992) |
-| Climate: snow | fs = share of P on days with mean T <= 0 C | the basin's AORC forcing (actual daily weather; `scripts/forcing_snow_fraction.py`); PRISM daily normals where no forcing exists yet | rain < 0.26 <= mixed < 0.69 <= snow | [E] fitted: CAMELS (671 basins, Addor et al. 2017) half-flow date vs fs, plateau-ramp-plateau, bootstrap 90% CI 0.22-0.34 and 0.61-0.71. Below 0.26 streamflow timing ignores snow; above 0.69 it's saturated (174 -> 244 days after Oct 1) |
-| Climate: precip seasonality | driest/wettest month P, half-years | PRISM monthly | dry summer (s), dry winter (w) modifiers, only in humid / dry sub-humid zones | Koeppen rules as in Kottek et al. (2006); the arid class takes precedence, as in Koeppen |
-| Target: plausibility | log(NWM runoff ratio / Fu runoff ratio at the catchment's AI) | NWM + PRISM | outside [-1.30, 1.21] = **target-unreliable** | [E] Fu (1981) Budyko curve, w = 2.6 (Zhang et al. 2004); band = 2.5-97.5% of observed runoff vs Fu over 670 CAMELS basins |
-| Target: yield | NWM runoff ratio | NWM | < 0.21 = **low-yield** (rain / snow subtype from fs) | [E] fitted: changepoint of held-out KGE vs NWM on the sweep (1,567 catchments, 42 basins), basin-block bootstrap 90% CI 0.16-0.29. Median KGE -0.03 below, 0.69 above |
-| Target: pathway | NWM qBucket share of inflow | NWM chrtout | descriptor | results/arid_mechanism (Martin/Susie bucket-dominated) |
-| Landscape | land cover mode, slope, impervious, lakes | hydrofabric v2.2 divide attributes (NWM's USGS 24-class land cover) | cropland (codes 2-6), /flat (slope in the lowest CONUS quartile, [P] no standard cut), wetland/water (16-18), urban (impervious >= 10%: Schueler 1994; Arnold & Gibbons 1996), lake | conventions; flat cut is [P] |
-
-Group used by the pipeline: target-unreliable, else low-yield (rain / snow), else rain / mixed snow/rain / snow by
-fs. Modifiers are listed after it. Basin labels use area-weighted indices plus a confidence: the share of the
-basin's area whose catchments get the same group, and how far the deciding index is from its cut.
-
-Index checks [E]: on the 43 sweep basins that are in CAMELS, PRISM P vs CAMELS (Daymet) r = 0.95 (ratio 0.99) and
-AI r = 0.95 (Hargreaves AI ~0.90 of CAMELS' Priestley-Taylor AI). Snow fraction vs CAMELS: AORC forcing r = 0.957
-(worst miss 0.16); PRISM daily normals r = 0.925 and monthly (Knoben's form) r = 0.914, both missing Trinity CA
-(0.09 vs 0.43): a 30-year normal is a smoothed "typical day", so near-freezing places look snow-free. So fs
-comes from actual daily weather, and in ngencal that means the forcing it already prepares before classifying.
-
-**Results [E]** (`compare_sweep.md`, `compare_vpu06.md`, `coverage.md` in the output folder). eta^2 = share of
-the variance of held-out KGE ranks that lies between groups (Kruskal-Wallis effect size), QA-passing catchments:
-
-| Test | Current classifier | Brief groups (manual override) | v2 |
-|---|---|---|---|
-| Sweep, 42 basins, catchment labels | 0.396 (5 groups) | 0.438 (6) | **0.458** (6) |
-| VPU 06, 14,167 catchments (out of sample for the 0.21 cut) | 0.134 (2) | n/a | **0.347** (3) |
-
-- VPU 06: 638 of the 695 catchments the current classifier called arid are target-unreliable (median AI 1.15,
-  humid; NWM runoff ratio 0.06 where Budyko expects 0.36); held-out KGE: target-unreliable -2.19, low-yield 0.13,
-  rain 0.79.
-- Sweep: v2 finds Martin Ck (low-yield, snow) without the manual override, and flags Corral Gulch (mismatched
-  subset) and Seco Ck (ephemeral) as target-unreliable on its own (catchment KGE -0.60).
-- Under the CAMELS-derived snow cuts most western "snow" basins are *mixed* (fs 0.30-0.66): only fs >= 0.69 is
-  snow-dominated in the streamflow-timing sense. Provo (0.66) sits just below; its confidence says so.
-- Misses: Coal Ck UT and Little Withlacoochee FL are low-yield (NWM runoff ratio 0.19, 0.18) but calibrate
-  fine (0.66, 0.61). Jemez and Susie get the rain subtype with fs 0.23-0.25, just under the 0.26 cut, though
-  their failure is the snowmelt one; the subtype cut needs more than fs (bucket share, [P]). West Canyon's bad
-  subset is not caught (see limits).
-
-**Coverage: there are more classes than we have tested [E]** (`coverage.md`, random 2% of CONUS catchments,
-16,631). 7.6% of CONUS catchments are in climate cells no sweep basin tests, mostly *arid* in the UNEP sense
-(AI < 0.20, 6.3% of CONUS, desert Southwest): our "arid" basins are all semi-arid or drier sub-humid. Landscape
-types with no test basin: urban (3.1%), lake/reservoir catchments (0.7%), barren (0.4%); wetland/water (5.5%) and
-flat cropland (12.6%) have only 2 and 4 basins. Not detectable with current data, so not counted: karst
-(Edwards Plateau, Florida, Ozarks), glacier-fed (North Cascades), regulated / irrigated, prairie-pothole
-non-contributing areas (VPU 09, the Mac run), coastal / tidal.
-
-Known limits [P]: Budyko only catches gross target errors. West Canyon UT (subset 0.19x the gage area) passes,
-so the gage-area check in `collect.py` is still needed for gage basins. The low-yield cut is fitted on the
-same sweep it is scored on (VPU 06 is the out-of-sample test). Karst, glacier, regulation and prairie-pothole
-non-contributing areas need data we don't have yet (see question 12).
-
-### Draft classes (superseded by v2, kept for reference) [P]
+### Proposed classes [P]
 
 Thresholds are first guesses. We should tune them on the VPU.
 
@@ -273,34 +205,6 @@ Regionalization for uncalibratable or ungauged catchments [P]:
 6. **Weak basins:** for Vermont (0.57) and Illinois (41% of gap closed), is a lower acceptance bar OK, or is CFE structure (no tile drainage, simple GW bucket) something to raise upstream?
 7. **Record length:** can we afford 10+ years for calibration/validation at CONUS (storage and time roughly double)?
 8. **Arid strategy (needed):** Susie Ck shows plain KGE calibration to NWM fails where flow is mostly zero, and NWM is itself poor there (−0.36 vs USGS held-out). Options to weigh: volume/timing objectives, flow-duration or signature targets, USGS where NWM is poor, or regionalization only. Ruled out [E: run 2, run 4]: alternative objectives (no positive held-out catchment KGE) and a longer record (10-yr makes held-out worse, -0.59 -> -1.49). Remaining: basin-scale acceptance (basin monthly KGE vs USGS ~0.4 beats NWM's 0.22) or regionalization. Run 5 [E]: regionalization does not beat own calibration per catchment; in-basin donors match it at basin scale (0.42); donors from non-arid basins fail (5x volume). So regionalization needs arid donors from the same region (test with a second VPU 16 arid basin). Run 6 [E]: routed and scored at the gauge in both windows, per-catchment calibrations beat NWM only in the drought years and lose to NWM and climatology in WY2018-19; basin-scale acceptance is only viable with basin-scale calibration (untested). Run 7 [E]: the snowmelt-arid failure is CFE structure (Schaake runoff floor; no bucket memory); Xinanjiang fixes the spikes, not the memory. Testing a component objective and a wet+dry calibration window. Decide before VPU 16, which is largely arid.
-12. **Other classes:** which other basin classes should we expect at VPU/CONUS scale beyond the five drafted (snow, mixed, humid rain, flat/ag, arid)? Candidates to check: karst, lake/wetland-dominated, urban/impervious, glacier-fed, regulated/irrigated, coastal/tidal. Each needs a test basin or a fallback rule. **2026-12-01 [E]:** classify_v2's coverage check (§2) puts 7.6% of CONUS catchments in untested climates (mostly UNEP-arid desert, 6.3%) and finds no test basin for urban (3.1%), lakes (0.7%) or barren; karst, glacier, regulated and pothole areas need extra data (USGS karst map, RGI glaciers, NID dams / irrigation, a non-contributing-area layer). Next [P]: pick one test basin per untested type, starting with true-arid (VPU 15) and urban.
+12. **Other classes:** which other basin classes should we expect at VPU/CONUS scale beyond the five drafted (snow, mixed, humid rain, flat/ag, arid)? Candidates to check: karst, lake/wetland-dominated, urban/impervious, glacier-fed, regulated/irrigated, coastal/tidal. Each needs a test basin or a fallback rule.
 11. **Targets that don't close the budget:** NWM's per-catchment surface runoff comes from its 250 m routing grid, not the catchment. Do we (a) calibrate groups of catchments, (b) rescale target volumes so each catchment's budget closes (not pure NWM output), or (c) keep NWM's targets and send failing catchments to the fallback? [E: `results/target_budget/summary.md`]
 9. **Acceptance thresholds:** who sets them? Class-specific or a single CONUS number?
-
-## 7. Pipeline-structure tests (plan, 2026-12-02) [P]
-
-Question: is calibrating Noah once (snow only, vs SWE) and then CFE (vs flow + ET) the best order and split, or does another route through the stages do better? Each variant changes one stage and keeps the rest of the current design.
-
-| # | Variant | Tests | Real Noah runs |
-|---|---|---|---|
-| 0 | Current: stage 1 Noah vs NWM SWE where peak SWE ≥ 50 mm, saved Noah outputs, CFE kernel 3 × 500 DDS vs flow + ET | reference | one pass |
-| 1 | No Noah calibration anywhere (default Noah, then CFE as in 0) | does stage 1 earn its place? | one pass |
-| 2 | Stage 1 on every catchment with NWM snow (peak SWE ≥ 10 mm), no fit-quality gate | is the gated stage 1 too narrow? | stage 1 on more catchments |
-| 3 | Variant 0, then Noah vs flow with CFE fixed, then CFE again | does a second round help? | one Noah + CFE calibration |
-| 4 | Noah + CFE in one search vs flow + ET | does splitting the stages cost skill? | every evaluation |
-| 5 | Optimizer per stage (DDS, NSGA-II, PA-DDS) | search method | none (kernel) |
-
-Predictions, written before the runs [H]:
-- Outside snow and mixed basins the variants differ little: in NGIAB's PET mode most Noah parameters are inert (screening, §3), so Noah mostly sets snowmelt timing.
-- Variant 4 gives about the same held-out flow but worse ET or SWE: the flow-only joint runs of 2026-11-23/24 bought flow through Noah ET and grew glaciers (§3 Stage 1; `results/two_stage/summary.md`).
-- An ET target for Noah alone is ill-posed: in PET mode Noah removes only canopy evaporation and sublimation, and CFE produces the rest of the ET, so ET enters through variants 3 and 4.
-- Routing can't change the per-catchment score (the target is unrouted catchment inflow), so it is an evaluation metric, not a calibration variant, for now.
-
-Protocol:
-- The 24 dev basins of the sweep split; only the winner is confirmed on the 20 confirm basins.
-- 2 seeds per variant; differences smaller than the seed-to-seed spread count as no difference.
-- One scorecard per variant: held-out (WY2020–21) flow KGE vs NWM per QA-passing catchment, ET ratio, SWE KGE vs NWM (snow catchments), routed outlet KGE vs NWM streamflow (once `evaluate --route` exists), and compute per 1,000 catchments (it has to scale to CONUS).
-- Variants 1 and 2 only change basins where stage 1 ran or would run (12 of the 24 dev basins ran it in the sweep); elsewhere they equal variant 0.
-- Order: 5 (running), then 1 and 2 (mostly configuration), then 3 and 4 (need a runner for Noah calibrated against flow with CFE coupled). Routed evaluation is added to all variants once built.
-- Later, separate question: calibrating against routed flow at outlets (fewer targets; the gauge-style design the NWM target was meant to avoid).
-
