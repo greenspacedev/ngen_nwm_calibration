@@ -112,6 +112,13 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
         return Err("select_metrics/select_query configs are not supported yet (phase 4)".into());
     }
     let objective = objective_from_run(rc)?;
+    let flow = crate::flowmetric::FlowMetric::from_run(rc)?;
+    // optional penalty toward the uncalibrated (hydrofabric / template / fixed) values, in the unit
+    // cube: score - prior_weight * RMS(u - u_prior). 0 = off (bit-identical). Experiment code.
+    let prior_weight = x("prior_weight").unwrap_or(0.0);
+    if !(prior_weight >= 0.0) {
+        return Err(format!("prior_weight {prior_weight} must be >= 0"));
+    }
     let space = ParamSpace::from_toml(cfg.get("params").ok_or("config has no [params]")?)?;
     let n_iter = a.iterations.or(x("iterations").map(|v| v as usize)).ok_or("no iterations")?;
     let seed = a.seed.or(x("seed").map(|v| v as u64)).unwrap_or(1);
@@ -173,6 +180,7 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     let dim = space.dim();
     let mut base = Vec::with_capacity(n_cat);
     let mut init_v = Vec::with_capacity(n_cat);
+    let mut prior_u: Vec<Vec<f64>> = Vec::with_capacity(n_cat);
     let mut gw_warn = 0;
     for c in &b.catchments {
         let mut p = Params::from_config(&c.cfg);
@@ -185,6 +193,7 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
             }
         }
         let mut v: Vec<f64> = space.params.iter().map(|&q| p.get_param(q)).collect();
+        prior_u.push((0..dim).map(|j| space.to_unit(j, v[j])).collect());
         if let Some((h, rows)) = &init_from {
             let ci = h.iter().position(|c| c == "cat_id").ok_or("init_from: no cat_id")?;
             if let Some(r) = rows.iter().find(|r| r[ci] == c.id) {
@@ -219,8 +228,18 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     }
 
     say(&format!(
-        "== {name} [cfe-calib {}]: {n_cat} catchments, {dim} params, iterations 0..{n_iter}, seed {seed}, dds_r {dds_r}, objective {objective:?}, fix_gw_init {}, {} threads",
+        "== {name} [cfe-calib {}]: {n_cat} catchments, {dim} params, iterations 0..{n_iter}, seed {seed}, dds_r {dds_r}, objective {objective:?}{}, fix_gw_init {}, {} threads",
         env!("CARGO_PKG_VERSION"),
+        {
+            let mut e = String::new();
+            if !flow.is_default() {
+                e += &format!(", flow {flow:?}");
+            }
+            if prior_weight > 0.0 {
+                e += &format!(", prior_weight {prior_weight}");
+            }
+            e
+        },
         opt.fix_gw_init,
         rayon::current_num_threads()
     ));
@@ -241,7 +260,8 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
         extras.push("et_ratio");
     }
     let row_len = 2 + extras.len() + dim;
-    let scorer = Scorer::new(objective, &b);
+    let mut scorer = Scorer::new(objective, &b);
+    scorer.flow = flow;
     let prep: Vec<Prepared> = b.catchments.iter().map(|c| scorer.prepare(c)).collect::<Result<_, _>>()?;
 
     // ---- resume: finished blocks
@@ -290,12 +310,18 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
                         p.set_param(space.params[j], cand_v[j]);
                     }
                     let sc = scorer.evaluate(c, &prep[i], &p, opt, &mut model);
-                    if it == 0 || sc.score > best_f {
+                    let f = if prior_weight > 0.0 {
+                        let d2: f64 = (0..dim).map(|j| (cand_u[j] - prior_u[i][j]).powi(2)).sum();
+                        sc.score - prior_weight * (d2 / dim as f64).sqrt()
+                    } else {
+                        sc.score
+                    };
+                    if it == 0 || f > best_f {
                         best_u.copy_from_slice(&cand_u);
                         best_v.copy_from_slice(&cand_v);
-                        best_f = sc.score;
+                        best_f = f;
                     }
-                    rows.push(sc.score);
+                    rows.push(f);
                     rows.push(best_f);
                     for e in &extras {
                         rows.push(match *e {

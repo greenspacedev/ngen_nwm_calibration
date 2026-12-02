@@ -3,6 +3,7 @@
 
 pub mod bundle;
 pub mod dds;
+pub mod flowmetric;
 pub mod objective;
 pub mod realization;
 pub mod run;
