@@ -1,0 +1,323 @@
+//! Optional flow-metric variants for the objective (kernel only, not in calibrate.py; experiment
+//! code for the 2026-11-30 calibration-improvement research). All are off by default; when off,
+//! the objective is exactly the streaming hourly KGE of `objective.rs` (bit-identical).
+//!
+//! `[run]` keys:
+//! - `flow_metric` = "kge" (default) | "kge_prime" | "kge_np"
+//!   - kge_prime: Kling et al. (2012), variability as the ratio of coefficients of variation.
+//!   - kge_np: Pool et al. (2018), non-parametric: Spearman r, variability from the normalized flow
+//!     duration curves (alpha = 1 - 0.5 * sum |FDC_sim/(n mean_sim) - FDC_obs/(n mean_obs)|),
+//!     beta = mean ratio.
+//! - `score_step_hours` = 1 (default) | N: score block means of N hours (24 = daily) from the
+//!   window start; a trailing partial block is dropped.
+//! - `lowflow_transform` = "none" (default) | "sqrt" | "log", `lowflow_weight` w in [0, 1]:
+//!   flow score = (1 - w) * M(Q) + w * M(T(Q)), T = sqrt(Q) or ln(Q + eps), eps = mean(obs) / 100
+//!   (Pushpalatha et al. 2012), after the block aggregation.
+//!
+//! - `split_wy` = false (default) | true: Split KGE (Fowler et al. 2018): the flow score is the mean
+//!   of the score of each water-year segment of the window (segments split at each Oct 1), so dry
+//!   and wet years weigh the same.
+//!
+//! The objective's other parts (ET band) are unchanged. The reported `flow_kge` stays the plain
+//! hourly KGE, so evaluation metrics don't depend on the variant.
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Metric {
+    Kge,
+    KgePrime,
+    KgeNp,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Transform {
+    None,
+    Sqrt,
+    Log,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FlowMetric {
+    pub metric: Metric,
+    pub step_hours: usize,
+    pub transform: Transform,
+    pub weight: f64,
+    pub split_wy: bool,
+}
+
+impl Default for FlowMetric {
+    fn default() -> Self {
+        FlowMetric { metric: Metric::Kge, step_hours: 1, transform: Transform::None, weight: 0.0, split_wy: false }
+    }
+}
+
+impl FlowMetric {
+    /// true when the objective's flow term is the plain hourly KGE (streaming path)
+    pub fn is_default(&self) -> bool {
+        self.metric == Metric::Kge
+            && self.step_hours == 1
+            && (self.transform == Transform::None || self.weight == 0.0)
+            && !self.split_wy
+    }
+
+    pub fn from_run(run: &toml::Value) -> Result<FlowMetric, String> {
+        let s = |k: &str| run.get(k).and_then(|v| v.as_str());
+        let x = |k: &str| run.get(k).and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)));
+        let metric = match s("flow_metric").unwrap_or("kge") {
+            "kge" => Metric::Kge,
+            "kge_prime" => Metric::KgePrime,
+            "kge_np" => Metric::KgeNp,
+            o => return Err(format!("flow_metric must be kge, kge_prime or kge_np, not {o:?}")),
+        };
+        let transform = match s("lowflow_transform").unwrap_or("none") {
+            "none" => Transform::None,
+            "sqrt" => Transform::Sqrt,
+            "log" => Transform::Log,
+            o => return Err(format!("lowflow_transform must be none, sqrt or log, not {o:?}")),
+        };
+        let weight = x("lowflow_weight").unwrap_or(0.0);
+        if !(0.0..=1.0).contains(&weight) {
+            return Err(format!("lowflow_weight {weight} outside [0, 1]"));
+        }
+        let step_hours = x("score_step_hours").unwrap_or(1.0);
+        if step_hours < 1.0 || step_hours.fract() != 0.0 {
+            return Err(format!("score_step_hours {step_hours} must be a positive integer"));
+        }
+        let split_wy = run.get("split_wy").and_then(|v| v.as_bool()).unwrap_or(false);
+        Ok(FlowMetric { metric, step_hours: step_hours as usize, transform, weight, split_wy })
+    }
+}
+
+/// Means of consecutive blocks of `h` values (complete blocks only).
+pub fn aggregate(x: &[f64], h: usize) -> Vec<f64> {
+    if h <= 1 {
+        return x.to_vec();
+    }
+    x.chunks_exact(h).map(|c| c.iter().sum::<f64>() / h as f64).collect()
+}
+
+pub fn transform(x: &[f64], t: Transform, eps: f64) -> Vec<f64> {
+    match t {
+        Transform::None => x.to_vec(),
+        Transform::Sqrt => x.iter().map(|v| v.max(0.0).sqrt()).collect(),
+        Transform::Log => x.iter().map(|v| (v.max(0.0) + eps).ln()).collect(),
+    }
+}
+
+fn mean(x: &[f64]) -> f64 {
+    x.iter().sum::<f64>() / x.len() as f64
+}
+
+/// population std and Pearson r of (s, o)
+fn std_r(s: &[f64], o: &[f64]) -> (f64, f64, f64, f64) {
+    let (ms, mo) = (mean(s), mean(o));
+    let (mut vs, mut vo, mut c) = (0.0, 0.0, 0.0);
+    for (a, b) in s.iter().zip(o) {
+        let (da, db) = (a - ms, b - mo);
+        vs += da * da;
+        vo += db * db;
+        c += da * db;
+    }
+    let n = s.len() as f64;
+    let (ss, so) = ((vs / n).sqrt(), (vo / n).sqrt());
+    (ms, mo, ss / so, c / (vs.sqrt() * vo.sqrt()))
+}
+
+/// Average ranks (ties share their mean rank), 1-based.
+pub fn ranks(x: &[f64]) -> Vec<f64> {
+    let mut idx: Vec<usize> = (0..x.len()).collect();
+    idx.sort_by(|&a, &b| x[a].total_cmp(&x[b]));
+    let mut r = vec![0.0; x.len()];
+    let mut i = 0;
+    while i < idx.len() {
+        let mut j = i;
+        while j + 1 < idx.len() && x[idx[j + 1]] == x[idx[i]] {
+            j += 1;
+        }
+        let avg = (i + j) as f64 / 2.0 + 1.0;
+        for k in i..=j {
+            r[idx[k]] = avg;
+        }
+        i = j + 1;
+    }
+    r
+}
+
+/// Observation-side constants for kge_np: ranks and the sorted, normalized flow duration curve.
+pub struct ObsNp {
+    pub ranks: Vec<f64>,
+    pub fdc: Vec<f64>,
+}
+
+pub fn obs_np(o: &[f64]) -> ObsNp {
+    let n = o.len() as f64;
+    let m = mean(o);
+    let mut fdc: Vec<f64> = o.iter().map(|v| v / (n * m)).collect();
+    fdc.sort_by(|a, b| a.total_cmp(b));
+    ObsNp { ranks: ranks(o), fdc }
+}
+
+fn finite_or_neg_inf(v: f64) -> f64 {
+    if v.is_finite() {
+        v
+    } else {
+        f64::NEG_INFINITY
+    }
+}
+
+/// One metric of (sim, obs); `np` holds the observation constants for kge_np.
+pub fn metric(m: Metric, s: &[f64], o: &[f64], np: Option<&ObsNp>) -> f64 {
+    let v = match m {
+        Metric::Kge => {
+            let (ms, mo, a, r) = std_r(s, o);
+            1.0 - ((r - 1.0).powi(2) + (a - 1.0).powi(2) + (ms / mo - 1.0).powi(2)).sqrt()
+        }
+        Metric::KgePrime => {
+            let (ms, mo, a, r) = std_r(s, o);
+            let b = ms / mo;
+            let g = a / b; // (ss/ms)/(so/mo)
+            1.0 - ((r - 1.0).powi(2) + (g - 1.0).powi(2) + (b - 1.0).powi(2)).sqrt()
+        }
+        Metric::KgeNp => {
+            let np = np.expect("kge_np needs observation constants");
+            let n = s.len() as f64;
+            let ms = mean(s);
+            let mo = mean(o);
+            let mut fdc: Vec<f64> = s.iter().map(|v| v / (n * ms)).collect();
+            fdc.sort_by(|a, b| a.total_cmp(b));
+            let alpha = 1.0 - 0.5 * fdc.iter().zip(&np.fdc).map(|(a, b)| (a - b).abs()).sum::<f64>();
+            let (_, _, _, r) = std_r(&ranks(s), &np.ranks);
+            1.0 - ((r - 1.0).powi(2) + (alpha - 1.0).powi(2) + (ms / mo - 1.0).powi(2)).sqrt()
+        }
+    };
+    finite_or_neg_inf(v)
+}
+
+/// Observation side of a FlowMetric for one catchment's window, computed once.
+pub struct ObsSide {
+    agg: Vec<f64>,
+    tr: Vec<f64>,
+    eps: f64,
+    np: Option<ObsNp>,
+    np_tr: Option<ObsNp>,
+}
+
+pub fn prepare(f: &FlowMetric, obs: &[f64]) -> ObsSide {
+    let agg = aggregate(obs, f.step_hours);
+    let eps = mean(&agg) / 100.0;
+    let tr = if f.weight > 0.0 { transform(&agg, f.transform, eps) } else { vec![] };
+    let np = (f.metric == Metric::KgeNp).then(|| obs_np(&agg));
+    let np_tr = (f.metric == Metric::KgeNp && f.weight > 0.0).then(|| obs_np(&tr));
+    ObsSide { agg, tr, eps, np, np_tr }
+}
+
+/// Observation side, per water-year segment when split_wy (segment starts are window-relative).
+pub struct ObsSegments {
+    starts: Vec<usize>,
+    sides: Vec<ObsSide>,
+}
+
+pub fn prepare_segments(f: &FlowMetric, obs: &[f64], starts: &[usize]) -> ObsSegments {
+    let starts: Vec<usize> = if f.split_wy { starts.to_vec() } else { vec![0] };
+    let sides = (0..starts.len())
+        .map(|i| {
+            let b = if i + 1 < starts.len() { starts[i + 1] } else { obs.len() };
+            prepare(f, &obs[starts[i]..b])
+        })
+        .collect();
+    ObsSegments { starts, sides }
+}
+
+/// The flow term for a simulated window series: one segment, or the mean over water-year segments.
+pub fn score_segments(f: &FlowMetric, o: &ObsSegments, sim: &[f64]) -> f64 {
+    let n = o.starts.len();
+    let mut s = 0.0;
+    for i in 0..n {
+        let b = if i + 1 < n { o.starts[i + 1] } else { sim.len() };
+        s += score(f, &o.sides[i], &sim[o.starts[i]..b]);
+    }
+    finite_or_neg_inf(s / n as f64)
+}
+
+/// The flow term of the objective for a simulated window series (one segment).
+pub fn score(f: &FlowMetric, o: &ObsSide, sim: &[f64]) -> f64 {
+    let s = aggregate(sim, f.step_hours);
+    let main = metric(f.metric, &s, &o.agg, o.np.as_ref());
+    if f.weight > 0.0 && f.transform != Transform::None {
+        let st = transform(&s, f.transform, o.eps);
+        let low = metric(f.metric, &st, &o.tr, o.np_tr.as_ref());
+        (1.0 - f.weight) * main + f.weight * low
+    } else {
+        main
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn perfect_is_one() {
+        let o: Vec<f64> = (0..240).map(|i| 1.0 + ((i as f64) * 0.3).sin().abs()).collect();
+        for m in [Metric::Kge, Metric::KgePrime, Metric::KgeNp] {
+            let np = obs_np(&o);
+            assert!((metric(m, &o, &o, Some(&np)) - 1.0).abs() < 1e-12, "{m:?}");
+        }
+    }
+
+    #[test]
+    fn kge_prime_vs_kge_on_scaled_series() {
+        // sim = 2 obs: r = 1, alpha = 2, beta = 2, gamma = 1
+        let o: Vec<f64> = (0..100).map(|i| 1.0 + (i % 7) as f64).collect();
+        let s: Vec<f64> = o.iter().map(|v| 2.0 * v).collect();
+        let k = metric(Metric::Kge, &s, &o, None);
+        let kp = metric(Metric::KgePrime, &s, &o, None);
+        assert!((k - (1.0 - 2f64.sqrt())).abs() < 1e-12);
+        assert!((kp - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn ranks_with_ties() {
+        assert_eq!(ranks(&[0.0, 0.0, 1.0, 0.5]), vec![1.5, 1.5, 4.0, 3.0]);
+    }
+
+    #[test]
+    fn aggregate_daily() {
+        let x: Vec<f64> = (0..50).map(|i| i as f64).collect();
+        assert_eq!(aggregate(&x, 24), vec![11.5, 35.5]);
+    }
+
+    #[test]
+    fn default_detection() {
+        assert!(FlowMetric::default().is_default());
+        let f = FlowMetric { transform: Transform::Log, weight: 0.0, ..Default::default() };
+        assert!(f.is_default());
+        let f = FlowMetric { step_hours: 24, ..Default::default() };
+        assert!(!f.is_default());
+        let f = FlowMetric { split_wy: true, ..Default::default() };
+        assert!(!f.is_default());
+    }
+
+    #[test]
+    fn split_segments_average() {
+        // two segments: perfect in the first, a constant offset in the second
+        let o: Vec<f64> = (0..200).map(|i| 1.0 + ((i as f64) * 0.2).sin().abs()).collect();
+        let mut s = o.clone();
+        for v in s[100..].iter_mut() {
+            *v *= 1.5;
+        }
+        let f = FlowMetric { split_wy: true, ..Default::default() };
+        let seg = prepare_segments(&f, &o, &[0, 100]);
+        let k2 = metric(Metric::Kge, &s[100..], &o[100..], None);
+        assert!((score_segments(&f, &seg, &s) - (1.0 + k2) / 2.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn kge_matches_streaming_formula() {
+        // the buffered KGE equals the textbook one
+        let o: Vec<f64> = (0..300).map(|i| 0.1 + ((i as f64) * 0.11).cos().powi(2)).collect();
+        let s: Vec<f64> = o.iter().enumerate().map(|(i, v)| 0.8 * v + 0.05 * ((i % 5) as f64)).collect();
+        let (ms, mo, a, r) = std_r(&s, &o);
+        let k = 1.0 - ((r - 1.0).powi(2) + (a - 1.0).powi(2) + (ms / mo - 1.0).powi(2)).sqrt();
+        assert_eq!(metric(Metric::Kge, &s, &o, None), k);
+    }
+}
