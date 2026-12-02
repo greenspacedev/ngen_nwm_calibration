@@ -34,3 +34,18 @@ default with the warning (decision 3).
 | 18 | 4 | Per-class screening: sample basins are gaged sub-basins lying wholly inside the run (Will's choice), 5–500 catchments, up to 3 per class, non-overlapping, picked at random (`--seed 1`). The class keeps ngencal's rule (keep_frac, keep_min from `ngencal/method_default.toml`) over the pooled per-catchment mu* of its sample basins. Classes with no eligible gaged basin calibrate every parameter of the config. | ngencal's "screen a few example basins per class"; pooling catchments weights bigger sample basins more. | `--basins-per-class`, `--basin-min/max`, `--seed`, `all --no-screen`; `cmd_screen` |
 | 19 | 4 | `cfe-calib calibrate/score --cats` filter a bundle's catchments after loading. Calibrate runs per (block, class); best_params.csv files are unioned as text, with blanks for parameters a class didn't calibrate (template value, as calibrate.py's blanks). | Per-catchment results don't depend on the filter (checked byte-for-byte); no re-bundling by class. | `Bundle::keep_only`; `union_csv` |
 | 20 | 4 | The VPU targets step runs `check_budget.py` on each block's extract, so blocks have `nwm_et_mm_yr` and `flag_budget` like per-basin folders. Its reference residual (`basin_resid_frac`) is the block's area-weighted residual, not a basin's. | `classify` needs NWM ET per catchment; the budget flag is a diagnostic (calibrate.py and evaluate don't exclude on it). | `step_targets` |
+
+## Optimizer alternatives (2026-12-02, added by Claude on Will's account; note for the student account)
+
+Will asked to test NSGA-II against DDS after seeing results where NSGA-II gave better calibrated KGE.
+He OK'd changing `cfe-calib` for it. **What changed in your code:** `run.rs`'s per-catchment loop now
+goes through one `eval` closure and a `match` on `[run].optimizer`; the new module is `src/optim.rs`.
+DDS is still the default and is **byte-identical** to main (history.csv and best_params.csv, Provo
+bundle, 200 iterations, checked against a main build). Branch `optimizers`.
+
+| # | Phase | Decision | Why | How to revert |
+|---|---|---|---|---|
+| 21 | opt | `[run].optimizer` = `dds` (default), `nsga2`, `nsga2_mo` or `padds`; `[run].pop_size` (default 50) for NSGA-II. Every optimizer spends exactly `iterations + 1` evaluations (the first is the start point) and keeps the best **scalar** objective over all evaluations, so history.csv, best_params.csv and the checkpoint format are unchanged and only the search differs. | A fair comparison needs equal budgets and the same pick rule. | Drop `optimizer` from the config, or revert the `optimizers` commits. |
+| 22 | opt | NSGA-II: real-coded, SBX (eta 15, p 0.9, per-variable 0.5), polynomial mutation (eta 20, p 1/dim), binary tournament on (rank, crowding); generation 0 = start point + Latin hypercube; the last generation is truncated to fit the budget. | Deb's standard settings; no tuning beyond pop size. | `optim.rs` constants. |
+| 23 | opt | Multi-objective runs (`nsga2_mo`, `padds`) use flow KGE and -\|ET ratio - 1\| (no tolerance band, so the trade-off is visible), need `objective = "kge_et"`, and write `pareto.csv` (final front, re-scored outside the budget; also `checkpoint/*.front`). PA-DDS picks the next current point by crowding-distance roulette (the paper prefers convex-hull contribution). | Flow vs ET is the trade-off the kge_et objective already folds together. | `optim.rs` / `run.rs` |
+| 24 | opt | `scripts/variant_sweep.py --prune` deletes each seed's history.csv and checkpoint `.f64` once read. | 10,000-evaluation variants would otherwise write GBs per variant on the Mac's 100 GB cap. | Omit the flag. |
