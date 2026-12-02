@@ -85,7 +85,7 @@ def main():
                 fr.append(pd.read_csv(f).assign(gage=gd.name))
         if not fr:
             continue
-        fr = pd.concat(fr)
+        fr = pd.concat(fr, ignore_index=True)
         fr = fr[fr.set_index(key).index.isin(r.index)]
         g = fr.groupby(key)
         best_flow = g.flow_kge.max()
