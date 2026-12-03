@@ -18,8 +18,8 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
 | Q1.1 | k² map-area correction of flow targets | decide | adopt or not (D1.3); `--targets k2` is available in ngencal (PR #9), default stays `nwm` | F1.8, X1.5, D1.3 |
-| Q1.2 | Orphan NWM reaches (in no NextGen flowpath) | decide | absorb into the containing divide (D1.4); `--orphans` exists, experimental | F1.5, F1.6, D1.4 |
-| Q1.3 | Giant cross-border divides | decide | own class or exclude (D1.5) | F1.5, D1.5 |
+| Q1.2 | Orphan NWM reaches (in no NextGen flowpath) | done | absorb into the containing divide only (D1.4); `--orphans` does this; becomes the default when T2 is frozen | F1.5, F1.6, F1.13, D1.4 |
+| Q1.3 | Giant cross-border divides | done | own class `giant` (> 1,000 km²): calibrated to the absorbed target, reported apart, not a donor (D1.5) | F1.5, F1.13, D1.5 |
 | Q1.4 | Surface runoff piles onto larger channels | decide | clusters (a) vs area redistribution (b) vs fallback (c) (D1.6) | F1.4, F1.12, X1.3, X1.7, D1.6 |
 | Q1.5 | Lake reaches missing local inflow | open | test with Fulldom_hires (D1.7) | F1.7, X1.6, D1.7 |
 | Q1.6 | Per-catchment trust flag | built | combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column | F1.3, F1.4, F4.1, D1.8 |
@@ -42,6 +42,7 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | F1.10 | VPU 09's low score is mostly real low-yield NWM hydrology: 1,416 of 1,936 low-flagged catchments have grid UGDRNOFF below 1/3 of the VPU median; only 50 lose water in the mapping. | E | T1 · M2 · VPU 09 | target_qc_findings §3 | current |
 | F1.11 | Calibration absorbs bad surface targets by pushing soil params to bounds: 26% of values near a bound where surface inflow < 0.1× the basin median (16% at 0.5–2×). Those parameters are target artefacts. | E | T1 · M1 · sweep-45 | target_qc_findings §9 | current |
 | F1.12 | Option (b), budget-scaled targets, fixes ET but drifts from NWM per catchment (Greenbrier 0.47 → 0.11). Option (a), upstream clusters, fixes ET (1.30 → 1.03) and gives the best cluster-scale flow in budget-failing basins. | E | T1 · 7 basins · run 3 | `results/target_options/summary.md` | current |
+| F1.13 | Orphan coverage: all 131,588 orphans have a home. 87,598 (51% of the 4,764 m³/s) sit inside a divide: 365 catchments receive water, at a plausible median of 129 mm/yr (max 1,734), and 99% of it enters NextGen at or below its home. The other 49% sits outside every divide, and 99% of that is Canada's Great Lakes drainage. The drains-into fallback would pile it onto four tiny lake-outlet catchments (St. Marys, St. Clair, Niagara, St. Lawrence; up to 3.5M mm/yr). That fallback is dropped: it's boundary inflow for routing, not a target. 46% of orphan water lands in giant divides. | E | T1 · CONUS | `scripts/orphan_coverage.py`; `results/target_qc/conus/orphan_coverage/`; target_qc_findings §10 | current |
 
 ## Experiments
 
@@ -54,6 +55,7 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | X1.5 | k² paired calibrations, 45 basins (`k2test-{nwm,k2}-<gage>`) | done | 2026-12-02 | F1.8 |
 | X1.6 | Fulldom_hires test of the 250 m-grid and lake hypotheses | planned | | needs D1.7 |
 | X1.7 | True grouped (cluster) calibration of the surface part | planned | | needs D1.6 |
+| X1.8 | Orphan coverage check, CONUS (homes, entry point, absorbed depth per home) | done | 2026-12-02 | F1.13 |
 
 ## Decisions
 
@@ -62,8 +64,8 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | D1.1 | Target uses `qSfcLatRunoff + qBucket`, never `q_lateral` | made | Will | 2026-11-23 |
 | D1.2 | Target per NextGen catchment = sum over the NWM catchments inside it (option C) | made | advisor | 2026-11-23 |
 | D1.3 | Adopt the k² correction (land-consistent targets) or keep NWM flow as is. Same question as "pure NWM vs NWM corrected for known artifacts" | pending | Will + advisor (Friday Q1) | |
-| D1.4 | Absorb orphan reaches into the containing divide | pending | Will | |
-| D1.5 | Giant cross-border divides: own class, absorbed target, or exclude | pending | Will | |
+| D1.4 | Absorb orphan reaches into the containing divide. Inside-divide homes only; orphans outside every divide (Great Lakes drainage) are not added to any target (F1.13) | made | Will | 2026-12-02 |
+| D1.5 | Giant cross-border divides (> 1,000 km², 108 in CONUS) are their own class `giant`: calibrated to the orphan-absorbed target, left out of headline scorecard medians (reported apart), never a regionalization donor | made | Will | 2026-12-02 |
 | D1.6 | Surface part: (a) clusters, (b) area redistribution, (c) keep NWM + fallback. Working hypothesis: (a) | pending | advisor | |
 | D1.7 | Download Fulldom_hires (large) to test the 250 m / lake hypotheses | pending | Will | |
 | D1.8 | Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band gates "target-unreliable" | pending | Will | |
