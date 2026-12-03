@@ -6,6 +6,9 @@ Rules (thresholds in the method's [classify]; first guesses, not tuned):
     snow     NWM mean water-year peak SWE >= snow_mm
     mixed    peak SWE >= mixed_mm
     rain     everything else (humid rain)
+    giant    divide area > giant_km2 (default 1000; D1.5): overrides the above per catchment. Mostly
+             cross-border land lumped into one divide; calibrated to its (orphan-absorbed) target but
+             reported apart in the scorecard and never used as a regionalization donor
 Applied to the basin (area-weighted means) and to each catchment. Flat/agricultural is not
 detected yet (needs hydrofabric slope and land-cover attributes).
 """
@@ -39,7 +42,9 @@ def classify(basin: Path, nwm: Path, usgs_daily: Path, method: dict) -> dict:
     P, Q, ET = w(df["precip_mm_yr"]), w(df["runoff_mm_yr"]), w(df["nwm_et_mm_yr"])
     pk = w(df["peak_swe_mm"])
     basin_class = _class(pk, Q / P, ET / P, c)
-    per = [_class(r.peak_swe_mm, r.runoff_mm_yr / r.precip_mm_yr, r.nwm_et_mm_yr / r.precip_mm_yr, c)
+    giant_km2 = c.get("giant_km2", 1000.0)
+    per = ["giant" if r.area_km2 > giant_km2 else
+           _class(r.peak_swe_mm, r.runoff_mm_yr / r.precip_mm_yr, r.nwm_et_mm_yr / r.precip_mm_yr, c)
            for r in df.itertuples()]
     counts = pd.Series(per).value_counts().to_dict()
     gpkg = next((basin / "config").glob("*_subset.gpkg"))
@@ -63,6 +68,10 @@ def classify(basin: Path, nwm: Path, usgs_daily: Path, method: dict) -> dict:
     if budget_frac >= c["budget_fail_warn"]:
         suggestions.append(f"{budget_frac:.0%} of catchments fail the NWM budget check: per-catchment targets are "
                            "unreliable here; consider --targets budget (clusters: planned)")
+    giants = df.index[df["area_km2"] > giant_km2].tolist()
+    if giants:
+        warnings.append(f"{len(giants)} giant divide(s) > {giant_km2:.0f} km2 (class 'giant', D1.5): calibrated, "
+                        "reported apart: " + ", ".join(giants[:5]) + (" ..." if len(giants) > 5 else ""))
     if lakes:
         warnings.append(f"{lakes} lake/reservoir feature(s): not a tested class yet")
     return {
@@ -77,6 +86,7 @@ def classify(basin: Path, nwm: Path, usgs_daily: Path, method: dict) -> dict:
         "flagged_targets": flagged,
         "budget_fail_frac": round(budget_frac, 3),
         "catchment_classes": counts,
+        "giant_divides": giants,
         "warnings": warnings,
         "suggestions": suggestions,
     }

@@ -1,0 +1,65 @@
+orphans 131588, water 4764.0 m3/s (mean qSfcLatRunoff + qBucket)
+homed 131588 (100.0% of water); home is a real divide: 131588
+
+how homed (count, share of water):
+  downstream     43990   49.3%
+  inside         87598   50.7%
+
+home vs where the water enters NextGen (count, share of water):
+  downstream       267    0.1%
+  elsewhere       4272    1.2%
+  same           75981   56.2%
+  upstream       51068   42.6%
+
+homed in a giant divide (>1000 km2): 55299 reaches, 46.0% of water
+homes without a flowline: 286
+
+home catchments 14958; absorbed depth mm/yr: median 0, p95 0, max 3533811
+homes absorbing > 1000 mm/yr: 11 (50.0% of water)
+homes absorbing > 3000 mm/yr: 6 (49.2% of water)
+
+inside homes only (what absorb_orphans.apply adds, D1.4): 365 catchments get > 0.01 m3/s, 50.7% of water; absorbed depth mm/yr median 129, p90 579, p99 1083, max 1734
+
+top 15 homes by water:
+                 n       q      km2 vpu  giant  absorbed_mm_yr
+cat_id                                                        
+cat-3024574  12402  1264.9  54881.1  17   True           726.9
+cat-653294   17480   948.0      8.5  04  False       3533810.6
+cat-660158   18693   890.1     39.8  04  False        704491.7
+cat-677996    5363   357.4     42.5  04  False        265186.8
+cat-3039084   4892   206.3  20059.6  17   True           324.3
+cat-670032    2364   148.1      8.2  04  False        572035.6
+cat-652971    2008   106.5  10631.0  04   True           316.0
+cat-3029227   1937    76.3   7597.2  17   True           316.7
+cat-2513238   1521    76.3  32767.8  13   True            73.4
+cat-2513216   2856    53.6  57733.9  13   True            29.3
+cat-3029604   1885    47.3   7884.0  17   True           189.1
+cat-3031223   1308    40.7   5403.2  17   True           237.8
+cat-3061542    242    33.0   1015.0  17   True          1024.1
+cat-4634       968    32.6   3048.1  01   True           337.8
+cat-3030964    675    27.5   2764.2  17   True           313.4
+
+by home VPU:
+          orphans   q_m3s  inside_%  same_or_up_%water  down_%water  elsewhere_%water  giant_%water
+home_vpu                                                                                           
+04        47903.0  2532.7       8.3               99.0          0.1               0.8           6.0
+17        25392.0  1764.5      99.8               98.1          0.0               1.9          98.1
+13        10632.0   171.0     100.0              100.0          0.0               0.0          96.3
+01         4478.0   163.8      99.9               99.3          0.0               0.7          29.1
+09        13738.0   103.6     100.0              100.0          0.0               0.0          87.2
+02         1358.0    15.9      99.9              100.0          0.0               0.0           0.0
+10U        9024.0     9.2     100.0               96.4          0.0               3.6          48.9
+18         2905.0     2.2     100.0              100.0          0.0               0.0          79.1
+15         2029.0     0.6     100.0              100.0          0.0               0.0          22.4
+10L        2590.0     0.3      99.5                0.0          0.0             100.0           0.0
+05          752.0     0.1     100.0              100.0          0.0               0.0           0.0
+03N        1597.0     0.0     100.0                0.0          0.0             100.0           0.0
+03S         681.0     0.0     100.0                0.0          0.0               0.0           0.0
+03W         705.0     0.0     100.0                0.0          0.0               0.0           0.0
+08         1535.0     0.0     100.0                0.0          0.0               0.0           0.0
+06          574.0     0.0     100.0                0.0          0.0               0.0           0.0
+07         1067.0     0.0     100.0                0.0          0.0               0.0           0.0
+14         1432.0     0.0     100.0                0.0          0.0               0.0           0.0
+12          317.0     0.0      99.7                0.0          0.0               0.0           0.0
+11         1542.0     0.0     100.0                0.0          0.0               0.0           0.0
+16         1337.0     0.0     100.0                0.0          0.0               0.0           0.0
