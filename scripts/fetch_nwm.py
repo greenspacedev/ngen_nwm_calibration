@@ -124,6 +124,9 @@ def main():
         print(flagged.round(2).to_string())
 
 
+GIANT_KM2 = 1000.0  # D1.5: divides above this are the "giant" class (108 in CONUS, mostly cross-border)
+
+
 def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high=3.0,
                   forcings: Path = None, area: pd.Series = None) -> pd.DataFrame:
     """Flag catchments whose NWM target is implausible for their area.
@@ -146,6 +149,8 @@ def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high
     out["runoff_mm_yr"] = out.target_m3s * 3.15576e7 / (out.area_km2 * 1e3)
     out["ratio_to_median"] = out.runoff_mm_yr / out.runoff_mm_yr.median()
     out["flag"] = (out.ratio_to_median < low) | (out.ratio_to_median > high) | out.target_m3s.isna()
+    # giant (cross-border) divides are their own class (D1.5): calibrated, reported apart, not a donor
+    out["giant"] = out.area_km2 > GIANT_KM2
     # physically impossible: more runoff than precipitation (AORC forcing, catchment mean)
     if forcings is not None and Path(forcings).exists():
         f = xr.open_dataset(forcings)

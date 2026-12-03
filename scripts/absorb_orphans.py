@@ -3,9 +3,15 @@
 Orphans (scripts/qc_crosswalk.py, qc_orphans.csv) are NWM reaches that drain into the NextGen network
 but belong to no flowpath: mostly where NextGen lumps cross-border land into one giant divide while
 NWM keeps its own reaches (docs/target_qc_findings.md sections 2, 4, 8). Their inflow is missing from
-every target. Each orphan's home is the catchment whose divide contains its RouteLink midpoint, or,
-outside every divide, the catchment of the flowpath it drains into. Weight 1, never a flowpath outlet.
-VPU 09 test: giant border divides go from ~0 to 49-117 mm/yr; accumulation 25th pct 0.70 -> 0.85.
+every target. Each orphan's home is the catchment whose divide contains its RouteLink midpoint
+(how = inside). Weight 1, never a flowpath outlet. VPU 09 test: giant border divides go from ~0 to
+49-117 mm/yr; accumulation 25th pct 0.70 -> 0.85. Adopted as D1.4 (2026-12-02), inside homes only.
+
+The homes table also lists, for orphans outside every divide, the catchment of the flowpath they drain
+into (how = downstream), but `apply` leaves those out: 99% of that water is Canada's Great Lakes
+drainage, which enters NextGen at four tiny lake-outlet catchments (St. Marys, St. Clair, Niagara,
+St. Lawrence; up to 3.5M mm/yr). It is real water with no NextGen land, a routing boundary inflow, not
+a calibration target (scripts/orphan_coverage.py; results/target_qc/conus/orphan_coverage/).
 
 Only CONUS orphans (reaches in no flowpath of the whole hydrofabric) are homed. A basin subset has
 more "orphans" by qc_crosswalk's definition: NWM reaches that NextGen puts in a neighbouring basin
@@ -45,7 +51,9 @@ def homes(orphans: pd.DataFrame, gpkg, routelink) -> pd.DataFrame:
 
 
 def apply(xw: pd.DataFrame, home: pd.DataFrame) -> pd.DataFrame:
-    """The crosswalk plus the orphans homed in its catchments (orphan=True)."""
+    """The crosswalk plus the orphans homed inside its catchments' divides (orphan=True)."""
+    if "how" in home:
+        home = home[home.how == "inside"]
     h = home[home.cat_id.isin(xw.cat_id) & ~home.comid.isin(xw.nwm_feature_id)]
     wb_of = xw.drop_duplicates("cat_id").set_index("cat_id").wb_id
     add = pd.DataFrame({"nwm_feature_id": h.comid.astype("int64"), "wb_id": h.cat_id.map(wb_of),

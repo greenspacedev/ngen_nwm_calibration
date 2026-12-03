@@ -15,7 +15,7 @@ Two steps, so the slow one runs where the bundles are (the Mac or the VM) and th
           comma list).
 
   report  Read the scored arms and write summary.md, scorecard.json and per_catchment.csv: per arm the
-          denominators, held-out KGE vs the NWM target (median of QA-passing catchments, and by class),
+          denominators, held-out KGE vs the NWM target (median of QA-passing catchments, giant divides reported apart, and by class),
           KGE r / alpha / beta, NSE, top-10% NSE, log NSE, volume error high / low, ET ratio, share of
           parameters within 1% of a range bound; per arm vs --ref, the paired basin-median difference
           with a basin-block bootstrap 90% CI.
@@ -102,11 +102,13 @@ def score(a):
             if r.returncode:
                 raise SystemExit(f"{name} {gage} {win}: {r.stderr.strip()[-400:]}")
         tc = Path(cfg["run"]["nwm_dir"]) / "target_check.csv"
-        flags = pd.read_csv(tc).set_index("divide_id")["flag"].astype(bool).to_dict() if tc.exists() else {}
+        tcd = pd.read_csv(tc).set_index("divide_id") if tc.exists() else pd.DataFrame()
+        flags = tcd["flag"].astype(bool).to_dict() if "flag" in tcd else {}
+        giant = tcd.index[tcd["area_km2"] > GIANT_KM2].tolist() if "area_km2" in tcd else []
         cls = json.loads((run / "classify.json").read_text()) if (run / "classify.json").exists() else {}
         man = src / "manifest.json"
         info = {"arm": name, "gage": gage, "set": bset, "source": str(src), "bundle": str(run / "bundle"),
-                "uncalibrated": a.uncalibrated, "class": cls.get("class"), "qa_flag": flags,
+                "uncalibrated": a.uncalibrated, "class": cls.get("class"), "qa_flag": flags, "giant": giant,
                 "ranges": cfg.get("params", {}).get("CFE", {}),
                 "manifest": json.loads(man.read_text()) if man.exists() else None}
         (d / "info.json").write_text(json.dumps(info, indent=1))
@@ -114,7 +116,8 @@ def score(a):
 
 
 # ---------------------------------------------------------------- report
-GROUP_OVERRIDE = {"10329500": "arid-like"}  # scripts/brief/collect.py
+GROUP_OVERRIDE = {"10329500": "arid-like"}
+GIANT_KM2 = 1000.0  # D1.5, same cut as scripts/fetch_nwm.py  # scripts/brief/collect.py
 
 
 def pegged(params: pd.DataFrame, ranges: dict) -> float:
@@ -146,7 +149,8 @@ def load(root: Path) -> tuple[pd.DataFrame, dict]:
         v["kge_calib"] = sc["calib"]["kge"]
         v["arm"], v["gage"], v["set"] = arm, gage, i["set"]
         v["group"] = GROUP_OVERRIDE.get(gage, i["class"])
-        v["qa_ok"] = [not i["qa_flag"].get(c, True) for c in v.index]
+        v["giant"] = v.index.isin(i.get("giant", []))
+        v["qa_ok"] = np.array([not i["qa_flag"].get(c, True) for c in v.index]) & ~v["giant"].to_numpy()
         rows.append(v.reset_index())
         if not i["uncalibrated"]:
             p = pd.read_csv(d / "params.csv")
@@ -184,7 +188,9 @@ def report(a):
         peg = [info[(x, g)].get("pegged") for g in common if (x, g) in info]
         peg = [p for p in peg if p is not None and np.isfinite(p)]
         mans = {info[(x, g)]["manifest"]["tag"] for g in common if info.get((x, g), {}).get("manifest")}
-        card[x] = {"basins": len(common), "catchments": len(s), "excluded_qa": int(len(allx) - len(s)),
+        gi = allx[allx.giant]
+        card[x] = {"basins": len(common), "catchments": len(s), "excluded_qa": int(len(allx) - len(s) - len(gi)),
+                   "giant": int(len(gi)), "kge_valid_giant": gi.kge.median() if len(gi) else None,
                    "kge_calib": s.kge_calib.median(), "kge_valid": s.kge.median(),
                    "kge_valid_basin_median": bm.median(),
                    **{m: s[m].median() for m in METRICS if m in s and m != "kge"},
@@ -222,7 +228,10 @@ def markdown(card, arms, ref, ok, root) -> str:
     c0 = card[arms[0]]
     L = [f"# Scorecard: {root.name}", "",
          f"{c0['basins']} basins; per arm the median over QA-passing catchments "
-         f"(QA-excluded: {', '.join(f'{x} {card[x]['excluded_qa']}' for x in arms)}). Hourly, vs the NWM target, "
+         f"(QA-excluded: {', '.join(f'{x} {card[x]['excluded_qa']}' for x in arms)}; giant divides "
+         f"> {GIANT_KM2:.0f} km2 reported apart, D1.5: "
+         f"{', '.join(f'{x} {card[x]['giant']} (KGE {f(card[x]['kge_valid_giant'])})' for x in arms)}). "
+         "Hourly, vs the NWM target, "
          "held-out WY2020–21 unless marked calib. Kernel scores (CFE on the bundle's Noah outputs). "
          f"Mean-flow benchmark KGE {MEAN_FLOW_KGE:.2f}.", ""]
     tags = {x: ", ".join(card[x]["tags"]) for x in arms if card[x]["tags"]}

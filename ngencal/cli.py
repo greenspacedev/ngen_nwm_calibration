@@ -65,7 +65,7 @@ def basin(
     snow: Annotated[Optional[bool], typer.Option("--snow/--no-snow", help="stage 1 (Noah snow vs NWM SWE) where gated in", rich_help_panel=G_METHOD)] = None,
     snow_iterations: Annotated[Optional[int], typer.Option(help="DDS iterations for stage 1", rich_help_panel=G_METHOD)] = None,
     targets: Annotated[str, typer.Option(help="nwm (per catchment), budget (budget-scaled), k2 (NWM map-area loss undone; experimental) or clusters (planned)", rich_help_panel=G_METHOD)] = "nwm",
-    orphans: Annotated[bool, typer.Option("--orphans/--no-orphans", help="add orphan NWM reaches (in no NextGen flowpath) to the catchment that holds them (experimental)", rich_help_panel=G_METHOD)] = False,
+    orphans: Annotated[bool, typer.Option("--orphans/--no-orphans", help="add orphan NWM reaches (in no NextGen flowpath) to the catchment whose divide holds them (D1.4; default once T2 is frozen)", rich_help_panel=G_METHOD)] = False,
     route: Annotated[bool, typer.Option(help="also route with t-route and score the outlet hourly (planned; Docker)", rich_help_panel=G_METHOD)] = False,
     prep_from: Annotated[Optional[Path], typer.Option(help="copy an existing NGIAB folder instead of running ngiab-prep", rich_help_panel=G_STEPS)] = None,
     steps: Annotated[Optional[str], typer.Option(help=f"only these steps (comma list of {','.join(STEP_NAMES)})", rich_help_panel=G_STEPS)] = None,
