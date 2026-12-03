@@ -30,7 +30,7 @@ Every number is a function of five inputs. Every run records them, and every quo
 
 | Input | Versions |
 |---|---|
-| **T** target | **T1**: NWM `qSfcLatRunoff + qBucket` summed by COMID, split reaches shared by length, `check_targets` flags (all results to date). **T2**: T1 + the target-QC fixes adopted in L1 (k², orphans, surface handling, trust flag). |
+| **T** target | **T1**: NWM `qSfcLatRunoff + qBucket` summed by COMID, split reaches shared by length, `check_targets` flags (all results to date). **T2**: T1 + the target-QC fixes adopted in L1: orphans absorbed into their containing divide (D1.4), giant divides as class `giant` (D1.5); k², surface handling and the trust flag still open. |
 | **M** method | **M1**: sweep default (Morris-screened 13 CFE params, 500 DDS its, 1 seed, `kge_et` ±10% ET band, stage 1 where gated). **M2**: as M1 but all 13 params, best of 3 seeds × 500 (brief, VPU 06, VPU 09). One `ngencal/methods/M*.toml` per version. |
 | **C** code | git commit + dirty flag. Runs only from a pushed commit; no hand-patched copies on the Mac or VM. |
 | **B** benchmark set | **B-dev** (24 sweep basins) · **B-confirm** (20) · **B-region** (VPU 06, VPU 09) · **B-gap** (new basins for untested classes) · **locked VPU** (chosen once, not looked at until the method is frozen). Older sets: six basins (11-23), sweep-44/45. |
