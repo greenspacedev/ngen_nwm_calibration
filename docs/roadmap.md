@@ -6,7 +6,7 @@ Gates from [`methodology.md`](methodology.md) §8. Update the status column and 
 
 | ID | Gate | Status | What it takes | Blocked by |
 |---|---|---|---|---|
-| G0 | Consolidate | done (2026-12-02) | layer docs and hub; PRs #6–#9, #11–#14 merged; local stale branches removed (merged GitHub branches: Will deletes); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone | |
+| G0 | Consolidate | done (2026-12-02) | layer docs and hub; PRs #6–#9, #11–#14 merged; stale branches removed (local and GitHub); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone | |
 | G1 | Freeze T2 + re-baseline | open | decide D1.3–D1.6; rerun M2 on B-dev, B-confirm, VPU 06, VPU 09 (X0.4) | D1.3, D1.4, D1.5, D1.6 |
 | G2 | Skill-loss breakdown | open | ceiling study on B-dev (X2.8), gaps by class | G1 |
 | G3 | Method | open | optimizer, structure variants, ranges, aimed by G2; freeze M3; confirm on B-confirm | G2, X3.14, X3.15 |
