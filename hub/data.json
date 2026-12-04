@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 10:56",
+ "built": "2026-12-04 12:52",
  "branch": "main",
- "commit": "ab710f8 + uncommitted docs",
+ "commit": "4a701b1 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -118,6 +118,23 @@
       "D0.4"
      ],
      "backrefs": []
+    },
+    {
+     "id": "Q0.9",
+     "thread": "Error metric vs KGE (professor, 12-04 review): measure plain distance from NWM",
+     "status": "decide",
+     "next_step": "scored existing runs (X0.6); choose the reporting metric (D0.7); testing an MAE objective needs a kernel objective (L3)",
+     "links": "X0.6, F0.8, F0.9, F0.10, D0.7",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.7",
+      "F0.10",
+      "F0.8",
+      "F0.9",
+      "X0.6"
+     ],
+     "backrefs": []
     }
    ],
    "findings": [
@@ -220,6 +237,51 @@
       "Q0.3",
       "X0.5"
      ]
+    },
+    {
+     "id": "F0.8",
+     "finding": "KGE and absolute error rank basins differently (Spearman 0.77; KGE vs NSE 0.94). Sipsey Fk: KGE 0.92 (#1 of 44) but hourly MAE 45% of mean flow (#21). Diamond R: KGE 0.44 (#31) but MAE 23% (#5); NWM barely varies there (CV 0.33), so α 1.52 sinks KGE and NSE.",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44, basin sums",
+     "evidence": "`brief_build/metric_options/summary.md` (outside the repo)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.9",
+      "X0.6"
+     ]
+    },
+    {
+     "id": "F0.9",
+     "finding": "Normalized RMSE mostly tracks flashiness (Spearman with NWM CV 0.71 humid), and in flashy arid basins the top 1% of hours carry 70–96% of squared error. MAE ÷ mean flow (nMAE) is steadier (0.36) and reads directly as \"typically off by X% of mean flow\". M2 beats M1 under every metric (37–43 of 44 basins).",
+     "label": "E",
+     "tags": "T1 · M1/M2 · sweep-44",
+     "evidence": "same",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.9",
+      "X0.6"
+     ]
+    },
+    {
+     "id": "F0.10",
+     "finding": "Recessions carry the most error: humid median nMAE 0.42 splits rising 0.13 / recession 0.17 / low 0.08 (arid 0.37 / 0.51 / 0.17). The error is not a time shift: best lag within ±48 h is 0 in most basins and removes almost nothing.",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44",
+     "evidence": "same",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.9",
+      "X0.6"
+     ]
     }
    ],
    "experiments": [
@@ -276,6 +338,23 @@
      "backrefs": []
     },
     {
+     "id": "X0.6",
+     "experiment": "Metric options on existing hourly basin series: KGE, NSE, RMSE, MAE, normalized, E1, sqrt, regime split, lag",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F0.8, F0.9, F0.10",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "F0.10",
+      "F0.8",
+      "F0.9"
+     ],
+     "backrefs": [
+      "Q0.9"
+     ]
+    },
+    {
      "id": "X0.4",
      "experiment": "Re-baseline: M2 on B-dev, B-confirm, VPU 06, VPU 09 with T2 → the reference scorecard",
      "status": "planned",
@@ -313,6 +392,7 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "D0.7",
       "Q0.1"
      ]
     },
@@ -366,6 +446,21 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": []
+    },
+    {
+     "id": "D0.7",
+     "decision": "Primary metric: keep KGE (D0.2) or switch to nMAE vs NWM, with KGE as a secondary column",
+     "status": "pending",
+     "who": "Will + professor (transcript pending)",
+     "date": "",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [
+      "D0.2"
+     ],
+     "backrefs": [
+      "Q0.9"
+     ]
     }
    ]
   },

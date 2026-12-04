@@ -22,6 +22,7 @@ tools and reports that use them.
 | Q0.6 | White paper | open | Will writes; findings cite IDs | |
 | Q0.7 | Fixed benchmark sets (B-dev, B-confirm, B-region, B-gap, locked VPU) | decide | B-dev, B-confirm, B-region are in `ngencal/benchmarks/sets.toml` (PR #13); still to choose: the locked VPU and B-gap basins (D0.3) | D0.3 |
 | Q0.8 | Lab review, Friday 2026-12-05 | running | Will presents from the paper; Thursday: a detailed reading copy of the paper; six questions in the hub | D0.4 |
+| Q0.9 | Error metric vs KGE (professor, 12-04 review): measure plain distance from NWM | decide | scored existing runs (X0.6); choose the reporting metric (D0.7); testing an MAE objective needs a kernel objective (L3) | X0.6, F0.8, F0.9, F0.10, D0.7 |
 
 ## Findings
 
@@ -34,6 +35,9 @@ tools and reports that use them.
 | F0.5 | Seed noise floor: seed alone moves a basin median by up to ±0.02 and ~20% of catchments by > 0.05 bKGE each way. | E | T1 · M1 · B-dev | `docs/calibration_improvement_research.md` | current |
 | F0.6 | Quoting numbers from unfinished basin sets misleads: a 23-basin read gave calibrated 0.60 vs NWM 0.63 against USGS; all 44 basins give 0.43 vs 0.57. | E | | recap 2026-12-02 overnight | current |
 | F0.7 | Reference scorecard (1,668 QA-passing catchments, 44 basins, held-out hourly KGE vs NWM): uncalibrated −1.49, M1 0.38, M2 0.52; M2 − M1 basin diff +0.018 [+0.013, +0.036], better in 89% of basins. M2: r 0.70, α 1.06, β 0.97, top-10% NSE 0.13, log NSE −1.17, low-flow volume +49%. B-dev is harder than B-confirm (M2 0.45 vs 0.62), so compare arms within a set. | E | T1 · M1/M2 · B-dev+B-confirm | `results/scorecard/sweep44_m1_m2/` (PR #14) | current |
+| F0.8 | KGE and absolute error rank basins differently (Spearman 0.77; KGE vs NSE 0.94). Sipsey Fk: KGE 0.92 (#1 of 44) but hourly MAE 45% of mean flow (#21). Diamond R: KGE 0.44 (#31) but MAE 23% (#5); NWM barely varies there (CV 0.33), so α 1.52 sinks KGE and NSE. | E | T1 · M2 · sweep-44, basin sums | `brief_build/metric_options/summary.md` (outside the repo) | current |
+| F0.9 | Normalized RMSE mostly tracks flashiness (Spearman with NWM CV 0.71 humid), and in flashy arid basins the top 1% of hours carry 70–96% of squared error. MAE ÷ mean flow (nMAE) is steadier (0.36) and reads directly as "typically off by X% of mean flow". M2 beats M1 under every metric (37–43 of 44 basins). | E | T1 · M1/M2 · sweep-44 | same | current |
+| F0.10 | Recessions carry the most error: humid median nMAE 0.42 splits rising 0.13 / recession 0.17 / low 0.08 (arid 0.37 / 0.51 / 0.17). The error is not a time shift: best lag within ±48 h is 0 in most basins and removes almost nothing. | E | T1 · M2 · sweep-44 | same | current |
 
 ## Experiments
 
@@ -43,6 +47,7 @@ tools and reports that use them.
 | X0.2 | Hourly USGS comparison, 44 basins | done | 2026-11-30 | F0.4 |
 | X0.3 | NSE by flow regime (advisor) | done | 2026-12-01 | F0.3 |
 | X0.5 | Scorecard v0 on the sweep: uncalibrated vs M1 vs M2, B-dev + B-confirm | done | 2026-12-02 | F0.7 |
+| X0.6 | Metric options on existing hourly basin series: KGE, NSE, RMSE, MAE, normalized, E1, sqrt, regime split, lag | done | 2026-12-04 | F0.8, F0.9, F0.10 |
 | X0.4 | Re-baseline: M2 on B-dev, B-confirm, VPU 06, VPU 09 with T2 → the reference scorecard | planned | | gate G1, needs T2 |
 
 ## Decisions
@@ -55,3 +60,4 @@ tools and reports that use them.
 | D0.4 | Adopt the methodology (layers, versions, cards, docs) | made | Will | 2026-12-02 |
 | D0.5 | Routing in scope (channel params, outlet parity) or catchment inflow only (old open question 2) | pending | advisor (Friday Q5) | |
 | D0.6 | Deliverable: parameters + provenance + confidence per catchment (Friday Q6) | pending | advisor | |
+| D0.7 | Primary metric: keep KGE (D0.2) or switch to nMAE vs NWM, with KGE as a secondary column | pending | Will + professor (transcript pending) | |
