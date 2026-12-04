@@ -194,3 +194,27 @@ streamflow at the outlet reach (5 years, so storage is small).
   regionalization or a CONUS parameter map. [P] Flag them (surface depth vs basin median from
   `qc_components.py`, cheap) and exclude them from parameter transfer, or calibrate the surface part
   on clusters (option a).
+
+## 10. Orphan coverage across CONUS (D1.4 check)
+
+`scripts/orphan_coverage.py`; results `results/target_qc/conus/orphan_coverage/` (summary.txt, by_vpu.csv,
+orphan_homes_summary.csv). Water = NWM mean qSfcLatRunoff + qBucket, 4,764 m3/s over all orphans.
+
+- [E] Every orphan has a home in the CONUS homes table (`ngencal/data/orphan_homes.csv.gz`), and every home
+  is a real divide. 87,598 orphans (50.7% of the water) sit inside a divide; 43,990 (49.3%) sit outside every
+  divide and were homed by the flowpath they drain into.
+- [E] Inside homes are sound: 365 catchments receive water, absorbed depth median 129 mm/yr, p99 1,083, max
+  1,734. The biggest is the upper Columbia's border divide (cat-3024574, 54,881 km2, 727 mm/yr). Water
+  enters NextGen at the home or below it for 99% of the water; 1.2% has home and entry on separate paths
+  (VPU 17, 04), 0.1% enters above the home.
+- [E] The drains-into fallback is not: 2,345 m3/s of it is VPU 04, Canada's Great Lakes drainage, which
+  RouteLink routes through the lakes into the connecting channels. It would land on four tiny lake-outlet
+  catchments: cat-653294 (St. Clair at Port Huron, 8.5 km2, 3.5M mm/yr), cat-660158 (St. Marys, 39.8 km2),
+  cat-677996 (St. Lawrence at Lake Ontario, 42.5 km2) and cat-670032 (Niagara at Buffalo, 8.2 km2).
+- Decision D1.4 (2026-12-02): absorb inside homes only (`absorb_orphans.apply` filters `how == inside`).
+  The Great Lakes water is real NWM inflow with no NextGen land: a boundary inflow for routed comparisons,
+  not a calibration target. VPU 09's earlier test was 100% inside homes, so its result stands.
+- [E] 46% of all orphan water lands in giant divides (> 1,000 km2; VPU 17 98%, VPU 13 96%, VPU 09 87%):
+  D1.5 makes them their own class (`giant` in `ngencal classify`, `giant` column in target_check.csv,
+  reported apart in `scripts/scorecard.py`).
+

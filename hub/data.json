@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 17:07",
+ "built": "2026-12-04 10:56",
  "branch": "main",
- "commit": "b484e42 + uncommitted docs",
+ "commit": "ab710f8 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -394,13 +394,14 @@
     {
      "id": "Q1.2",
      "thread": "Orphan NWM reaches (in no NextGen flowpath)",
-     "status": "decide",
-     "next_step": "absorb into the containing divide (D1.4); `--orphans` exists, experimental",
-     "links": "F1.5, F1.6, D1.4",
+     "status": "done",
+     "next_step": "absorb into the containing divide only (D1.4); `--orphans` does this; becomes the default when T2 is frozen",
+     "links": "F1.5, F1.6, F1.13, D1.4",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.4",
+      "F1.13",
       "F1.5",
       "F1.6"
      ],
@@ -409,13 +410,14 @@
     {
      "id": "Q1.3",
      "thread": "Giant cross-border divides",
-     "status": "decide",
-     "next_step": "own class or exclude (D1.5)",
-     "links": "F1.5, D1.5",
+     "status": "done",
+     "next_step": "own class `giant` (> 1,000 km²): calibrated to the absorbed target, reported apart, not a donor (D1.5)",
+     "links": "F1.5, F1.13, D1.5",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.5",
+      "F1.13",
       "F1.5"
      ],
      "backrefs": []
@@ -674,6 +676,23 @@
       "Q1.4",
       "X1.3"
      ]
+    },
+    {
+     "id": "F1.13",
+     "finding": "Orphan coverage: all 131,588 orphans have a home. 87,598 (51% of the 4,764 m³/s) sit inside a divide: 365 catchments receive water, at a plausible median of 129 mm/yr (max 1,734), and 99% of it enters NextGen at or below its home. The other 49% sits outside every divide, and 99% of that is Canada's Great Lakes drainage. The drains-into fallback would pile it onto four tiny lake-outlet catchments (St. Marys, St. Clair, Niagara, St. Lawrence; up to 3.5M mm/yr). That fallback is dropped: it's boundary inflow for routing, not a target. 46% of orphan water lands in giant divides.",
+     "label": "E",
+     "tags": "T1 · CONUS",
+     "evidence": "`scripts/orphan_coverage.py`; `results/target_qc/conus/orphan_coverage/`; target_qc_findings §10",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "D1.4",
+      "Q1.2",
+      "Q1.3",
+      "X1.8"
+     ]
     }
    ],
    "experiments": [
@@ -780,6 +799,19 @@
      "backrefs": [
       "Q1.4"
      ]
+    },
+    {
+     "id": "X1.8",
+     "experiment": "Orphan coverage check, CONUS (homes, entry point, absorbed depth per home)",
+     "status": "done",
+     "date": "2026-12-02",
+     "result": "F1.13",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.13"
+     ],
+     "backrefs": []
     }
    ],
    "decisions": [
@@ -820,27 +852,30 @@
     },
     {
      "id": "D1.4",
-     "decision": "Absorb orphan reaches into the containing divide",
-     "status": "pending",
+     "decision": "Absorb orphan reaches into the containing divide. Inside-divide homes only; orphans outside every divide (Great Lakes drainage) are not added to any target (F1.13)",
+     "status": "made",
      "who": "Will",
-     "date": "",
+     "date": "2026-12-02",
      "layer": 1,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "F1.13"
+     ],
      "backrefs": [
       "Q1.2"
      ]
     },
     {
      "id": "D1.5",
-     "decision": "Giant cross-border divides: own class, absorbed target, or exclude",
-     "status": "pending",
+     "decision": "Giant cross-border divides (> 1,000 km², 108 in CONUS) are their own class `giant`: calibrated to the orphan-absorbed target, left out of headline scorecard medians (reported apart), never a regionalization donor",
+     "status": "made",
      "who": "Will",
-     "date": "",
+     "date": "2026-12-02",
      "layer": 1,
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "D4.2",
       "Q1.3"
      ]
     },
@@ -2301,13 +2336,15 @@
     },
     {
      "id": "D4.2",
-     "decision": "Exclude starved / piled-up catchments as donors for transfer and parameter maps",
+     "decision": "Exclude starved / piled-up catchments as donors for transfer and parameter maps (giant divides are already excluded by D1.5)",
      "status": "pending",
      "who": "Will",
      "date": "",
      "layer": 4,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "D1.5"
+     ],
      "backrefs": [
       "Q4.4"
      ]
@@ -2376,12 +2413,16 @@
     {
      "id": "Q5.3",
      "thread": "Benchmark VM",
-     "status": "open",
-     "next_step": "rebuild on the new Proxmox VM (old one destroyed 2026-11-24); README step by step",
-     "links": "",
+     "status": "done",
+     "next_step": "rebuilt 2026-12-03 (24 vCPU EPYC 7532, 119 GiB, 856 GB /data); CPU type `host` since 2026-12-04 (ngiab-prep needs AVX); reproduces the Mac (F5.8); next: VPU timing (X5.5)",
+     "links": "F5.8, X5.6",
      "layer": 5,
      "kind": "threads",
-     "refs": [],
+     "refs": [
+      "F5.8",
+      "X5.5",
+      "X5.6"
+     ],
      "backrefs": [
       "X5.5"
      ]
@@ -2556,6 +2597,21 @@
      "backrefs": [
       "X3.13"
      ]
+    },
+    {
+     "id": "F5.8",
+     "finding": "The VM reproduces the Mac: Greenbrier 03180500 (T1 · M2 · B-dev, 4c9afbe) gives held-out 0.031 → 0.563 vs 0.566 on benchmac. Calibration years (0.704), ET/NWM (1.292), outlet vs USGS (0.74) and seeds (0.44–0.47) are identical. 5m48 end to end on 24 threads: prep 2m15, targets 1m07, snow 2m03, calibrate 11 s. ngiab-prep needs AVX: it dies with SIGILL on the generic QEMU CPU.",
+     "label": "E",
+     "tags": "Greenbrier",
+     "evidence": "`runs/m2rb-03180500` (VM and benchmac); `vm-setup/README.md`",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q5.3",
+      "X5.6"
+     ]
     }
    ],
    "experiments": [
@@ -2622,14 +2678,31 @@
      "experiment": "VM timing of a VPU (sets the budget, D3.3)",
      "status": "planned",
      "date": "",
-     "result": "waits on Q5.3",
+     "result": "VM ready (Q5.3)",
      "layer": 5,
      "kind": "experiments",
      "refs": [
       "D3.3",
       "Q5.3"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q5.3"
+     ]
+    },
+    {
+     "id": "X5.6",
+     "experiment": "VM repro: Greenbrier 03180500 M2 at 4c9afbe vs benchmac",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F5.8",
+     "layer": 5,
+     "kind": "experiments",
+     "refs": [
+      "F5.8"
+     ],
+     "backrefs": [
+      "Q5.3"
+     ]
     }
    ],
    "decisions": [
@@ -2710,8 +2783,8 @@
     "id": "G1",
     "gate": "Freeze T2 + re-baseline",
     "status": "open",
-    "what_it_takes": "decide D1.3–D1.6; rerun M2 on B-dev, B-confirm, VPU 06, VPU 09 (X0.4)",
-    "blocked_by": "D1.3, D1.4, D1.5, D1.6"
+    "what_it_takes": "D1.4, D1.5 made (2026-12-02); decide D1.3, D1.6; rerun M2 on B-dev, B-confirm, VPU 06, VPU 09 (X0.4)",
+    "blocked_by": "D1.3, D1.6"
    },
    {
     "id": "G2",
@@ -2776,8 +2849,13 @@
     "ids": "G0, Q0.1, Q5.5"
    },
    {
+    "day": "Wed (Will + Claude)",
+    "work": "done: orphan coverage check (F1.13); D1.4 adopted (inside homes only), D1.5 giant class built",
+    "ids": "G1"
+   },
+   {
     "day": "Thu (Will)",
-    "work": "decide D1.4, D1.5, D1.8 and the locked VPU (D0.3); D1.3 / D1.6 go to Friday",
+    "work": "decide D1.8 and the locked VPU (D0.3); D1.3 / D1.6 go to Friday",
     "ids": "G1"
    },
    {
