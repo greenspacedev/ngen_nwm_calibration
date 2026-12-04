@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 13:49",
+ "built": "2026-12-04 14:49",
  "branch": "main",
- "commit": "44f5f37 + uncommitted docs",
+ "commit": "cc9e6a9 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -1303,14 +1303,16 @@
     },
     {
      "id": "F2.10",
-     "finding": "Calibrated CFE (M2) drains too fast after peaks in humid basins: daily recession rate (days 2–8) CFE/NWM median 1.48, faster in 20 of 30 humid basins and slower in 1; peak timing matches (t50 diff 0 d). Points at the lateral/groundwater drainage (Kn, Klf, Cgw, expon): objective, ranges or structure (one GW store vs NWM bucket + slow subsurface) still to separate. Hourly recessions are not usable: NWM unrouted inflow halves within 1 h (surface pulse).",
+     "finding": "Calibrated CFE (M2) drains too fast after peaks in humid basins: daily recession rate (days 2–8) CFE/NWM median 1.48, faster in 20 of 30 humid basins and slower in 1; peak timing matches (t50 diff 0 d). Points at the lateral/groundwater drainage (Kn, Klf, Cgw, expon): mostly the objective: the nMAE objective brings it to 0.93 (M3) / 0.89 (M4) on B-dev (F3.21). Hourly recessions are not usable: NWM unrouted inflow halves within 1 h (surface pulse).",
      "label": "E",
      "tags": "T1 · M2 · sweep-44, basin sums",
      "evidence": "`brief_build/recession/summary.md` (outside the repo)",
      "status": "current",
      "layer": 2,
      "kind": "findings",
-     "refs": [],
+     "refs": [
+      "F3.21"
+     ],
      "backrefs": []
     }
    ],
@@ -1629,15 +1631,16 @@
     },
     {
      "id": "Q3.10",
-     "thread": "Objective flow term: nMAE instead of KGE (M3 = M2 with `flow_metric = \"nmae\"`, ET band kept)",
+     "thread": "Objective flow term: nMAE instead of KGE (M3), plus a ±10% volume band (M4)",
      "status": "decide",
-     "next_step": "kernel-only B-dev favors M3 (F3.20); confirm with the full-model VM rerun, then adopt M3 or blend in a volume/peak term (it runs 13% low on volume)",
+     "next_step": "kernel-only B-dev favors M4 (F3.20, F3.21); next: B-confirm and the full-model VM rerun, then adopt",
      "links": "X3.16, F3.20, D0.7",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "D0.7",
       "F3.20",
+      "F3.21",
       "X3.16"
      ],
      "backrefs": [
@@ -1960,6 +1963,21 @@
      "backrefs": [
       "Q3.10",
       "X3.16"
+     ]
+    },
+    {
+     "id": "F3.21",
+     "finding": "nMAE + ±10% volume band (M4, vol_weight 1) keeps M3's gain and fixes most of its bias: held-out nMAE 0.54 (M2 0.76, M3 0.53), KGE 0.51 (M2 0.45), α 0.89, β 0.90, log NSE 0.19. Weight 3 costs nMAE (0.57) for no KGE gain. Humid recession rate CFE/NWM: M2 1.57 → M3 0.93 → M4 0.89 (16 basins with events); recession-day nMAE 0.35 → 0.24. Left: snowmelt humps still low (Mammoth, Pecos), summer storm spikes NWM lacks (Little Withlacoochee, both arms).",
+     "label": "E",
+     "tags": "T1 · M2/M3/M4 · B-dev, kernel only",
+     "evidence": "`brief_build/x_mae_local/`; figures `~/Desktop/hourly_nwm_vs_nextgen/m4_*`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "F2.10",
+      "Q3.10"
      ]
     }
    ],

@@ -25,7 +25,7 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | Q3.7 | Objective: low-flow term | open | sqrt/log blends within noise (F3.7); revisit only if the ceiling run shows a low-flow transfer gap | F3.7, F0.3 |
 | Q3.8 | Calibration window | done | 2 recent years stay; no older forcing for this | F3.3 |
 | Q3.9 | Stage 1 snow gate | done | keep stage 1 (F3.18) and the current fit gate (F3.19); confirms D3.1 | X3.15, F3.18, F3.19, D3.1 |
-| Q3.10 | Objective flow term: nMAE instead of KGE (M3 = M2 with `flow_metric = "nmae"`, ET band kept) | decide | kernel-only B-dev favors M3 (F3.20); confirm with the full-model VM rerun, then adopt M3 or blend in a volume/peak term (it runs 13% low on volume) | X3.16, F3.20, D0.7 |
+| Q3.10 | Objective flow term: nMAE instead of KGE (M3), plus a ±10% volume band (M4) | decide | kernel-only B-dev favors M4 (F3.20, F3.21); next: B-confirm and the full-model VM rerun, then adopt | X3.16, F3.20, D0.7 |
 
 ## Findings
 
@@ -51,6 +51,7 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | F3.18 | Stage 1 earns its place. Without Noah calibration (12 B-dev basins where stage 1 runs, 459 catchments) held-out KGE falls 0.43 → 0.39; basin diff +0.000 [−0.044, +0.000], 8% of basins better; catchments +0.05 / −0.05: 18% / 36% (seeds 4–6: −0.020 [−0.045, +0.001]). The loss is in high flows (top-10% NSE −0.41 → −0.62) and low-flow volume (error −2% → +19%), mostly mixed snow/rain (0.65 → 0.59) and snowmelt-arid. | E | T1 · M2 · B-dev (stage-1 basins) | `results/scorecard/structure_v1_v2/v1/` (PR #14) | current |
 | F3.19 | Running stage 1 everywhere (peak SWE ≥ 10 mm, no fit gate; 24 B-dev basins, 875 catchments) adds nothing: held-out 0.45 = 0.45, basin diff +0.000 [+0.000, +0.002] (seeds 4–6: +0.002 [−0.000, +0.012]). Keep the current gate. | E | T1 · M2 · B-dev | `results/scorecard/structure_v1_v2/v2/` (PR #14) | current |
 | F3.20 | nMAE objective (M3) vs KGE (M2), B-dev, kernel only: held-out nMAE 0.76 → 0.53, better in 24/24 basins (+0.14 [+0.09, +0.26]); KGE unchanged (0.45 → 0.45, −0.03 [−0.11, +0.10]); NSE 0.11 → 0.37, log NSE −1.56 → 0.25. Cost: damped variability (α 1.14 → 0.79), volume −13% (β 0.87), high flows −32%: absolute error pulls the fit toward the median flow. | E | T1 · M2 vs M3 · B-dev (875 cats) | `brief_build/x_mae_local/summary.md` (outside the repo) | current |
+| F3.21 | nMAE + ±10% volume band (M4, vol_weight 1) keeps M3's gain and fixes most of its bias: held-out nMAE 0.54 (M2 0.76, M3 0.53), KGE 0.51 (M2 0.45), α 0.89, β 0.90, log NSE 0.19. Weight 3 costs nMAE (0.57) for no KGE gain. Humid recession rate CFE/NWM: M2 1.57 → M3 0.93 → M4 0.89 (16 basins with events); recession-day nMAE 0.35 → 0.24. Left: snowmelt humps still low (Mammoth, Pecos), summer storm spikes NWM lacks (Little Withlacoochee, both arms). | E | T1 · M2/M3/M4 · B-dev, kernel only | `brief_build/x_mae_local/`; figures `~/Desktop/hourly_nwm_vs_nextgen/m4_*` | current |
 
 ## Experiments
 
