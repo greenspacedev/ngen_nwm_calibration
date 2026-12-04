@@ -168,7 +168,8 @@ def stage2_config(run: Run, params: dict, name: str) -> Path:
           "image": run.method["engine"]["image"], "objective": cm["objective"],
           "et_weight": float(cm["et_weight"]), "et_tolerance": float(cm["et_tolerance"]), "dds_r": float(cm["dds_r"])}
     # optional flow-term variants of the objective (Rust kernel, rust/cfe-calib/src/flowmetric.rs)
-    for k in ("flow_metric", "score_step_hours", "lowflow_transform", "lowflow_weight", "split_wy"):
+    for k in ("flow_metric", "score_step_hours", "lowflow_transform", "lowflow_weight", "split_wy",
+              "vol_weight", "vol_tolerance"):
         if k in cm:
             rc[k] = cm[k]
     if (run.dir / "stage1" / "best_params.csv").exists() and run.info("snow").get("status") == "done":

@@ -81,6 +81,10 @@ enum Cmd {
         /// only these catchments of the bundle (CSV with a cat_id column, or one id per line)
         #[arg(long)]
         cats: Option<PathBuf>,
+        /// also write the hourly basin sums over the window (CSV: step offset from --start in
+        /// hours, NWM target summed over the catchments, simulated flow summed) [m3/s]
+        #[arg(long)]
+        basin_series: Option<PathBuf>,
     },
     /// Re-score every row of a calibrate.py history.csv with the kernel and compare kge,
     /// flow_kge, et_ratio (and et_noah_mm) with the Python values.
@@ -304,6 +308,7 @@ fn score(
     fix: bool,
     out: Option<PathBuf>,
     cats: Option<PathBuf>,
+    basin_series: Option<PathBuf>,
 ) -> Result<(), String> {
     let mut b = Bundle::load(&bundle)?;
     if let Some(p) = &cats {
@@ -323,7 +328,7 @@ fn score(
         by_cat.insert(f[ci].to_string(), f.iter().map(|s| s.to_string()).collect::<Vec<_>>());
     }
     let opt = Options { fix_gw_init: fix };
-    let rows: Vec<Result<String, String>> = b
+    let rows: Vec<Result<(String, Vec<f64>), String>> = b
         .catchments
         .par_iter()
         .map(|c| {
@@ -360,7 +365,7 @@ fn score(
             let vr = sim.iter().sum::<f64>() / obs.iter().sum::<f64>();
             let card = fm::scorecard(&sim, obs);
             let card_s: Vec<String> = card.iter().map(|v| cfe_calib::run::py_float(*v)).collect();
-            Ok(format!(
+            Ok((format!(
                 "{},{},{},{},{},{},{},{},{}",
                 c.id,
                 cfe_calib::run::py_float(s.flow_kge),
@@ -371,16 +376,32 @@ fn score(
                 cfe_calib::run::py_float(ks),
                 cfe_calib::run::py_float(vr),
                 card_s.join(",")
-            ))
+            ), if basin_series.is_some() { sim } else { Vec::new() }))
         })
         .collect();
     let mut csv = format!(
         "cat_id,kge,et_ratio_cfe,score,et_nwm_mm,kge_daily,kge_sqrt,vol_ratio,{}\n",
         cfe_calib::flowmetric::SCORECARD_COLS.join(",")
     );
-    for r in rows {
-        csv.push_str(&r?);
+    let n = scorer.k1 - scorer.k0 + 1;
+    let (mut sum_sim, mut sum_obs) = (vec![0.0; n], vec![0.0; n]);
+    for (r, c) in rows.into_iter().zip(&b.catchments) {
+        let (line, sim) = r?;
+        csv.push_str(&line);
         csv.push('\n');
+        if basin_series.is_some() {
+            for i in 0..n {
+                sum_sim[i] += sim[i];
+                sum_obs[i] += c.obs[scorer.k0 + i];
+            }
+        }
+    }
+    if let Some(p) = &basin_series {
+        let mut s = String::from("hour,nwm,sim\n");
+        for i in 0..n {
+            s.push_str(&format!("{i},{},{}\n", cfe_calib::run::py_float(sum_obs[i]), cfe_calib::run::py_float(sum_sim[i])));
+        }
+        std::fs::write(p, s).map_err(|e| format!("{}: {e}", p.display()))?;
     }
     match out {
         Some(p) => std::fs::write(&p, csv).map_err(|e| format!("{}: {e}", p.display())),
@@ -404,8 +425,8 @@ fn main() {
                 config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, cats,
             })
         }
-        Cmd::Score { bundle, config, params, start, end, fix_gw_init, out, cats } => {
-            score(bundle, config, params, &start, &end, fix_gw_init, out, cats)
+        Cmd::Score { bundle, config, params, start, end, fix_gw_init, out, cats, basin_series } => {
+            score(bundle, config, params, &start, &end, fix_gw_init, out, cats, basin_series)
         }
         Cmd::Bench { bundle, config, candidates, threads, seed } => {
             pool(threads);
