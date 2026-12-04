@@ -204,6 +204,12 @@ impl Scorer {
             None => flow_kge,
             Some(o) => flowmetric::score_segments(&self.flow, o, &buf),
         };
+        // optional volume band on the flow term (flowmetric.rs; off = untouched)
+        let flow_term = if self.flow.vol_weight > 0.0 {
+            kge_et(flow_term, ms / prep.mo, self.flow.vol_weight, self.flow.vol_tolerance)
+        } else {
+            flow_term
+        };
         match self.objective {
             Objective::Kge => Scores { score: flow_term, flow_kge, et_ratio: f64::NAN, et_noah_mm: 0.0 },
             Objective::KgeEt { weight, tolerance, scope } => {
@@ -235,6 +241,14 @@ mod tests {
         assert_eq!(kge_et(0.7, 1.2, 1.0, 0.1), 1.0 - (0.3f64.powi(2) + (0.2f64 - 0.1).powi(2)).sqrt());
         assert_eq!(kge_et(f64::NEG_INFINITY, 1.0, 1.0, 0.0), f64::NEG_INFINITY);
         assert_eq!(kge_et(0.5, f64::NAN, 1.0, 0.0), f64::NEG_INFINITY);
+    }
+
+    #[test]
+    fn volume_band_matches_formula() {
+        // the band reuses kge_et: inside the tolerance the flow term is unchanged
+        assert_eq!(kge_et(0.6, 0.95, 1.0, 0.1), 0.6);
+        // 25% low with tol 0.1, w 2: 1 - sqrt(0.4^2 + (2 * 0.15)^2) = 0.5
+        assert!((kge_et(0.6, 0.75, 2.0, 0.1) - 0.5).abs() < 1e-12);
     }
 
     #[test]

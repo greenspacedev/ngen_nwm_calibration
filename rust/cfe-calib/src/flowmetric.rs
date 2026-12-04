@@ -21,6 +21,11 @@
 //!   of the score of each water-year segment of the window (segments split at each Oct 1), so dry
 //!   and wet years weigh the same.
 //!
+//! - `vol_weight` w_v >= 0 (default 0 = off), `vol_tolerance` tol_v (default 0.1): a volume band on
+//!   the flow term, built like the ET band: flow' = 1 - sqrt((1 - flow)^2 + (w_v * e_v)^2),
+//!   e_v = max(0, |mean(sim) / mean(obs) - 1| - tol_v) over the scoring window. Meant for nMAE,
+//!   which runs low on volume (F3.20). Off = bit-identical.
+//!
 //! The objective's other parts (ET band) are unchanged. The reported `flow_kge` stays the plain
 //! hourly KGE, so evaluation metrics don't depend on the variant.
 
@@ -46,11 +51,14 @@ pub struct FlowMetric {
     pub transform: Transform,
     pub weight: f64,
     pub split_wy: bool,
+    /// volume band (weight 0 = off)
+    pub vol_weight: f64,
+    pub vol_tolerance: f64,
 }
 
 impl Default for FlowMetric {
     fn default() -> Self {
-        FlowMetric { metric: Metric::Kge, step_hours: 1, transform: Transform::None, weight: 0.0, split_wy: false }
+        FlowMetric { metric: Metric::Kge, step_hours: 1, transform: Transform::None, weight: 0.0, split_wy: false, vol_weight: 0.0, vol_tolerance: 0.1 }
     }
 }
 
@@ -88,7 +96,12 @@ impl FlowMetric {
             return Err(format!("score_step_hours {step_hours} must be a positive integer"));
         }
         let split_wy = run.get("split_wy").and_then(|v| v.as_bool()).unwrap_or(false);
-        Ok(FlowMetric { metric, step_hours: step_hours as usize, transform, weight, split_wy })
+        let vol_weight = x("vol_weight").unwrap_or(0.0);
+        let vol_tolerance = x("vol_tolerance").unwrap_or(0.1);
+        if vol_weight < 0.0 || vol_tolerance < 0.0 {
+            return Err(format!("vol_weight {vol_weight} and vol_tolerance {vol_tolerance} must be >= 0"));
+        }
+        Ok(FlowMetric { metric, step_hours: step_hours as usize, transform, weight, split_wy, vol_weight, vol_tolerance })
     }
 }
 
@@ -323,6 +336,9 @@ mod tests {
         assert!(!f.is_default());
         let f = FlowMetric { split_wy: true, ..Default::default() };
         assert!(!f.is_default());
+        // the volume band works on the streaming mean, so it keeps the streaming path
+        let f = FlowMetric { vol_weight: 1.0, ..Default::default() };
+        assert!(f.is_default());
     }
 
     #[test]
