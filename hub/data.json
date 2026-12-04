@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 13:13",
+ "built": "2026-12-04 13:49",
  "branch": "main",
- "commit": "f496c99 + uncommitted docs",
+ "commit": "44f5f37 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -1300,6 +1300,18 @@
       "X2.7",
       "X3.5"
      ]
+    },
+    {
+     "id": "F2.10",
+     "finding": "Calibrated CFE (M2) drains too fast after peaks in humid basins: daily recession rate (days 2–8) CFE/NWM median 1.48, faster in 20 of 30 humid basins and slower in 1; peak timing matches (t50 diff 0 d). Points at the lateral/groundwater drainage (Kn, Klf, Cgw, expon): objective, ranges or structure (one GW store vs NWM bucket + slow subsurface) still to separate. Hourly recessions are not usable: NWM unrouted inflow halves within 1 h (surface pulse).",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44, basin sums",
+     "evidence": "`brief_build/recession/summary.md` (outside the repo)",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": []
     }
    ],
    "experiments": [
@@ -1524,19 +1536,6 @@
      "backrefs": []
     },
     {
-     "id": "X3.16",
-     "thread": "M2 vs M3 (nMAE flow term) on B-dev, same commit `mae-objective` 4e8d8bc, VM, two queues × 8 threads",
-     "status": "running",
-     "next_step": "2026-12-04",
-     "links": "VM `/data/runs/x_mae/`; 100-iteration smoke test on 16 catchments: held-out nMAE 0.80 → 0.59, KGE 0.45 → 0.44",
-     "layer": 3,
-     "kind": "threads",
-     "refs": [],
-     "backrefs": [
-      "Q3.10"
-     ]
-    },
-    {
      "id": "Q3.4",
      "thread": "Parameter set: all 13 CFE params, no Morris screening",
      "status": "decide",
@@ -1631,13 +1630,14 @@
     {
      "id": "Q3.10",
      "thread": "Objective flow term: nMAE instead of KGE (M3 = M2 with `flow_metric = \"nmae\"`, ET band kept)",
-     "status": "running",
-     "next_step": "X3.16 on the VM: B-dev, M2 vs M3 from the same commit, paired",
-     "links": "X3.16, D0.7",
+     "status": "decide",
+     "next_step": "kernel-only B-dev favors M3 (F3.20); confirm with the full-model VM rerun, then adopt M3 or blend in a volume/peak term (it runs 13% low on volume)",
+     "links": "X3.16, F3.20, D0.7",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "D0.7",
+      "F3.20",
       "X3.16"
      ],
      "backrefs": [
@@ -1946,6 +1946,21 @@
       "Q3.9",
       "X3.15"
      ]
+    },
+    {
+     "id": "F3.20",
+     "finding": "nMAE objective (M3) vs KGE (M2), B-dev, kernel only: held-out nMAE 0.76 → 0.53, better in 24/24 basins (+0.14 [+0.09, +0.26]); KGE unchanged (0.45 → 0.45, −0.03 [−0.11, +0.10]); NSE 0.11 → 0.37, log NSE −1.56 → 0.25. Cost: damped variability (α 1.14 → 0.79), volume −13% (β 0.87), high flows −32%: absolute error pulls the fit toward the median flow.",
+     "label": "E",
+     "tags": "T1 · M2 vs M3 · B-dev (875 cats)",
+     "evidence": "`brief_build/x_mae_local/summary.md` (outside the repo)",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.10",
+      "X3.16"
+     ]
     }
    ],
    "experiments": [
@@ -2156,6 +2171,21 @@
       "Q3.2",
       "Q3.3",
       "Q3.9"
+     ]
+    },
+    {
+     "id": "X3.16",
+     "experiment": "M2 vs M3 (nMAE flow term) on B-dev, same commit `mae-objective` 4e8d8bc. Kernel-only on the laptop (sweep bundles) done; full-model VM rerun pending (VM down 12-04 ~20:30 UTC)",
+     "status": "running",
+     "date": "2026-12-04",
+     "result": "F3.20; VM `/data/runs/x_mae/`; 100-iteration smoke test on 16 catchments: held-out nMAE 0.80 → 0.59, KGE 0.45 → 0.44",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.20"
+     ],
+     "backrefs": [
+      "Q3.10"
      ]
     }
    ],
