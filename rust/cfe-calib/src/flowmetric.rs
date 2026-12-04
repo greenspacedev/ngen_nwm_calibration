@@ -3,11 +3,14 @@
 //! the objective is exactly the streaming hourly KGE of `objective.rs` (bit-identical).
 //!
 //! `[run]` keys:
-//! - `flow_metric` = "kge" (default) | "kge_prime" | "kge_np"
+//! - `flow_metric` = "kge" (default) | "kge_prime" | "kge_np" | "nmae"
 //!   - kge_prime: Kling et al. (2012), variability as the ratio of coefficients of variation.
 //!   - kge_np: Pool et al. (2018), non-parametric: Spearman r, variability from the normalized flow
 //!     duration curves (alpha = 1 - 0.5 * sum |FDC_sim/(n mean_sim) - FDC_obs/(n mean_obs)|),
 //!     beta = mean ratio.
+//!   - nmae: 1 - nMAE, nMAE = mean |sim - obs| / mean(obs): plain distance from the target, scaled
+//!     by its mean flow so 1 is perfect like KGE (D0.7, 2026-12-04). Within one catchment this is
+//!     the same optimum as MAE or Legates-McCabe E1.
 //! - `score_step_hours` = 1 (default) | N: score block means of N hours (24 = daily) from the
 //!   window start; a trailing partial block is dropped.
 //! - `lowflow_transform` = "none" (default) | "sqrt" | "log", `lowflow_weight` w in [0, 1]:
@@ -26,6 +29,7 @@ pub enum Metric {
     Kge,
     KgePrime,
     KgeNp,
+    Nmae,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -66,7 +70,8 @@ impl FlowMetric {
             "kge" => Metric::Kge,
             "kge_prime" => Metric::KgePrime,
             "kge_np" => Metric::KgeNp,
-            o => return Err(format!("flow_metric must be kge, kge_prime or kge_np, not {o:?}")),
+            "nmae" => Metric::Nmae,
+            o => return Err(format!("flow_metric must be kge, kge_prime, kge_np or nmae, not {o:?}")),
         };
         let transform = match s("lowflow_transform").unwrap_or("none") {
             "none" => Transform::None,
@@ -156,6 +161,16 @@ pub fn obs_np(o: &[f64]) -> ObsNp {
     ObsNp { ranks: ranks(o), fdc }
 }
 
+/// mean |s - o| / mean(o)
+pub fn nmae(s: &[f64], o: &[f64]) -> f64 {
+    s.iter().zip(o).map(|(a, b)| (a - b).abs()).sum::<f64>() / o.iter().sum::<f64>()
+}
+
+/// sqrt(mean (s - o)^2) / mean(o)
+pub fn nrmse(s: &[f64], o: &[f64]) -> f64 {
+    (s.iter().zip(o).map(|(a, b)| (a - b) * (a - b)).sum::<f64>() / o.len() as f64).sqrt() / mean(o)
+}
+
 fn finite_or_neg_inf(v: f64) -> f64 {
     if v.is_finite() {
         v
@@ -188,6 +203,7 @@ pub fn metric(m: Metric, s: &[f64], o: &[f64], np: Option<&ObsNp>) -> f64 {
             let (_, _, _, r) = std_r(&ranks(s), &np.ranks);
             1.0 - ((r - 1.0).powi(2) + (alpha - 1.0).powi(2) + (ms / mo - 1.0).powi(2)).sqrt()
         }
+        Metric::Nmae => 1.0 - nmae(s, o),
     };
     finite_or_neg_inf(v)
 }
@@ -258,7 +274,7 @@ mod tests {
     #[test]
     fn perfect_is_one() {
         let o: Vec<f64> = (0..240).map(|i| 1.0 + ((i as f64) * 0.3).sin().abs()).collect();
-        for m in [Metric::Kge, Metric::KgePrime, Metric::KgeNp] {
+        for m in [Metric::Kge, Metric::KgePrime, Metric::KgeNp, Metric::Nmae] {
             let np = obs_np(&o);
             assert!((metric(m, &o, &o, Some(&np)) - 1.0).abs() < 1e-12, "{m:?}");
         }
@@ -273,6 +289,18 @@ mod tests {
         let kp = metric(Metric::KgePrime, &s, &o, None);
         assert!((k - (1.0 - 2f64.sqrt())).abs() < 1e-12);
         assert!((kp - 0.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn nmae_by_hand() {
+        // obs mean 2, |errors| 1, 0, 1, 2 -> MAE 1 -> nMAE 0.5, score 0.5; nRMSE sqrt(6/4)/2
+        let o = [1.0, 2.0, 3.0, 2.0];
+        let s = [2.0, 2.0, 2.0, 4.0];
+        assert!((nmae(&s, &o) - 0.5).abs() < 1e-15);
+        assert!((metric(Metric::Nmae, &s, &o, None) - 0.5).abs() < 1e-15);
+        assert!((nrmse(&s, &o) - (1.5f64).sqrt() / 2.0).abs() < 1e-15);
+        // a zero-flow target is -inf, not NaN
+        assert_eq!(metric(Metric::Nmae, &s, &[0.0; 4], None), f64::NEG_INFINITY);
     }
 
     #[test]
@@ -325,8 +353,10 @@ mod tests {
 /// Scorecard diagnostics (docs/methodology.md §5), hourly, over one window: KGE parts, NSE, log NSE,
 /// high-flow NSE and volume errors by regime. `high` = time steps where obs is in its top 10%
 /// (NSE against that subset's own mean), `low` = bottom 30%. log NSE uses ln(Q + 1% of mean obs).
-pub const SCORECARD_COLS: [&str; 8] =
-    ["kge_r", "kge_alpha", "kge_beta", "nse", "log_nse", "nse_high", "bias_high", "bias_low"];
+/// nmae / nrmse: MAE and RMSE over mean obs (nMAE is the headline metric, D0.7; nRMSE is kept as a
+/// flashiness / peak-error flag, F0.9).
+pub const SCORECARD_COLS: [&str; 10] =
+    ["kge_r", "kge_alpha", "kge_beta", "nse", "log_nse", "nse_high", "bias_high", "bias_low", "nmae", "nrmse"];
 
 fn nse_of(s: &[f64], o: &[f64]) -> f64 {
     let mo = mean(o);
@@ -341,11 +371,11 @@ fn quantile(o: &[f64], q: f64) -> f64 {
     v[((v.len() - 1) as f64 * q).floor() as usize]
 }
 
-pub fn scorecard(sim: &[f64], obs: &[f64]) -> [f64; 8] {
+pub fn scorecard(sim: &[f64], obs: &[f64]) -> [f64; 10] {
     let n = sim.len().min(obs.len());
     let (s, o) = (&sim[..n], &obs[..n]);
     if n < 2 {
-        return [f64::NAN; 8];
+        return [f64::NAN; 10];
     }
     let (ms, mo) = (mean(s), mean(o));
     let sd = |x: &[f64], m: f64| (x.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / x.len() as f64).sqrt();
@@ -362,7 +392,7 @@ pub fn scorecard(sim: &[f64], obs: &[f64]) -> [f64; 8] {
     let (hs, ho) = subset(&|b| b >= hi_t);
     let (ws, wo) = subset(&|b| b <= lo_t);
     let bias = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x - y).sum::<f64>() / b.iter().sum::<f64>();
-    [r, ss / so, ms / mo, nse_of(s, o), nse_of(&ls, &lo), nse_of(&hs, &ho), bias(&hs, &ho), bias(&ws, &wo)]
+    [r, ss / so, ms / mo, nse_of(s, o), nse_of(&ls, &lo), nse_of(&hs, &ho), bias(&hs, &ho), bias(&ws, &wo), nmae(s, o), nrmse(s, o)]
 }
 
 #[cfg(test)]
@@ -373,7 +403,7 @@ mod scorecard_tests {
     fn perfect_and_scaled() {
         let o: Vec<f64> = (0..200).map(|i| 1.0 + ((i as f64) * 0.3).sin().abs() * 5.0).collect();
         let p = scorecard(&o, &o);
-        for (j, want) in [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0].iter().enumerate() {
+        for (j, want) in [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0].iter().enumerate() {
             assert!((p[j] - want).abs() < 1e-12, "{} = {}", SCORECARD_COLS[j], p[j]);
         }
         let s: Vec<f64> = o.iter().map(|v| v * 1.2).collect();
@@ -383,5 +413,9 @@ mod scorecard_tests {
         assert!((q[2] - 1.2).abs() < 1e-12); // beta
         assert!((q[6] - 0.2).abs() < 1e-12 && (q[7] - 0.2).abs() < 1e-12); // +20% in both regimes
         assert!(q[3] < 1.0);
+        // +20% everywhere: nMAE 0.2; nRMSE 0.2 * rms(o) / mean(o)
+        let rms = (o.iter().map(|v| v * v).sum::<f64>() / o.len() as f64).sqrt();
+        assert!((q[8] - 0.2).abs() < 1e-12);
+        assert!((q[9] - 0.2 * rms / mean(&o)).abs() < 1e-12);
     }
 }
