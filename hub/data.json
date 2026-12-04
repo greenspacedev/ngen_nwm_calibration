@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 12:52",
+ "built": "2026-12-04 13:13",
  "branch": "main",
- "commit": "4a701b1 + uncommitted docs",
+ "commit": "f496c99 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -122,8 +122,8 @@
     {
      "id": "Q0.9",
      "thread": "Error metric vs KGE (professor, 12-04 review): measure plain distance from NWM",
-     "status": "decide",
-     "next_step": "scored existing runs (X0.6); choose the reporting metric (D0.7); testing an MAE objective needs a kernel objective (L3)",
+     "status": "done",
+     "next_step": "nMAE is the headline, KGE second (D0.7); scorecard, evaluate and report lead with nMAE (branch `mae-objective`); the objective itself is Q3.10",
      "links": "X0.6, F0.8, F0.9, F0.10, D0.7",
      "layer": 0,
      "kind": "threads",
@@ -132,6 +132,7 @@
       "F0.10",
       "F0.8",
       "F0.9",
+      "Q3.10",
       "X0.6"
      ],
      "backrefs": []
@@ -264,6 +265,7 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "D0.7",
       "Q0.9",
       "X0.6"
      ]
@@ -449,17 +451,19 @@
     },
     {
      "id": "D0.7",
-     "decision": "Primary metric: keep KGE (D0.2) or switch to nMAE vs NWM, with KGE as a secondary column",
-     "status": "pending",
-     "who": "Will + professor (transcript pending)",
-     "date": "",
+     "decision": "Primary metric: held-out hourly nMAE vs the NWM target (mean abs error / mean NWM flow), KGE kept as the second column; nRMSE kept as a flashiness / peak-error flag (F0.9). Replaces D0.2's headline.",
+     "status": "made",
+     "who": "Will (after the professor's 12-04 review)",
+     "date": "2026-12-04",
      "layer": 0,
      "kind": "decisions",
      "refs": [
-      "D0.2"
+      "D0.2",
+      "F0.9"
      ],
      "backrefs": [
-      "Q0.9"
+      "Q0.9",
+      "Q3.10"
      ]
     }
    ]
@@ -1520,6 +1524,19 @@
      "backrefs": []
     },
     {
+     "id": "X3.16",
+     "thread": "M2 vs M3 (nMAE flow term) on B-dev, same commit `mae-objective` 4e8d8bc, VM, two queues × 8 threads",
+     "status": "running",
+     "next_step": "2026-12-04",
+     "links": "VM `/data/runs/x_mae/`; 100-iteration smoke test on 16 catchments: held-out nMAE 0.80 → 0.59, KGE 0.45 → 0.44",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [],
+     "backrefs": [
+      "Q3.10"
+     ]
+    },
+    {
      "id": "Q3.4",
      "thread": "Parameter set: all 13 CFE params, no Morris screening",
      "status": "decide",
@@ -1610,6 +1627,22 @@
       "X3.15"
      ],
      "backrefs": []
+    },
+    {
+     "id": "Q3.10",
+     "thread": "Objective flow term: nMAE instead of KGE (M3 = M2 with `flow_metric = \"nmae\"`, ET band kept)",
+     "status": "running",
+     "next_step": "X3.16 on the VM: B-dev, M2 vs M3 from the same commit, paired",
+     "links": "X3.16, D0.7",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D0.7",
+      "X3.16"
+     ],
+     "backrefs": [
+      "Q0.9"
+     ]
     }
    ],
    "findings": [

@@ -22,7 +22,7 @@ tools and reports that use them.
 | Q0.6 | White paper | open | Will writes; findings cite IDs | |
 | Q0.7 | Fixed benchmark sets (B-dev, B-confirm, B-region, B-gap, locked VPU) | decide | B-dev, B-confirm, B-region are in `ngencal/benchmarks/sets.toml` (PR #13); still to choose: the locked VPU and B-gap basins (D0.3) | D0.3 |
 | Q0.8 | Lab review, Friday 2026-12-05 | running | Will presents from the paper; Thursday: a detailed reading copy of the paper; six questions in the hub | D0.4 |
-| Q0.9 | Error metric vs KGE (professor, 12-04 review): measure plain distance from NWM | decide | scored existing runs (X0.6); choose the reporting metric (D0.7); testing an MAE objective needs a kernel objective (L3) | X0.6, F0.8, F0.9, F0.10, D0.7 |
+| Q0.9 | Error metric vs KGE (professor, 12-04 review): measure plain distance from NWM | done | nMAE is the headline, KGE second (D0.7); scorecard, evaluate and report lead with nMAE (branch `mae-objective`); the objective itself is Q3.10 | X0.6, F0.8, F0.9, F0.10, D0.7 |
 
 ## Findings
 
@@ -60,4 +60,4 @@ tools and reports that use them.
 | D0.4 | Adopt the methodology (layers, versions, cards, docs) | made | Will | 2026-12-02 |
 | D0.5 | Routing in scope (channel params, outlet parity) or catchment inflow only (old open question 2) | pending | advisor (Friday Q5) | |
 | D0.6 | Deliverable: parameters + provenance + confidence per catchment (Friday Q6) | pending | advisor | |
-| D0.7 | Primary metric: keep KGE (D0.2) or switch to nMAE vs NWM, with KGE as a secondary column | pending | Will + professor (transcript pending) | |
+| D0.7 | Primary metric: held-out hourly nMAE vs the NWM target (mean abs error / mean NWM flow), KGE kept as the second column; nRMSE kept as a flashiness / peak-error flag (F0.9). Replaces D0.2's headline. | made | Will (after the professor's 12-04 review) | 2026-12-04 |

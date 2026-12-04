@@ -19,12 +19,14 @@ calibrates all 13 CFE params on the Rust kernel against NWM flow + ET (`kge_et`,
 | Q3.1 | Optimizer: DDS vs NSGA-II vs PA-DDS | done | DDS kept (D3.4); budget work continues under Q3.5 / D3.3 | X3.14, F3.14, F3.15, D3.4 |
 | Q3.2 | Pipeline-structure variants 0–2 | done | v0–v2 scored (F3.18, F3.19): keep stage 1 and its gate | X3.15, F3.18, F3.19 |
 | Q3.3 | Structure variants 3–4 (Noah vs flow with CFE coupled; joint search) | running | runner on branch `structure-runner` (scripts/experiments/X3.15/); 12 stage-1 B-dev basins, seeds 1–2, on the Mac | X3.15 |
+| X3.16 | M2 vs M3 (nMAE flow term) on B-dev, same commit `mae-objective` 4e8d8bc, VM, two queues × 8 threads | running | 2026-12-04 | VM `/data/runs/x_mae/`; 100-iteration smoke test on 16 catchments: held-out nMAE 0.80 → 0.59, KGE 0.45 → 0.44 |
 | Q3.4 | Parameter set: all 13 CFE params, no Morris screening | decide | adopt as default (D3.2) | F3.4, F3.5, F3.6, D3.2 |
 | Q3.5 | Search budget (500 × 3 vs 2000 × 3 vs 10,000) | decide | now the main method lever (D3.4): decide after VM timing with the kernel (D3.3) | F3.2, F3.6, F3.14, D3.3, D3.4 |
 | Q3.6 | Pegged parameters / range widths | open | partly a DDS artifact (F3.10); test ranges only after the optimizer is chosen | F3.8, F3.10 |
 | Q3.7 | Objective: low-flow term | open | sqrt/log blends within noise (F3.7); revisit only if the ceiling run shows a low-flow transfer gap | F3.7, F0.3 |
 | Q3.8 | Calibration window | done | 2 recent years stay; no older forcing for this | F3.3 |
 | Q3.9 | Stage 1 snow gate | done | keep stage 1 (F3.18) and the current fit gate (F3.19); confirms D3.1 | X3.15, F3.18, F3.19, D3.1 |
+| Q3.10 | Objective flow term: nMAE instead of KGE (M3 = M2 with `flow_metric = "nmae"`, ET band kept) | running | X3.16 on the VM: B-dev, M2 vs M3 from the same commit, paired | X3.16, D0.7 |
 
 ## Findings
 
