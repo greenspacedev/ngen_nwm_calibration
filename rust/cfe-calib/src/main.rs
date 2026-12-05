@@ -111,7 +111,7 @@ enum Cmd {
         config: PathBuf,
         #[arg(long)]
         bundle: PathBuf,
-        /// folder with components.f64 and groups.csv (scripts/x17_prep.py)
+        /// folder with components.f64 and groups.csv (scripts/surface_groups.py)
         #[arg(long)]
         inputs: PathBuf,
         /// CSV group,lambda (clusters not listed get 0)
@@ -126,10 +126,14 @@ enum Cmd {
         iterations: Option<usize>,
         #[arg(long)]
         seed: Option<u64>,
-        #[arg(long, default_value = "2019-10-01")]
-        heldout_start: String,
-        #[arg(long, default_value = "2021-09-30 23:00")]
-        heldout_end: String,
+        /// also score this held-out window (start and end, inclusive)
+        #[arg(long)]
+        heldout_start: Option<String>,
+        #[arg(long)]
+        heldout_end: Option<String>,
+        /// repo root, for relative paths in the config (fixed_params)
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
         #[arg(long, default_value_t = 0)]
         threads: usize,
     },
@@ -456,10 +460,10 @@ fn main() {
         Cmd::Score { bundle, config, params, start, end, fix_gw_init, out, cats, basin_series } => {
             score(bundle, config, params, &start, &end, fix_gw_init, out, cats, basin_series)
         }
-        Cmd::Cluster { config, bundle, inputs, lambdas, member_lambdas, out, iterations, seed, heldout_start, heldout_end, threads } => {
+        Cmd::Cluster { config, bundle, inputs, lambdas, member_lambdas, out, iterations, seed, heldout_start, heldout_end, repo, threads } => {
             pool(threads);
             cfe_calib::cluster::cluster(cfe_calib::cluster::ClusterArgs {
-                config, bundle, inputs, lambdas, member_lambdas, out, iterations, seed, heldout: (heldout_start, heldout_end),
+                config, bundle, inputs, lambdas, member_lambdas, out, iterations, seed, heldout: heldout_start.zip(heldout_end), repo,
             })
         }
         Cmd::Bench { bundle, config, candidates, threads, seed } => {

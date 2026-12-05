@@ -66,11 +66,13 @@ def method_version(method: dict, kind: str) -> str:
     return "custom"
 
 
-def target_version(targets: str, orphans: bool = False, lakes: bool = False) -> str:
+def target_version(targets: str, orphans: bool = False, lakes: bool = False, surface: str = "catchment") -> str:
     """T1 = NWM qSfcLatRunoff + qBucket by COMID (docs/layers/L1_target.md); variants are named by what
-    they add. T2 gets a name here once decisions D1.3-D1.6 fix it."""
+    they add. T2 = T1 + orphans (D1.4) + lakes (D1.7) + surface form m (D1.6); D1.3 keeps plain NWM flow."""
     t = {"nwm": "T1", "k2": "T1+k2", "budget": "T1-budget-scaled", "clusters": "T1-clusters"}.get(targets, targets)
-    return t + ("+orphans" if orphans else "") + ("+lakes" if lakes else "")
+    if orphans and lakes and surface == "m" and t in ("T1", "T1+k2"):
+        return t.replace("T1", "T2")  # T2 = T1 + D1.4 orphans + D1.7 lakes + D1.6 form m (frozen 2026-12-04)
+    return t + ("+orphans" if orphans else "") + ("+lakes" if lakes else "") + ("+m" if surface == "m" else "")
 
 
 def bench_sets(gid: str, kind: str) -> list[str]:
@@ -96,7 +98,8 @@ def write(run, kind: str = "basin") -> dict:
     f = run.dir / "manifest.json"
     old = json.loads(f.read_text()) if f.exists() else {}
     code = git_info()
-    T = target_version(getattr(run, "targets", "nwm"), getattr(run, "orphans", False), getattr(run, "lakes", False))
+    T = target_version(getattr(run, "targets", "nwm"), getattr(run, "orphans", False), getattr(run, "lakes", False),
+                       getattr(run, "surface", "catchment"))
     M = method_version(run.method, kind)
     B = bench_sets(run.gid, kind)
     inv = {"time": datetime.now().isoformat(timespec="seconds"), "code": code, "argv": sys.argv[1:],
