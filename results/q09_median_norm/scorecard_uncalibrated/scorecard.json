@@ -1,0 +1,40 @@
+{
+ "uncalibrated": {
+  "basins": 2,
+  "catchments": 93,
+  "excluded_qa": 5,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": -2.991831834467366,
+  "kge_valid": -10.068614869105593,
+  "kge_valid_basin_median": -11.807345944350118,
+  "nmae_calib": 3.1351197884455835,
+  "nmae_valid_basin_median": 3.216873958181785,
+  "nmae": 4.22348155500966,
+  "nrmse": 49.54001862523547,
+  "nmae_med": 9.398418800368033,
+  "nrmse_med": 116.50751338315357,
+  "kge_r": 0.03429083484528869,
+  "kge_alpha": 10.312852102557374,
+  "kge_beta": 3.3549692175753147,
+  "nse": -103.71752727885371,
+  "nse_high": -12.391323649083867,
+  "log_nse": -10.03724919606044,
+  "bias_high": -0.15000665172775982,
+  "bias_low": 15.378662048802648,
+  "et_ratio_cfe": 0.7080546766077829,
+  "kge_daily": -9.962342366684242,
+  "med_undefined": 0,
+  "pegged": null,
+  "by_group": {},
+  "by_group_nmae": {},
+  "basins_by_group": {},
+  "by_set": {
+   "": -10.069
+  },
+  "by_set_nmae": {
+   "": 4.223
+  },
+  "tags": []
+ }
+}

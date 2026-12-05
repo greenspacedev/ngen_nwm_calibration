@@ -184,6 +184,52 @@ pub fn nrmse(s: &[f64], o: &[f64]) -> f64 {
     (s.iter().zip(o).map(|(a, b)| (a - b) * (a - b)).sum::<f64>() / o.len() as f64).sqrt() / mean(o)
 }
 
+/// median of `x` (mean of the two middle values when the length is even, as numpy does)
+fn median(x: &[f64]) -> f64 {
+    let mut v = x.to_vec();
+    v.sort_by(|a, b| a.total_cmp(b));
+    let n = v.len();
+    if n == 0 {
+        return f64::NAN;
+    }
+    if n % 2 == 1 {
+        v[n / 2]
+    } else {
+        0.5 * (v[n / 2 - 1] + v[n / 2])
+    }
+}
+
+/// Floor on median(obs) for the median-normalized errors, as a fraction of mean(obs) (Q0.9).
+/// Below it (or with median(obs) <= 0) `nmae_med` / `nrmse_med` are NaN rather than a huge number.
+/// Why relative, and why 1%: catchment flows span orders of magnitude in m3/s, so an absolute floor
+/// would cut small catchments and spare big ones; 1% of mean is the same scale as the log-NSE offset
+/// in `scorecard`; and it caps the median-normalized error at 100x the mean-normalized one. A median
+/// below 1% of the mean means the target is near zero most hours (intermittent or arid), where "typical
+/// flow" is not a usable scale: such catchments should read as "not defined", not as the worst.
+pub const MEDIAN_FLOOR_FRAC: f64 = 0.01;
+
+/// mean |s - o| / median(o); NaN when median(o) < MEDIAN_FLOOR_FRAC * mean(o)
+pub fn nmae_med(s: &[f64], o: &[f64]) -> f64 {
+    match median_scale(o) {
+        Some(m) => s.iter().zip(o).map(|(a, b)| (a - b).abs()).sum::<f64>() / o.len() as f64 / m,
+        None => f64::NAN,
+    }
+}
+
+/// sqrt(mean (s - o)^2) / median(o); NaN when median(o) < MEDIAN_FLOOR_FRAC * mean(o)
+pub fn nrmse_med(s: &[f64], o: &[f64]) -> f64 {
+    match median_scale(o) {
+        Some(m) => (s.iter().zip(o).map(|(a, b)| (a - b) * (a - b)).sum::<f64>() / o.len() as f64).sqrt() / m,
+        None => f64::NAN,
+    }
+}
+
+/// median(o) if it is a usable denominator (finite, > 0 and >= MEDIAN_FLOOR_FRAC * mean(o))
+fn median_scale(o: &[f64]) -> Option<f64> {
+    let (md, mo) = (median(o), mean(o));
+    (md.is_finite() && md > 0.0 && md >= MEDIAN_FLOOR_FRAC * mo).then_some(md)
+}
+
 fn finite_or_neg_inf(v: f64) -> f64 {
     if v.is_finite() {
         v
@@ -314,6 +360,35 @@ mod tests {
         assert!((nrmse(&s, &o) - (1.5f64).sqrt() / 2.0).abs() < 1e-15);
         // a zero-flow target is -inf, not NaN
         assert_eq!(metric(Metric::Nmae, &s, &[0.0; 4], None), f64::NEG_INFINITY);
+        // median-normalized: median(o) = (2 + 2) / 2 = 2 = mean here, so same values
+        assert!((nmae_med(&s, &o) - 0.5).abs() < 1e-15);
+        assert!((nrmse_med(&s, &o) - (1.5f64).sqrt() / 2.0).abs() < 1e-15);
+    }
+
+    #[test]
+    fn median_norm_by_hand() {
+        // right-skewed obs: 1, 1, 2, 4, 12 -> median 2, mean 4
+        let o = [1.0, 1.0, 2.0, 4.0, 12.0];
+        let s = [2.0, 1.0, 2.0, 2.0, 9.0]; // |errors| 1, 0, 0, 2, 3 -> MAE 6/5; squares 1+0+0+4+9 = 14
+        assert!((median(&o) - 2.0).abs() < 1e-15);
+        assert!((nmae_med(&s, &o) - 1.2 / 2.0).abs() < 1e-15);
+        assert!((nmae(&s, &o) - 1.2 / 4.0).abs() < 1e-15); // median < mean -> median-normalized is larger
+        assert!((nrmse_med(&s, &o) - (14.0f64 / 5.0).sqrt() / 2.0).abs() < 1e-15);
+        // even length: median is the mean of the two middle values (numpy convention)
+        assert!((median(&[4.0, 1.0, 3.0, 2.0]) - 2.5).abs() < 1e-15);
+        // zero median (intermittent: dry most hours) -> NaN, not inf
+        let o0 = [0.0, 0.0, 0.0, 5.0, 10.0];
+        assert!(nmae_med(&s, &o0).is_nan() && nrmse_med(&s, &o0).is_nan());
+        assert!(nmae(&s, &o0).is_finite());
+        // tiny median: 0.02 vs mean ~2.012 -> under the 1% floor (0.0201) -> NaN
+        let ot = [0.01, 0.01, 0.02, 0.02, 10.0];
+        assert!(median(&ot) < MEDIAN_FLOOR_FRAC * mean(&ot));
+        assert!(nmae_med(&s, &ot).is_nan() && nrmse_med(&s, &ot).is_nan());
+        // just above the floor: median 0.05, mean 2.03 -> 0.05 >= 0.0203 -> defined
+        let oa = [0.04, 0.05, 0.05, 0.01, 10.0];
+        assert!((nmae_med(&s, &oa) - s.iter().zip(&oa).map(|(a, b)| (a - b).abs()).sum::<f64>() / 5.0 / 0.05).abs() < 1e-12);
+        // all-zero target -> NaN
+        assert!(nmae_med(&s, &[0.0; 5]).is_nan());
     }
 
     #[test]
@@ -370,9 +445,13 @@ mod tests {
 /// high-flow NSE and volume errors by regime. `high` = time steps where obs is in its top 10%
 /// (NSE against that subset's own mean), `low` = bottom 30%. log NSE uses ln(Q + 1% of mean obs).
 /// nmae / nrmse: MAE and RMSE over mean obs (nMAE is the headline metric, D0.7; nRMSE is kept as a
-/// flashiness / peak-error flag, F0.9).
-pub const SCORECARD_COLS: [&str; 10] =
-    ["kge_r", "kge_alpha", "kge_beta", "nse", "log_nse", "nse_high", "bias_high", "bias_low", "nmae", "nrmse"];
+/// flashiness / peak-error flag, F0.9). nmae_med / nrmse_med: the same over median obs, diagnostic
+/// only (Q0.9), NaN when median obs is under MEDIAN_FLOOR_FRAC of mean obs.
+pub const SCORECARD_N: usize = 12;
+pub const SCORECARD_COLS: [&str; SCORECARD_N] = [
+    "kge_r", "kge_alpha", "kge_beta", "nse", "log_nse", "nse_high", "bias_high", "bias_low", "nmae", "nrmse", "nmae_med",
+    "nrmse_med",
+];
 
 fn nse_of(s: &[f64], o: &[f64]) -> f64 {
     let mo = mean(o);
@@ -387,11 +466,11 @@ fn quantile(o: &[f64], q: f64) -> f64 {
     v[((v.len() - 1) as f64 * q).floor() as usize]
 }
 
-pub fn scorecard(sim: &[f64], obs: &[f64]) -> [f64; 10] {
+pub fn scorecard(sim: &[f64], obs: &[f64]) -> [f64; SCORECARD_N] {
     let n = sim.len().min(obs.len());
     let (s, o) = (&sim[..n], &obs[..n]);
     if n < 2 {
-        return [f64::NAN; 10];
+        return [f64::NAN; SCORECARD_N];
     }
     let (ms, mo) = (mean(s), mean(o));
     let sd = |x: &[f64], m: f64| (x.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / x.len() as f64).sqrt();
@@ -408,7 +487,20 @@ pub fn scorecard(sim: &[f64], obs: &[f64]) -> [f64; 10] {
     let (hs, ho) = subset(&|b| b >= hi_t);
     let (ws, wo) = subset(&|b| b <= lo_t);
     let bias = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x - y).sum::<f64>() / b.iter().sum::<f64>();
-    [r, ss / so, ms / mo, nse_of(s, o), nse_of(&ls, &lo), nse_of(&hs, &ho), bias(&hs, &ho), bias(&ws, &wo), nmae(s, o), nrmse(s, o)]
+    [
+        r,
+        ss / so,
+        ms / mo,
+        nse_of(s, o),
+        nse_of(&ls, &lo),
+        nse_of(&hs, &ho),
+        bias(&hs, &ho),
+        bias(&ws, &wo),
+        nmae(s, o),
+        nrmse(s, o),
+        nmae_med(s, o),
+        nrmse_med(s, o),
+    ]
 }
 
 #[cfg(test)]
@@ -419,7 +511,7 @@ mod scorecard_tests {
     fn perfect_and_scaled() {
         let o: Vec<f64> = (0..200).map(|i| 1.0 + ((i as f64) * 0.3).sin().abs() * 5.0).collect();
         let p = scorecard(&o, &o);
-        for (j, want) in [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0].iter().enumerate() {
+        for (j, want) in [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0].iter().enumerate() {
             assert!((p[j] - want).abs() < 1e-12, "{} = {}", SCORECARD_COLS[j], p[j]);
         }
         let s: Vec<f64> = o.iter().map(|v| v * 1.2).collect();
@@ -433,5 +525,9 @@ mod scorecard_tests {
         let rms = (o.iter().map(|v| v * v).sum::<f64>() / o.len() as f64).sqrt();
         assert!((q[8] - 0.2).abs() < 1e-12);
         assert!((q[9] - 0.2 * rms / mean(&o)).abs() < 1e-12);
+        // median-normalized: the same errors over median(o) instead of mean(o)
+        let md = median(&o);
+        assert!((q[10] - 0.2 * mean(&o) / md).abs() < 1e-12);
+        assert!((q[11] - 0.2 * rms / md).abs() < 1e-12);
     }
 }
