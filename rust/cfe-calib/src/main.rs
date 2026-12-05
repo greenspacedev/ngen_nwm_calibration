@@ -105,6 +105,34 @@ enum Cmd {
         #[arg(long, default_value_t = 0)]
         threads: usize,
     },
+    /// Grouped calibration of the surface part (X1.7): per-catchment parameters, objective mixed
+    /// with a cluster surface term by each cluster's lambda (see cluster.rs).
+    Cluster {
+        config: PathBuf,
+        #[arg(long)]
+        bundle: PathBuf,
+        /// folder with components.f64 and groups.csv (scripts/x17_prep.py)
+        #[arg(long)]
+        inputs: PathBuf,
+        /// CSV group,lambda (clusters not listed get 0)
+        #[arg(long)]
+        lambdas: PathBuf,
+        /// optional CSV cat_id,lambda: per-member weights (override the cluster's)
+        #[arg(long)]
+        member_lambdas: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        iterations: Option<usize>,
+        #[arg(long)]
+        seed: Option<u64>,
+        #[arg(long, default_value = "2019-10-01")]
+        heldout_start: String,
+        #[arg(long, default_value = "2021-09-30 23:00")]
+        heldout_end: String,
+        #[arg(long, default_value_t = 0)]
+        threads: usize,
+    },
     /// Throughput: N random candidates (uniform in the config's parameter space) per catchment.
     Bench {
         #[arg(long)]
@@ -427,6 +455,12 @@ fn main() {
         }
         Cmd::Score { bundle, config, params, start, end, fix_gw_init, out, cats, basin_series } => {
             score(bundle, config, params, &start, &end, fix_gw_init, out, cats, basin_series)
+        }
+        Cmd::Cluster { config, bundle, inputs, lambdas, member_lambdas, out, iterations, seed, heldout_start, heldout_end, threads } => {
+            pool(threads);
+            cfe_calib::cluster::cluster(cfe_calib::cluster::ClusterArgs {
+                config, bundle, inputs, lambdas, member_lambdas, out, iterations, seed, heldout: (heldout_start, heldout_end),
+            })
         }
         Cmd::Bench { bundle, config, candidates, threads, seed } => {
             pool(threads);
