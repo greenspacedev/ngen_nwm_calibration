@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 23:09",
+ "built": "2026-12-04 23:20",
  "branch": "main",
- "commit": "f5cab39 + uncommitted docs",
+ "commit": "afe5fc5 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -675,14 +675,15 @@
      "thread": "Lake reaches missing local inflow",
      "status": "done",
      "next_step": "`ngencal --lakes` (part of `--t2`), basin and VPU mode (per block, with `--orphans`); Fulldom only if lake catchments still fail",
-     "links": "F1.7, F1.15, X1.10, D1.7",
+     "links": "F1.7, F1.15, X1.6, X1.10, D1.7",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.7",
       "F1.15",
       "F1.7",
-      "X1.10"
+      "X1.10",
+      "X1.6"
      ],
      "backrefs": []
     },
@@ -1131,7 +1132,9 @@
      "refs": [
       "D1.7"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q1.5"
+     ]
     },
     {
      "id": "X1.7",
@@ -1834,8 +1837,8 @@
     },
     {
      "id": "X2.8",
-     "experiment": "Ceiling study: all 13 params, wide ranges, ~2000 × 5 seeds on B-dev; structure / search / transfer gaps by class",
-     "status": "planned",
+     "experiment": "Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (~10 h on benchmac)",
+     "status": "queued",
      "date": "",
      "result": "gate G2",
      "layer": 2,
