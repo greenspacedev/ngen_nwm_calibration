@@ -1,0 +1,44 @@
+# (1) modified cfe-calib cluster vs the base binary (d245890), M4 config, seed 1, no new keys ("new-vs-old"),
+# and with an all-ones hour mask, mask_min_hours 0 ("all-ones-mask-vs-old"). cmp on each output file.
+03180500 best_params.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03180500 members.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03180500 cluster_objective.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03180500 scores_cal.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03180500 groups_cal.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03180500 best_params vs the Mac's t2m4 seed1: different
+03340800 best_params.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03340800 members.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03340800 cluster_objective.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03340800 scores_cal.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03340800 groups_cal.csv: new-vs-old identical; all-ones-mask-vs-old identical
+03340800 best_params vs the Mac's t2m4 seed1: different
+02312200 best_params.csv: new-vs-old identical; all-ones-mask-vs-old identical
+02312200 members.csv: new-vs-old identical; all-ones-mask-vs-old identical
+02312200 cluster_objective.csv: new-vs-old identical; all-ones-mask-vs-old identical
+02312200 scores_cal.csv: new-vs-old identical; all-ones-mask-vs-old identical
+02312200 groups_cal.csv: new-vs-old identical; all-ones-mask-vs-old identical
+02312200 best_params vs the Mac's t2m4 seed1: different
+05592050 best_params.csv: new-vs-old identical; all-ones-mask-vs-old identical
+05592050 members.csv: new-vs-old identical; all-ones-mask-vs-old identical
+05592050 cluster_objective.csv: new-vs-old identical; all-ones-mask-vs-old identical
+05592050 scores_cal.csv: new-vs-old identical; all-ones-mask-vs-old identical
+05592050 groups_cal.csv: new-vs-old identical; all-ones-mask-vs-old identical
+05592050 best_params vs the Mac's t2m4 seed1: different
+
+# (2) laptop seed 1 (this binary) vs the Mac's t2m4 calibrate/seed1/best_params.csv (scripts/experiments/X3.17/compare_mac.py)
+# 03180500, 03340800, 05592050 have the Mac's form m inputs; 02312200 runs with form m off (no components here)
+gage,n_cat,n_identical,max_rel_param_diff,max_abs_obj_diff,median_obj_laptop,median_obj_mac
+03180500,58,53,3.17e-15,8.88e-16,0.269090,0.269090
+03340800,6,5,1.38e-16,0,0.304362,0.304362
+05592050,34,32,2.69e-16,2.22e-16,0.286598,0.286598
+02312200,15,3,7.03,0.121,0.730223,0.727632
+
+# (3) masked objective + GW locking vs numpy (scripts/experiments/X3.17/check_masked_objective.py, PP seed 1)
+03180500 PP seed 1 p1 (baseflow): 13 catchments, max |numpy - kernel| = 1.18e-08, median kernel objective -0.8936
+03180500 PP seed 1 p2 (event): 13 catchments, max |numpy - kernel| = 1.53e-09, median kernel objective 0.3965
+  (control) phase 2 surface params with GW at the template instead of phase 1's best:
+03180500 PP seed 1 p2 (event): 13 catchments, max |numpy - kernel| = 1.02e+00, median kernel objective 0.3965
+02092500 PP seed 1 p1 (baseflow): 56 catchments, max |numpy - kernel| = 5.49e-09, median kernel objective 0.0745
+02092500 PP seed 1 p2 (event): 56 catchments, max |numpy - kernel| = 3.68e-09, median kernel objective 0.5442
+  (control) phase 2 surface params with GW at the template instead of phase 1's best:
+02092500 PP seed 1 p2 (event): 56 catchments, max |numpy - kernel| = 1.37e+00, median kernel objective 0.5442
