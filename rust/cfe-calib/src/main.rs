@@ -59,6 +59,12 @@ enum Cmd {
         /// only these catchments of the bundle (CSV with a cat_id column, or one id per line)
         #[arg(long)]
         cats: Option<PathBuf>,
+        /// don't write checkpoint blocks (no --resume; saves a binary copy of every history row)
+        #[arg(long)]
+        no_checkpoint: bool,
+        /// don't write best_realization.json (the basin's template realization isn't needed)
+        #[arg(long)]
+        no_realization: bool,
     },
     /// Score a best_params.csv (CFE.* columns) over a window, per catchment: flow KGE, CFE ET /
     /// NWM ET, and the config's objective. Writes CSV to stdout or --out.
@@ -483,10 +489,10 @@ fn main() {
             pool(threads);
             replay(bundle, config, history, csv_emulation, tol).map(|ok| if !ok { std::process::exit(1) })
         }
-        Cmd::Calibrate { config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, threads, cats } => {
+        Cmd::Calibrate { config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, threads, cats, no_checkpoint, no_realization } => {
             pool(threads);
             cfe_calib::run::calibrate(cfe_calib::run::RunArgs {
-                config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, cats,
+                config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, cats, checkpoint: !no_checkpoint, realization: !no_realization,
             })
         }
         Cmd::Score { bundle, config, params, start, end, fix_gw_init, out, cats, basin_series, catchment_series } => {
