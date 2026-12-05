@@ -4,7 +4,7 @@ A static MapLibre page showing how NWM reach inflow is re-cast onto NextGen catc
 goes wrong: NextGen divides coloured by a QC statistic, NextGen flowpaths, NWM reaches (orphans in
 red), NHDPlus catchments of the mapped reaches, and the NWM 1 km land and 250 m routing grids (drawn
 in the browser from their LCC definition). Click a catchment for its numbers, its NWM reaches and
-its 1 km land cells. Findings: `docs/target_qc_findings.md`.
+its 1 km land cells. Findings: the target QC findings.
 
 Run locally: `python -m http.server -d map 8765`, open http://127.0.0.1:8765/#gage-03180500.
 Local-only URL options: `?stat=sfc_mm&cat=cat-796202&on=routing_250m,nwm_catchments`.

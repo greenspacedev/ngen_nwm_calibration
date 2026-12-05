@@ -1,4 +1,4 @@
-"""NWM targets with orphan reaches added (ngencal --orphans; docs/target_qc_findings.md section 10).
+"""NWM targets with orphan reaches added (ngencal --orphans; the target QC findings section 10).
 
 Builds <nwm_dir>_orph from a fetched basin NWM folder: the crosswalk plus the orphan reaches homed in
 the basin's catchments (absorb_orphans.apply with the CONUS table ngencal/data/orphan_homes.csv.gz),

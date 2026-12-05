@@ -1,5 +1,5 @@
 # M4 (candidate, 2026-12-04): M3 (nMAE flow term, ±10% ET band) plus a ±10% volume band on the flow
-# term (vol_weight 1), against M3's 13% low volume (docs/layers/L3_method.md F3.20).
+# term (vol_weight 1), against M3's 13% low volume (methodology L3 F3.20).
 [screen]
 enabled = false
 

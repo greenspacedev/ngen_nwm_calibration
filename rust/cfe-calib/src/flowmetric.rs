@@ -504,7 +504,7 @@ mod tests {
     }
 }
 
-/// Scorecard diagnostics (docs/methodology.md §5), hourly, over one window: KGE parts, NSE, log NSE,
+/// Scorecard diagnostics (methodology §5), hourly, over one window: KGE parts, NSE, log NSE,
 /// high-flow NSE and volume errors by regime. `high` = time steps where obs is in its top 10%
 /// (NSE against that subset's own mean), `low` = bottom 30%. log NSE uses ln(Q + 1% of mean obs).
 /// nmae / nrmse: MAE and RMSE over mean obs (nMAE is the headline metric, D0.7; nRMSE is kept as a

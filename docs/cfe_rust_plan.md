@@ -3,7 +3,7 @@
 Goal: when the VM returns (~2026-12-01; same spec as before: 24 vCPU AMD EPYC 7532 with AVX2,
 121 GiB RAM, storage growing to ~20 TB), we can set up quickly and start VPU calibration runs.
 The Rust CFE kernel is required for that: it is what makes stage 2 (CFE vs NWM flow + ET)
-affordable at 800k catchments. Companion to `docs/calibration_strategy.md`.
+affordable at 800k catchments. Companion to the methodology's calibration strategy.
 
 ## 1. Why: the compute picture on the 24-vCPU VM
 
@@ -183,7 +183,7 @@ This plan will be implemented by a separate agent session with no memory of the 
 Everything it needs is in this repo; start here.
 
 **Read first, in this order:** this file; `README.md` (layout, known issues);
-`docs/calibration_strategy.md` (why two stages, what the objectives are); `scripts/calibrate.py`
+the methodology's calibration strategy (why two stages, what the objectives are); `scripts/calibrate.py`
 (the Python harness the kernel must match: `ParamSpace`, `dds_candidates`, `kge_matrix`, `kge_et`,
 `initial_values`, `write_realization`, `load_target`, `load_land`); `external/cfe/src/cfe.c`,
 `conceptual_reservoir.c`, `nash_cascade.c`, `giuh.c`, and `init_soil_reservoir` / `set_value` in

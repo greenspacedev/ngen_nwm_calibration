@@ -1,6 +1,6 @@
 """Basin classification, test version 2: evidence-based axes, NWM checked against climate, confidence.
 
-Why a new version (docs/calibration_strategy.md §2, 2026-12-01): ngencal's classifier (ngencal/steps/classify.py)
+Why a new version (the methodology's calibration strategy §2, 2026-12-01): ngencal's classifier (ngencal/steps/classify.py)
 labels from NWM's own outputs with untuned thresholds, so an NWM artifact becomes a class (VPU 06: 695 Tennessee
 mainstem/reservoir catchments called "arid"), absolute SWE thresholds mislabel wet snowy basins, there is no
 confidence, and flat/ag is never detected.

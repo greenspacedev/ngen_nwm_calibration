@@ -1,4 +1,4 @@
-"""X3.15 pipeline-structure variants 3 and 4 (docs/layers/L3_method.md): calibrating Noah against flow.
+"""X3.15 pipeline-structure variants 3 and 4 (methodology L3): calibrating Noah against flow.
 
 Starts from a finished ngencal basin run of the current design (v0: stage 1 Noah vs NWM SWE where
 gated in, then CFE in the Rust kernel), made with this commit, and adds:

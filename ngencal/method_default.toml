@@ -1,4 +1,4 @@
-# ngencal default method: the run 3 "ref" method (docs/calibration_strategy.md), per catchment
+# ngencal default method: the run 3 "ref" method (the methodology's calibration strategy), per catchment
 # against NWM Retrospective v3.0 qSfcLatRunoff + qBucket.
 # Copy this file, edit it and pass it with --method to change the method; command-line options
 # override single values. Every run saves the method it used as runs/<name>/method.toml.

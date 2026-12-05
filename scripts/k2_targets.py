@@ -1,6 +1,6 @@
 """EXPERIMENTAL: NWM flow targets corrected for NWM's map-projection area loss (k^2).
 
-Why (docs/target_qc_findings.md section 6): on its Lambert conformal grid WRF-Hydro gives every land
+Why (the target QC findings section 6): on its Lambert conformal grid WRF-Hydro gives every land
 and routing cell its nominal area dx*dy (get_dxdy_mp), so the volume NWM puts in its buckets and
 channels is k^2 times the water its land model makes (k = map scale factor; k^2 = 0.93-1.05 over
 CONUS, 0.952 area-weighted). NWM's ET and SWE (depths) are unaffected, so its flow and ET targets

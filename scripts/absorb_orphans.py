@@ -2,7 +2,7 @@
 
 Orphans (scripts/qc_crosswalk.py, qc_orphans.csv) are NWM reaches that drain into the NextGen network
 but belong to no flowpath: mostly where NextGen lumps cross-border land into one giant divide while
-NWM keeps its own reaches (docs/target_qc_findings.md sections 2, 4, 8). Their inflow is missing from
+NWM keeps its own reaches (the target QC findings sections 2, 4, 8). Their inflow is missing from
 every target. Each orphan's home is the catchment whose divide contains its RouteLink midpoint
 (how = inside). Weight 1, never a flowpath outlet. VPU 09 test: giant border divides go from ~0 to
 49-117 mm/yr; accumulation 25th pct 0.70 -> 0.85. Adopted as D1.4 (2026-12-02), inside homes only.
@@ -16,7 +16,7 @@ a calibration target (scripts/orphan_coverage.py; results/target_qc/conus/orphan
 Only CONUS orphans (reaches in no flowpath of the whole hydrofabric) are homed. A basin subset has
 more "orphans" by qc_crosswalk's definition: NWM reaches that NextGen puts in a neighbouring basin
 but that RouteLink drains into this one. Those already belong to a catchment elsewhere and are not
-added (docs/target_qc_findings.md section 10).
+added (the target QC findings section 10).
 
 Two uses:
     # once: CONUS table of orphan homes (CONUS qc_orphans.csv from qc_crosswalk.py on the full fabric)
