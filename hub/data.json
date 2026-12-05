@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 19:18",
+ "built": "2026-12-04 21:26",
  "branch": "main",
- "commit": "92c0ef7 + uncommitted docs",
+ "commit": "7108dbe + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -598,15 +598,16 @@
     {
      "id": "Q1.1",
      "thread": "k² map-area correction of flow targets",
-     "status": "decide",
-     "next_step": "adopt or not (D1.3); `--targets k2` is available in ngencal (PR #9), default stays `nwm`",
+     "status": "done",
+     "next_step": "D1.3: keep NWM as is (A), confirm Mon 12-07; k² tracked as an unreported shadow arm (X1.9)",
      "links": "F1.8, X1.5, D1.3",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.3",
       "F1.8",
-      "X1.5"
+      "X1.5",
+      "X1.9"
      ],
      "backrefs": []
     },
@@ -644,8 +645,8 @@
     {
      "id": "Q1.4",
      "thread": "Surface runoff piles onto larger channels",
-     "status": "decide",
-     "next_step": "clusters (a) vs area redistribution (b) vs fallback (c) (D1.6)",
+     "status": "running",
+     "next_step": "D1.6: (a) clusters, provisional; X1.7 confirms or reverts",
      "links": "F1.4, F1.12, X1.3, X1.7, D1.6",
      "layer": 1,
      "kind": "threads",
@@ -1006,17 +1007,34 @@
     },
     {
      "id": "X1.7",
-     "experiment": "True grouped (cluster) calibration of the surface part",
+     "experiment": "True grouped (cluster) calibration of the surface part, run-3 basins, laptop",
      "status": "planned",
-     "date": "",
-     "result": "needs D1.6",
+     "date": "2026-12-04",
+     "result": "confirms D1.6",
      "layer": 1,
      "kind": "experiments",
      "refs": [
       "D1.6"
      ],
      "backrefs": [
+      "D1.6",
       "Q1.4"
+     ]
+    },
+    {
+     "id": "X1.9",
+     "experiment": "k² shadow arm: T1 + k² run next to T1 in each re-baseline; tracked, not reported, to judge whether k² gives a more trustworthy target",
+     "status": "planned",
+     "date": "",
+     "result": "D1.3",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "D1.3"
+     ],
+     "backrefs": [
+      "D1.3",
+      "Q1.1"
      ]
     },
     {
@@ -1058,16 +1076,19 @@
     },
     {
      "id": "D1.3",
-     "decision": "Adopt the k² correction (land-consistent targets) or keep NWM flow as is. Same question as \"pure NWM vs NWM corrected for known artifacts\"",
-     "status": "pending",
-     "who": "Will + advisor (Friday Q1)",
-     "date": "",
+     "decision": "Keep NWM flow as is (A), not k²: the goal is parity with NWM. Provisional; Will confirms Mon 2026-12-07. k² kept as a shadow arm (X1.9)",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "X1.9"
+     ],
      "backrefs": [
       "Q0.8",
-      "Q1.1"
+      "Q1.1",
+      "X1.9"
      ]
     },
     {
@@ -1101,13 +1122,15 @@
     },
     {
      "id": "D1.6",
-     "decision": "Surface part: (a) clusters, (b) area redistribution, (c) keep NWM + fallback. Working hypothesis: (a)",
-     "status": "pending",
-     "who": "advisor",
-     "date": "",
+     "decision": "Surface part: (a) clusters (bucket per catchment, surface over small upstream clusters). Provisional until X1.7; (b) area redistribution and (c) NWM + fallback set aside",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "X1.7"
+     ],
      "backrefs": [
       "Q0.8",
       "Q1.4",
