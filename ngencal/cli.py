@@ -66,6 +66,7 @@ def basin(
     snow_iterations: Annotated[Optional[int], typer.Option(help="DDS iterations for stage 1", rich_help_panel=G_METHOD)] = None,
     targets: Annotated[str, typer.Option(help="nwm (per catchment), budget (budget-scaled), k2 (NWM map-area loss undone; experimental) or clusters (planned)", rich_help_panel=G_METHOD)] = "nwm",
     orphans: Annotated[bool, typer.Option("--orphans/--no-orphans", help="add orphan NWM reaches (in no NextGen flowpath) to the catchment whose divide holds them (D1.4; default once T2 is frozen)", rich_help_panel=G_METHOD)] = False,
+    lakes: Annotated[bool, typer.Option("--lakes/--no-lakes", help="add each NWM lake's missing local inflow (outflow - inflow - lake-reach inflow) to the catchments holding its reaches (D1.7; default once T2 is frozen)", rich_help_panel=G_METHOD)] = False,
     route: Annotated[bool, typer.Option(help="also route with t-route and score the outlet hourly (planned; Docker)", rich_help_panel=G_METHOD)] = False,
     prep_from: Annotated[Optional[Path], typer.Option(help="copy an existing NGIAB folder instead of running ngiab-prep", rich_help_panel=G_STEPS)] = None,
     steps: Annotated[Optional[str], typer.Option(help=f"only these steps (comma list of {','.join(STEP_NAMES)})", rich_help_panel=G_STEPS)] = None,
@@ -77,7 +78,7 @@ def basin(
     """Calibrate one basin: prep, targets, qa, baseline, snow, bundle, screen, calibrate, evaluate, report."""
     m, overrides = _method(method, iterations, seeds, params, keep_frac, keep_min, screen, snow, snow_iterations)
     _run_basin(gage, workspace, name, engine, threads, m, targets, route, prep_from, steps, from_step, force,
-               restart, verbose, STEP_NAMES, orphans=orphans)
+               restart, verbose, STEP_NAMES, orphans=orphans, lakes=lakes)
 
 
 @app.command()
@@ -293,7 +294,7 @@ def _method(path, iterations=None, seeds=None, params=None, keep_frac=None, keep
 
 
 def _run_basin(gage, workspace, name, engine, threads, m, targets, route, prep_from, steps, from_step, force,
-               restart, verbose, allowed, engine_needed=True, final=True, orphans=False):
+               restart, verbose, allowed, engine_needed=True, final=True, orphans=False, lakes=False):
     from .engine import Engine
     from .pipeline import Run, run_steps
     from .steps.report import final_lines
@@ -306,7 +307,7 @@ def _run_basin(gage, workspace, name, engine, threads, m, targets, route, prep_f
     eng = find_engine(engine, m["engine"]["bmi_driver_image"]) if engine_needed else Engine("none")
     run = Run(gid=gage, name=name or f"gage-{gage}", ws=ws, method=m, engine=eng,
               threads=threads or os.cpu_count() or 4, targets=targets, route=route, prep_from=prep_from,
-              orphans=orphans)
+              orphans=orphans, lakes=lakes)
     if restart and run.dir.exists():
         shutil.rmtree(run.dir)  # --restart: this run's own folder only; basins/ and data/ are kept
     run.load_state(force_new_method=False)
