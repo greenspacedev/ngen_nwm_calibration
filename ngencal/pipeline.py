@@ -25,6 +25,7 @@ class Run:
     threads: int
     targets: str = "nwm"      # nwm | budget | k2 | clusters
     orphans: bool = False     # add orphan NWM reaches to their home catchments (scripts/orphan_targets.py)
+    lakes: bool = False       # add each NWM lake's missing local inflow to its catchments (scripts/lake_targets.py)
     route: bool = False
     prep_from: Path | None = None
     state: dict = field(default_factory=dict)
@@ -46,9 +47,12 @@ class Run:
 
     @property
     def nwm(self) -> Path:
-        """NWM folder of this run's crosswalk: the fetched one, or its _orph copy with --orphans."""
+        """NWM folder of this run's crosswalk: the fetched one, or its _orph / _lake copies with
+        --orphans / --lakes (lakes are added after orphans)."""
         f = self.nwm_fetched
-        return f.with_name(f"{f.name}_orph") if self.orphans else f
+        if self.orphans:
+            f = f.with_name(f"{f.name}_orph")
+        return f.with_name(f"{f.name}_lake") if self.lakes else f
 
     @property
     def nwm_targets(self) -> Path:
@@ -62,11 +66,12 @@ class Run:
     # ---- state
     def load_state(self, force_new_method: bool):
         f = self.dir / "state.json"
-        fp = fingerprint({"method": self.method, "targets": self.targets} | ({"orphans": True} if self.orphans else {}))
+        fp = fingerprint({"method": self.method, "targets": self.targets} | ({"orphans": True} if self.orphans else {})
+                         | ({"lakes": True} if self.lakes else {}))
         if f.exists():
             self.state = json.loads(f.read_text())
             if self.state.get("fingerprint") != fp and not force_new_method:
-                raise SystemExit(f"run {self.name} exists with a different method, targets or orphans setting; use another --name, "
+                raise SystemExit(f"run {self.name} exists with a different method, targets, orphans or lakes setting; use another --name, "
                                  "or --restart to start it over")
         if not f.exists() or self.state.get("fingerprint") != fp:
             self.state = {"gage": self.gid, "fingerprint": fp, "steps": {}}
