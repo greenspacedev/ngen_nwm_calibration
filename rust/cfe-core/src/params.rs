@@ -4,8 +4,9 @@
 use crate::config::CfeConfig;
 use std::fmt;
 
-/// One calibratable parameter. `PetMultiplier` is not in C CFE: it scales the PET input
-/// (Noah EVAPOTRANS) before CFE uses it; at 1.0 the model is exactly C CFE.
+/// One calibratable parameter. `PetMultiplier` and `GiuhScale` are not in C CFE: the first scales
+/// the PET input (Noah EVAPOTRANS) before CFE uses it, the second stretches the GIUH time axis
+/// ([`crate::giuh`], X2.10); at 1.0 each leaves the model exactly C CFE.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Param {
     B,
@@ -22,10 +23,11 @@ pub enum Param {
     Wltsmc,
     AlphaFc,
     PetMultiplier,
+    GiuhScale,
 }
 
 impl Param {
-    pub const ALL: [Param; 14] = [
+    pub const ALL: [Param; 15] = [
         Param::B,
         Param::Satpsi,
         Param::Satdk,
@@ -40,9 +42,10 @@ impl Param {
         Param::Wltsmc,
         Param::AlphaFc,
         Param::PetMultiplier,
+        Param::GiuhScale,
     ];
 
-    /// The CFE BMI name (`pet_multiplier` for the extra parameter).
+    /// The CFE BMI name (`pet_multiplier` and `giuh_scale` for the extra parameters).
     pub fn name(self) -> &'static str {
         match self {
             Param::B => "b",
@@ -59,6 +62,7 @@ impl Param {
             Param::Wltsmc => "wltsmc",
             Param::AlphaFc => "alpha_fc",
             Param::PetMultiplier => "pet_multiplier",
+            Param::GiuhScale => "giuh_scale",
         }
     }
 
@@ -99,6 +103,8 @@ pub struct Params {
     pub wltsmc: f64,
     pub alpha_fc: f64,
     pub pet_multiplier: f64,
+    /// GIUH time scale (1.0 = the .ini ordinates)
+    pub giuh_scale: f64,
 }
 
 impl Params {
@@ -118,6 +124,7 @@ impl Params {
             wltsmc: c.wltsmc,
             alpha_fc: c.alpha_fc,
             pet_multiplier: 1.0,
+            giuh_scale: 1.0,
         }
     }
 
@@ -137,6 +144,7 @@ impl Params {
             Param::Wltsmc => self.wltsmc,
             Param::AlphaFc => self.alpha_fc,
             Param::PetMultiplier => self.pet_multiplier,
+            Param::GiuhScale => self.giuh_scale,
         }
     }
 
@@ -156,6 +164,7 @@ impl Params {
             Param::Wltsmc => &mut self.wltsmc,
             Param::AlphaFc => &mut self.alpha_fc,
             Param::PetMultiplier => &mut self.pet_multiplier,
+            Param::GiuhScale => &mut self.giuh_scale,
         };
         *slot = v;
     }

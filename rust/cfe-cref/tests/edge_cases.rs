@@ -426,6 +426,44 @@ fn pet_multiplier() {
 }
 
 #[test]
+fn giuh_scale() {
+    // X2.10. At 1.0 the port is C (every other test runs with the default). Otherwise it equals C
+    // given an .ini whose giuh_ordinates are the stretched ordinates, written at full precision.
+    let n = 3000;
+    let mut rng = Rng(59);
+    let (q, e) = forcing(&mut rng, n, 30.0, false);
+    let base = ini(&[("soil_storage", "0.6[m/m]")]);
+    let cfg = CfeConfig::parse(&base).unwrap();
+    for s in [0.25, 0.6, 1.7, 4.0] {
+        let mut g = vec![];
+        cfe_core::giuh::scale_ordinates(&cfg.giuh_ordinates, s, &mut g);
+        let list = g.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>().join(",");
+        let c_ini = ini(&[("soil_storage", "0.6[m/m]"), ("giuh_ordinates", &list)]);
+        assert_eq!(CfeConfig::parse(&c_ini).unwrap().giuh_ordinates, g, "ordinates must round-trip exactly");
+        let r_c = diff_run(&format!("giuh_scale_{s}"), &c_ini, &[], &q, &e); // bitwise vs C
+        let mut p = Params::from_config(&cfg);
+        p.set("giuh_scale", s).unwrap();
+        let mut m = Cfe::new(&cfg, &p, Options::default());
+        for k in 0..n {
+            let o = m.step(q[k], e[k]);
+            for name in NAMES {
+                let (a, b) = (o.get(name).unwrap(), r_c.rust[k].get(name).unwrap());
+                assert!(a.to_bits() == b.to_bits(), "scale {s}, step {k}, {name}: {a:e} vs {b:e}");
+            }
+        }
+        assert_eq!(m.giuh_queue().len(), g.len());
+    }
+    // the scale changes the hydrograph: slower peaks lower
+    let peak = |s: f64| {
+        let mut p = Params::from_config(&cfg);
+        p.giuh_scale = s;
+        let mut m = Cfe::new(&cfg, &p, Options::default());
+        (0..n).map(|k| m.step(q[k], e[k]).direct_runoff).fold(0.0, f64::max)
+    };
+    assert!(peak(0.25) > peak(1.0) && peak(1.0) > peak(4.0));
+}
+
+#[test]
 fn set_value_order_does_not_matter() {
     // Each soil set_value re-runs init_soil_reservoir from the current values, so the order of
     // model_params doesn't change C's state; the port applies them all at once.
