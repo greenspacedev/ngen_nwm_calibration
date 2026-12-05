@@ -1,5 +1,5 @@
 {
- "masks": "/home/will/code/BYU Hydroinformatics/agents/runs/x317-pingpong/scratch/masks",
+ "masks": "<scratch>/masks",
  "basins": 11,
  "arms": [
   "M4",
