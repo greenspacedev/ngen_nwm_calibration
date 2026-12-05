@@ -32,7 +32,7 @@ Median flashiness ratio: M4r 0.66, F1 0.85, F3 0.90. Median big-storm ratio: 0.7
   make, not an artifact of nMAE choosing smooth over spiky.
 - **Storm-shape conclusion:** with X2.9 (F2.15), X2.10 (F2.16) and X3.20 (F3.28), four levers have now been
   tried: runoff scheme, GIUH timing, volume band stiffness and a shape band. None recovers NWM's storm spikes
-  without losing nMAE. The remaining gap is structural (NWM's spike-producing processes, e.g. its overland and
+  without losing nMAE. The remaining gap is likely structural (a hypothesis: NWM's spike-producing processes, e.g. its overland and
   channel routing, have no counterpart in CFE's catchment-scale response).
 - **Q0.14 answer:** keep flashiness and big-storm volume as *reported* guards in cards, not as objective terms.
 - **Arid caveat:** at weight 3 arid rain-fed basins collapse (nMAE +0.37). The band is unstable where the target
