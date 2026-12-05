@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 21:26",
+ "built": "2026-12-04 21:38",
  "branch": "main",
- "commit": "7108dbe + uncommitted docs",
+ "commit": "94f805e + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -663,21 +663,22 @@
      "id": "Q1.5",
      "thread": "Lake reaches missing local inflow",
      "status": "open",
-     "next_step": "test with Fulldom_hires (D1.7)",
+     "next_step": "D1.7: flag lake catchments from RouteLink and give each lake's surplus (LAKEOUT outflow − inflow) to its catchments in T2; Fulldom only if X1.7 or lake catchments still fail",
      "links": "F1.7, X1.6, D1.7",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.7",
       "F1.7",
-      "X1.6"
+      "X1.6",
+      "X1.7"
      ],
      "backrefs": []
     },
     {
      "id": "Q1.6",
      "thread": "Per-catchment trust flag",
-     "status": "built",
+     "status": "done",
      "next_step": "combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column",
      "links": "F1.3, F1.4, F4.1, D1.8",
      "layer": 1,
@@ -1007,10 +1008,10 @@
     },
     {
      "id": "X1.7",
-     "experiment": "True grouped (cluster) calibration of the surface part, run-3 basins, laptop",
+     "experiment": "Grouped calibration of the surface part, 7 run-3 basins × 3 seeds, M4 (nMAE + ET band), held-out years, laptop. Arms: c (per catchment, baseline), a (clusters everywhere), a+c (clusters only around flagged catchments: surface depth < 0.1× or > 5× basin median), w (flagged: 50/50 catchment and cluster terms). Measures parity (nMAE/KGE vs NWM per catchment, per cluster, outlet) and physics (ET ratio, share of params at bounds in starved catchments). Prediction: a loses catchment parity in Greenbrier/VT, gains ET and bounds; a+c keeps most parity",
      "status": "planned",
      "date": "2026-12-04",
-     "result": "confirms D1.6",
+     "result": "settles D1.6",
      "layer": 1,
      "kind": "experiments",
      "refs": [
@@ -1018,7 +1019,9 @@
      ],
      "backrefs": [
       "D1.6",
-      "Q1.4"
+      "D1.7",
+      "Q1.4",
+      "Q1.5"
      ]
     },
     {
@@ -1139,13 +1142,15 @@
     },
     {
      "id": "D1.7",
-     "decision": "Download Fulldom_hires (large) to test the 250 m / lake hypotheses",
-     "status": "pending",
+     "decision": "No Fulldom_hires download now. Lake catchments flagged from RouteLink; each lake's surplus (outflow − inflow) goes to its catchments in T2. Download only if X1.7 or the lake catchments still fail",
+     "status": "made",
      "who": "Will",
-     "date": "",
+     "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "X1.7"
+     ],
      "backrefs": [
       "Q1.5",
       "X1.6"
@@ -1153,10 +1158,10 @@
     },
     {
      "id": "D1.8",
-     "decision": "Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band gates \"target-unreliable\"",
-     "status": "pending",
+     "decision": "Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band marks \"target-unreliable\". Defined for parity: unreliable catchments are still calibrated to NWM as is, reported apart, never a donor (like `giant`)",
+     "status": "made",
      "who": "Will",
-     "date": "",
+     "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
      "refs": [],
