@@ -109,20 +109,27 @@ pub fn candidate(best_u: &[f64], it: usize, n_iter: usize, r: f64, rng: &mut Rng
         if pick[j] {
             c += r * rng.normal();
         }
-        if c < 0.0 {
-            c = -c;
-            if c > 1.0 {
-                c = 0.0;
-            }
-        }
-        if c > 1.0 {
-            c = 2.0 - c;
-            if c < 0.0 {
-                c = 1.0;
-            }
-        }
-        out[j] = c;
+        out[j] = reflect(c);
     }
+}
+
+/// DDS's bound rule in the unit cube: reflect at the violated bound; a reflection that overshoots
+/// the other bound is clamped to the violated one.
+#[inline]
+pub fn reflect(mut c: f64) -> f64 {
+    if c < 0.0 {
+        c = -c;
+        if c > 1.0 {
+            c = 0.0;
+        }
+    }
+    if c > 1.0 {
+        c = 2.0 - c;
+        if c < 0.0 {
+            c = 1.0;
+        }
+    }
+    c
 }
 
 #[cfg(test)]
