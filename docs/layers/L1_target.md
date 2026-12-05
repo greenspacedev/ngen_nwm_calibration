@@ -21,7 +21,7 @@ write-up of the 2026-12-02 QC: [`target_qc_findings.md`](../target_qc_findings.m
 | Q1.2 | Orphan NWM reaches (in no NextGen flowpath) | done | absorb into the containing divide only (D1.4); `--orphans` does this; becomes the default when T2 is frozen | F1.5, F1.6, F1.13, D1.4 |
 | Q1.3 | Giant cross-border divides | done | own class `giant` (> 1,000 km²): calibrated to the absorbed target, reported apart, not a donor (D1.5) | F1.5, F1.13, D1.5 |
 | Q1.4 | Surface runoff piles onto larger channels | done | D1.6 = arm m (F1.14); in ngencal as `--surface m` (part of `--t2`), basin and VPU mode | F1.4, F1.12, X1.3, X1.7, D1.6 |
-| Q1.5 | Lake reaches missing local inflow | done | `ngencal --lakes` (part of `--t2`), basin and VPU mode (per block, with `--orphans`); Fulldom only if lake catchments still fail | F1.7, F1.15, X1.10, D1.7 | F1.7, X1.6, D1.7 |
+| Q1.5 | Lake reaches missing local inflow | done | `ngencal --lakes` (part of `--t2`), basin and VPU mode (per block, with `--orphans`); Fulldom only if lake catchments still fail | F1.7, F1.15, X1.6, X1.10, D1.7 |
 | Q1.6 | Per-catchment trust flag | done | combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column | F1.3, F1.4, F4.1, D1.8 |
 | Q1.7 | Catchments with only some reaches missing (VPU 09) | done | D1.9: QA-flagged "unreliable" (`check_targets` column `partial`) | F1.16, X5.3 |
 | Q1.8 | Slivers and gauge-tag mismatches | done | `check_targets` flags slivers and runoff > P; gauge tags still checked by hand (Chehalis) | F1.9 |
