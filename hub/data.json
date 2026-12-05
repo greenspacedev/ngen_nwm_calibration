@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 22:22",
+ "built": "2026-12-04 22:40",
  "branch": "main",
- "commit": "f8ed85f + uncommitted docs",
+ "commit": "436346e + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -460,7 +460,7 @@
     },
     {
      "id": "X0.4",
-     "experiment": "Re-baseline on T2 (`ngencal --t2`, branch `t2-freeze`): B-dev + B-confirm on benchmac, arms T2·M4, T2·M2, T2+k2·M4 (X1.9 shadow), scorecard vs T1·M2 (12-02); `scripts/mac/t2_rebaseline.sh`. VPU 06 / 09 wait for the VM (VPU mode wired, not yet run)",
+     "experiment": "Re-baseline on T2 (`ngencal --t2`, branch `t2-freeze`): B-dev + B-confirm on benchmac, arms T2·M4, T2·M2, T2+k2·M4 (X1.9 shadow), scorecard vs T1·M2 (12-02); `scripts/mac/t2_rebaseline.sh`. VPU 06 / 09 wait for the VM (VPU mode wired, not yet run). First basins found a kernel bug: a zero-target member froze its whole cluster's search (cfe-calib cluster, fixed in ec42c40; only 09447800 hit it, rerun in a retry pass)",
      "status": "running",
      "date": "2026-12-04",
      "result": "gate G1",
@@ -696,15 +696,63 @@
     {
      "id": "Q1.7",
      "thread": "Catchments with only some reaches missing (VPU 09)",
-     "status": "open",
-     "next_step": "count them; their targets are partial (low)",
-     "links": "X5.3",
+     "status": "done",
+     "next_step": "D1.9: QA-flagged \"unreliable\" (`check_targets` column `partial`)",
+     "links": "F1.16, X5.3",
      "layer": 1,
      "kind": "threads",
      "refs": [
+      "D1.9",
+      "F1.16",
       "X5.3"
      ],
+     "backrefs": [
+      "D1.9"
+     ]
+    },
+    {
+     "id": "Q1.9",
+     "thread": "Lakes that lose water (outflow < inflow): D1.7 adds nothing, so flowpaths below them run high vs NWM (VPU 09: 85 of 320 lakes, 60 of 985 below-lake flowpaths > 1.1)",
+     "status": "open",
+     "next_step": "left as is for now; decide once a basin with such a lake can be calibrated and checked",
+     "links": "F1.15",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.7",
+      "F1.15"
+     ],
      "backrefs": []
+    },
+    {
+     "id": "F1.16",
+     "thread": "Partial targets are rare: 244 of 828,288 CONUS catchments (0.03%) have some, not all, of their NWM reaches missing from the retrospective (median missing share of reach length 1/3); 335 more have all reaches missing (no target). Mostly border and coastal VPUs: 13 (63), 04 (50), 01 (45), 15 (27); VPU 09 has 17. None in B-dev / B-confirm. List: `results/target_qc/conus/partial_catchments.csv`",
+     "status": "2026-12-04",
+     "next_step": "",
+     "links": "",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [],
+     "backrefs": [
+      "Q1.7",
+      "X1.12"
+     ]
+    },
+    {
+     "id": "F1.17",
+     "thread": "The form-m flag cutoff doesn't change the outcome. Over the 7 X1.7 basins (3 seeds, held-out), cutoffs 0.05×/10×, 0.1×/5× (adopted) and 0.2×/3× give the same cluster nMAE (0.389) and basin-sum nMAE (0.338). Tighter cutoffs flag more and move volume (0.881 → 0.883 → 0.890) and ET (1.144 → 1.120 → 1.068) toward NWM; catchment nMAE is mixed (0.571, 0.573, 0.556: Greenbrier worse, Vermont, Chehalis and Susie Ck better). Keep 0.1×/5×. Also: Sipsey and Provo were rerun with their bundles' template CFE values, which the first X1.7 pass skipped; F1.14's conclusions hold (catchment nMAE c 0.568 / m 0.573; flagged 0.804 / 0.982; basin volume 0.850 / 0.883)",
+     "status": "2026-12-04",
+     "next_step": "",
+     "links": "",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "F1.14",
+      "X1.7"
+     ],
+     "backrefs": [
+      "X1.11"
+     ]
     },
     {
      "id": "Q1.8",
@@ -931,6 +979,7 @@
      ],
      "backrefs": [
       "D1.6",
+      "F1.17",
       "Q1.4",
       "X1.7"
      ]
@@ -947,6 +996,7 @@
      "refs": [],
      "backrefs": [
       "Q1.5",
+      "Q1.9",
       "X1.10"
      ]
     }
@@ -1054,7 +1104,9 @@
       "D1.6",
       "D1.7",
       "F1.14",
-      "Q1.4"
+      "F1.17",
+      "Q1.4",
+      "X1.11"
      ]
     },
     {
@@ -1089,6 +1141,33 @@
      "backrefs": [
       "Q1.5"
      ]
+    },
+    {
+     "id": "X1.11",
+     "experiment": "Form-m flag cutoff sensitivity: arm m at 0.05×/10× and 0.2×/3× on the X1.7 basins",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F1.17",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.17",
+      "X1.7"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "X1.12",
+     "experiment": "CONUS count of partial-target catchments (hydrofabric v2.2 crosswalk vs the retrospective's reach list)",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F1.16",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.16"
+     ],
+     "backrefs": []
     },
     {
      "id": "X1.8",
@@ -1139,6 +1218,7 @@
       "X1.9"
      ],
      "backrefs": [
+      "D1.9",
       "Q0.8",
       "Q1.1",
       "X1.9"
@@ -1203,6 +1283,7 @@
      ],
      "backrefs": [
       "Q1.5",
+      "Q1.9",
       "X1.10",
       "X1.6"
      ]
@@ -1217,7 +1298,25 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "D1.9",
       "Q1.6"
+     ]
+    },
+    {
+     "id": "D1.9",
+     "decision": "Partial targets (Q1.7) are \"unreliable\" as in D1.8: calibrated to NWM as it is, reported apart, never a donor. Not rescaled (that would break D1.3's parity) and not excluded",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-04",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [
+      "D1.3",
+      "D1.8",
+      "Q1.7"
+     ],
+     "backrefs": [
+      "Q1.7"
      ]
     }
    ]

@@ -23,7 +23,10 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | Q1.4 | Surface runoff piles onto larger channels | done | D1.6 = arm m (F1.14); in ngencal as `--surface m` (part of `--t2`), basin and VPU mode | F1.4, F1.12, X1.3, X1.7, D1.6 |
 | Q1.5 | Lake reaches missing local inflow | done | `ngencal --lakes` (part of `--t2`), basin and VPU mode (per block, with `--orphans`); Fulldom only if lake catchments still fail | F1.7, F1.15, X1.10, D1.7 | F1.7, X1.6, D1.7 |
 | Q1.6 | Per-catchment trust flag | done | combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column | F1.3, F1.4, F4.1, D1.8 |
-| Q1.7 | Catchments with only some reaches missing (VPU 09) | open | count them; their targets are partial (low) | X5.3 |
+| Q1.7 | Catchments with only some reaches missing (VPU 09) | done | D1.9: QA-flagged "unreliable" (`check_targets` column `partial`) | F1.16, X5.3 |
+| Q1.9 | Lakes that lose water (outflow < inflow): D1.7 adds nothing, so flowpaths below them run high vs NWM (VPU 09: 85 of 320 lakes, 60 of 985 below-lake flowpaths > 1.1) | open | left as is for now; decide once a basin with such a lake can be calibrated and checked | F1.15 |
+| F1.16 | Partial targets are rare: 244 of 828,288 CONUS catchments (0.03%) have some, not all, of their NWM reaches missing from the retrospective (median missing share of reach length 1/3); 335 more have all reaches missing (no target). Mostly border and coastal VPUs: 13 (63), 04 (50), 01 (45), 15 (27); VPU 09 has 17. None in B-dev / B-confirm. List: `results/target_qc/conus/partial_catchments.csv` | 2026-12-04 |
+| F1.17 | The form-m flag cutoff doesn't change the outcome. Over the 7 X1.7 basins (3 seeds, held-out), cutoffs 0.05×/10×, 0.1×/5× (adopted) and 0.2×/3× give the same cluster nMAE (0.389) and basin-sum nMAE (0.338). Tighter cutoffs flag more and move volume (0.881 → 0.883 → 0.890) and ET (1.144 → 1.120 → 1.068) toward NWM; catchment nMAE is mixed (0.571, 0.573, 0.556: Greenbrier worse, Vermont, Chehalis and Susie Ck better). Keep 0.1×/5×. Also: Sipsey and Provo were rerun with their bundles' template CFE values, which the first X1.7 pass skipped; F1.14's conclusions hold (catchment nMAE c 0.568 / m 0.573; flagged 0.804 / 0.982; basin volume 0.850 / 0.883) | 2026-12-04 |
 | Q1.8 | Slivers and gauge-tag mismatches | done | `check_targets` flags slivers and runoff > P; gauge tags still checked by hand (Chehalis) | F1.9 |
 
 ## Findings
@@ -59,6 +62,8 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | X1.7 | Grouped calibration of the surface part, 7 run-3 basins × 3 seeds, M4 (nMAE + ET band), held-out years, laptop (`cfe-calib cluster`, branch `x17-clusters`). Arms: c (per catchment, baseline), a (clusters everywhere), a+c (clusters only around flagged catchments: surface depth < 0.1× or > 5× basin median), w (flagged: 50/50 catchment and cluster terms), m (added: only the flagged members get bucket + cluster-surface terms; neighbours stay per catchment). Measures parity (nMAE/KGE vs NWM per catchment, per cluster, outlet) and physics (ET ratio, share of params at bounds in starved catchments). Prediction: a loses catchment parity in Greenbrier/VT, gains ET and bounds; a+c keeps most parity | done | 2026-12-04 | F1.14 |
 | X1.9 | k² shadow arm: T1 + k² run next to T1 in each re-baseline; tracked, not reported, to judge whether k² gives a more trustworthy target | planned | | D1.3 |
 | X1.10 | Lake inflow rule (D1.7), VPU 09 accumulation check before/after, plus an hourly end-to-end test on three lakes | done | 2026-12-04 | F1.15 |
+| X1.11 | Form-m flag cutoff sensitivity: arm m at 0.05×/10× and 0.2×/3× on the X1.7 basins | done | 2026-12-04 | F1.17 |
+| X1.12 | CONUS count of partial-target catchments (hydrofabric v2.2 crosswalk vs the retrospective's reach list) | done | 2026-12-04 | F1.16 |
 | X1.8 | Orphan coverage check, CONUS (homes, entry point, absorbed depth per home) | done | 2026-12-02 | F1.13 |
 
 ## Decisions
@@ -73,6 +78,7 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | D1.6 | Surface part, form m (X1.7, F1.14): flagged catchments (surface depth < 0.1× or > 5× basin median) are calibrated to their bucket flow plus their cluster's summed surface flow; every other catchment per catchment as before. Settled; revisit only on convincing new evidence | made | Will | 2026-12-04 |
 | D1.7 | No Fulldom_hires download now. Lake catchments flagged from RouteLink; each lake's surplus (outflow − inflow) goes to its catchments in T2. Download only if X1.7 or the lake catchments still fail | made | Will | 2026-12-04 |
 | D1.8 | Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band marks "target-unreliable". Defined for parity: unreliable catchments are still calibrated to NWM as is, reported apart, never a donor (like `giant`) | made | Will | 2026-12-04 |
+| D1.9 | Partial targets (Q1.7) are "unreliable" as in D1.8: calibrated to NWM as it is, reported apart, never a donor. Not rescaled (that would break D1.3's parity) and not excluded | made | Will | 2026-12-04 |
 
 ## Detail
 
