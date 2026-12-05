@@ -124,6 +124,7 @@ def main():
         print(flagged.round(2).to_string())
 
 
+LOW_YIELD_MM = 1.0  # Q1.10 / D1.10: mean target runoff below this (mm/yr) is "unreliable"
 GIANT_KM2 = 1000.0  # D1.5: divides above this are the "giant" class (108 in CONUS, mostly cross-border)
 
 
@@ -158,6 +159,10 @@ def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high
     out["missing_reaches"] = miss.groupby(xw["cat_id"]).sum().reindex(out.index).fillna(0).astype(int)
     out["partial"] = (out.missing_reaches > 0) & (out.missing_reaches < out.nwm_reaches)
     out["flag"] |= out.partial
+    # near-zero targets (Q1.10, decided 2026-12-04: option A): below LOW_YIELD_MM mm/yr the nMAE normalizer is
+    # ~0 and scores are meaningless; "unreliable" as in D1.8 (calibrated, reported apart, never a donor)
+    out["low_yield"] = out.runoff_mm_yr.fillna(0) < LOW_YIELD_MM
+    out["flag"] |= out.low_yield
     # physically impossible: more runoff than precipitation (AORC forcing, catchment mean)
     if forcings is not None and Path(forcings).exists():
         f = xr.open_dataset(forcings)
