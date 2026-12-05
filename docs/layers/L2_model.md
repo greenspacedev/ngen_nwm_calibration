@@ -23,6 +23,8 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | Q2.7 | Snow timing: Vermont melts out ~10 days early after stage 1 | open | forcing or Noah structure; low priority | F2.2 |
 | Q2.8 | Alternative runoff structures (Xinanjiang, SAC-SMA) | built | Xinanjiang in Python CFE only (not the Rust kernel); scope is D2.2 | F2.4, X2.4, X2.6, D2.2 |
 | Q2.9 | Known model quirks | done | documented; HVT ≥ HVB enforced; GW-init quirk replicated with a fix flag | F2.7, D2.3 |
+| Q2.10 | Spikiness: CFE turns intense rain into short spikes NWM doesn't make. Jemez (arid) is the clearest case; humid summers too (Potts Ck, Little Tennessee, Little Withlacoochee). James (12-04): same rain, why is WRF-Hydro smooth, with no smoothing bucket he knows of? Gus: below the Jemez gauge it's a real river | running | Jemez diagnosis (VM run jemez-diag-08324000, `brief_build/jemez_spiky/`, no summary yet): split target and sim into surface vs bucket per event; check where NWM's infiltration-excess goes (Noah-MP runoff + terrain-routing re-infiltration) vs CFE's Schaake | F2.4, F2.11, F3.21 |
+| Q2.11 | Snow elevation bands (Snow-17 "snow levels", usually 3): staggered melt timing | planned | Iman's track after his January ET paper: snow-basin subset, ping-pong NOM-CFE, then SAC-SMA + Snow-17 made equivalent, then bands on. Fits our low snowmelt humps (Mammoth, Pecos, F3.21) and Vermont melt timing (Q2.7). Could also be added to NOM | F2.2, F3.21, D2.2 |
 
 ## Findings
 
@@ -38,6 +40,7 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | F2.8 | Held-out skill tracks wetness: held-out KGE vs log(NWM runoff ratio) r = 0.82 across the sweep, within classes too. | E | T1 · M1 · sweep-36 | `improvement_2026-11-30/README.md` | current |
 | F2.9 | Susie Ck (arid) fails the standard approach: held-out catchment KGE −0.36. Neither a 10-yr record (−1.49) nor any objective tried gives positive held-out KGE. | E | T1 · Susie | `results/basins/10321590.json`, `results/arid_objectives/`, `results/long_record/` | current |
 | F2.10 | Calibrated CFE (M2) drains too fast after peaks in humid basins: daily recession rate (days 2–8) CFE/NWM median 1.48, faster in 20 of 30 humid basins and slower in 1; peak timing matches (t50 diff 0 d). Points at the lateral/groundwater drainage (Kn, Klf, Cgw, expon): mostly the objective: the nMAE objective brings it to 0.93 (M3) / 0.89 (M4) on B-dev (F3.21). Hourly recessions are not usable: NWM unrouted inflow halves within 1 h (surface pulse). | E | T1 · M2 · sweep-44, basin sums | `brief_build/recession/summary.md` (outside the repo) | current |
+| F2.11 | The M2 humid hourly figure shows CFE spikes in summer storms where the NWM target has little or no response (Potts Ck Jul–Aug 2021, Little Tennessee Jul–Aug 2020), while winter peaks match in timing and fall short in size. Spikes are not only an arid problem. | E | T1 · M2 · 5 humid basins | `~/Desktop/hourly_nwm_vs_nextgen/hourly_humid.png` | current |
 
 ## Experiments
 
@@ -57,7 +60,7 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | ID | Decision | Status | Who | Date |
 |---|---|---|---|---|
 | D2.1 | Production runs Noah in PET mode (NGIAB default), or with options closer to NWM's Noah-MP | pending | team | |
-| D2.2 | Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM | pending | advisor (Friday Q2) | |
+| D2.2 | Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM. 12-04: James proposed Iman try SAC-SMA + Snow-17 on snow basins (Q2.11); ask James whether that covers it or Will also runs SAC-SMA on arid basins | pending | James | |
 | D2.3 | Constrain HVT ≥ HVB in stage 1 (`above_table = "HVB"`) | made | Will | 2026-11-24 |
 | D2.4 | Arid strategy (old open question 8): document the limit, change structure, or fallback/regionalize | pending | advisor | |
 

@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 14:49",
+ "built": "2026-12-04 19:18",
  "branch": "main",
- "commit": "cc9e6a9 + uncommitted docs",
+ "commit": "92c0ef7 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -108,14 +108,22 @@
     },
     {
      "id": "Q0.8",
-     "thread": "Lab review, Friday 2026-12-05",
-     "status": "running",
-     "next_step": "Will presents from the paper; Thursday: a detailed reading copy of the paper; six questions in the hub",
-     "links": "D0.4",
+     "thread": "Lab review (\"Statistics for calibration\", Gus Williams, Fri 2026-12-04)",
+     "status": "done",
+     "next_step": "held 12-04 with James, Gus, Iman Maghami, Aubrey; transcript in Will's bundle `CalibrationAndEvaluation.zip`. It covered metric, optimizer, base flow, snow. The six target/scope questions (D1.3, D1.6, D0.5, D0.6, D2.2, D4.3) were NOT discussed: take them to James",
+     "links": "D0.4, Q0.10–Q0.13",
      "layer": 0,
      "kind": "threads",
      "refs": [
-      "D0.4"
+      "D0.4",
+      "D0.5",
+      "D0.6",
+      "D1.3",
+      "D1.6",
+      "D2.2",
+      "D4.3",
+      "Q0.10",
+      "Q0.13"
      ],
      "backrefs": []
     },
@@ -123,7 +131,7 @@
      "id": "Q0.9",
      "thread": "Error metric vs KGE (professor, 12-04 review): measure plain distance from NWM",
      "status": "done",
-     "next_step": "nMAE is the headline, KGE second (D0.7); scorecard, evaluate and report lead with nMAE (branch `mae-objective`); the objective itself is Q3.10",
+     "next_step": "nMAE is the headline, KGE second (D0.7); scorecard, evaluate and report lead with nMAE (branch `mae-objective`); the objective itself is Q3.10. Gus (12-04) asked for RMSE normalized by mean **or median** flow so the Jemez and the Snake compare: add a median-normalized column",
      "links": "X0.6, F0.8, F0.9, F0.10, D0.7",
      "layer": 0,
      "kind": "threads",
@@ -136,6 +144,69 @@
       "X0.6"
      ],
      "backrefs": []
+    },
+    {
+     "id": "Q0.10",
+     "thread": "Baseflow-period scoring (Gus): score the largest base-flow period, not only the largest peak; split error by base-flow-dominant vs event hours",
+     "status": "open",
+     "next_step": "Gus's group offers 0/1 base-flow-dominant flags for all NWM reaches and gauges: Will to request them for the 44 sweep basins; fallback a digital filter (Eckhardt) on the NWM target",
+     "links": "X0.7, F2.10, Q3.12",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "F2.10",
+      "Q3.12",
+      "X0.7"
+     ],
+     "backrefs": [
+      "Q0.8",
+      "Q3.12",
+      "X0.7",
+      "X3.17"
+     ]
+    },
+    {
+     "id": "Q0.11",
+     "thread": "Timing / shape metrics: spectral angle (timing without magnitude), Fourier peakiness",
+     "status": "open",
+     "next_step": "diagnostic only, low priority: best-lag test already finds no time shift (F0.10)",
+     "links": "F0.10",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "F0.10"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.12",
+     "thread": "Shared statistics with the routing-only work (Aubrey) and Jared Johnson's TEEHR fit statistics for CFE-NOM",
+     "status": "decide",
+     "next_step": "send Jared and Aubrey the D0.7 metric definitions and `scripts/scorecard.py`, so both projects report the same error metrics (Gus: routing-only should also use an error, not a skill score)",
+     "links": "D0.7, D0.8",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.7",
+      "D0.8"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.13",
+     "thread": "\"KGE 0.9 vs 0.3 with near-zero visible offsets\" and \"no NWM line after April 2020\" (meeting plots)",
+     "status": "running",
+     "next_step": "B-dev targets have no gaps (F0.11), so the missing orange line is most likely the blue line drawn over it; still check the B-confirm basins in the figure, and plot base-flow-dominant periods where KGE collapses",
+     "links": "F0.11, F0.8",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "F0.11",
+      "F0.8"
+     ],
+     "backrefs": [
+      "Q0.8"
+     ]
     }
    ],
    "findings": [
@@ -250,6 +321,7 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "Q0.13",
       "Q0.9",
       "X0.6"
      ]
@@ -281,8 +353,23 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "Q0.11",
       "Q0.9",
       "X0.6"
+     ]
+    },
+    {
+     "id": "F0.11",
+     "finding": "Held-out NWM targets on B-dev are complete: 24 basins × 17,544 hours (WY2020–21), no missing and no zero hours. The \"no NWM line after April 2020\" seen in the meeting figure is not a target gap in B-dev.",
+     "label": "E",
+     "tags": "T1 · B-dev",
+     "evidence": "`brief_build/x_mae_local/series/*.M2.csv`; check 2026-12-04",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.13"
      ]
     }
    ],
@@ -354,6 +441,21 @@
      ],
      "backrefs": [
       "Q0.9"
+     ]
+    },
+    {
+     "id": "X0.7",
+     "experiment": "Baseflow-period scorecard: nMAE / KGE on base-flow-dominant vs event hours, largest base-flow period per basin, M2 vs M4",
+     "status": "planned",
+     "date": "",
+     "result": "needs flags from Gus's group (Q0.10) or the filter fallback",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "Q0.10"
+     ],
+     "backrefs": [
+      "Q0.10"
      ]
     },
     {
@@ -435,7 +537,8 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
-      "Q0.2"
+      "Q0.2",
+      "Q0.8"
      ]
     },
     {
@@ -447,7 +550,10 @@
      "layer": 0,
      "kind": "decisions",
      "refs": [],
-     "backrefs": []
+     "backrefs": [
+      "Q0.8",
+      "Q3.13"
+     ]
     },
     {
      "id": "D0.7",
@@ -462,8 +568,22 @@
       "F0.9"
      ],
      "backrefs": [
+      "Q0.12",
       "Q0.9",
       "Q3.10"
+     ]
+    },
+    {
+     "id": "D0.8",
+     "decision": "Share the metric definitions and scorecard with Jared Johnson (TEEHR) and Aubrey (routing-only)",
+     "status": "pending",
+     "who": "Will + James",
+     "date": "",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q0.12"
      ]
     }
    ]
@@ -946,6 +1066,7 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "Q0.8",
       "Q1.1"
      ]
     },
@@ -988,6 +1109,7 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "Q0.8",
       "Q1.4",
       "X1.7"
      ]
@@ -1130,7 +1252,9 @@
      "refs": [
       "F2.2"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q2.11"
+     ]
     },
     {
      "id": "Q2.8",
@@ -1161,6 +1285,39 @@
       "F2.7"
      ],
      "backrefs": []
+    },
+    {
+     "id": "Q2.10",
+     "thread": "Spikiness: CFE turns intense rain into short spikes NWM doesn't make. Jemez (arid) is the clearest case; humid summers too (Potts Ck, Little Tennessee, Little Withlacoochee). James (12-04): same rain, why is WRF-Hydro smooth, with no smoothing bucket he knows of? Gus: below the Jemez gauge it's a real river",
+     "status": "running",
+     "next_step": "Jemez diagnosis (VM run jemez-diag-08324000, `brief_build/jemez_spiky/`, no summary yet): split target and sim into surface vs bucket per event; check where NWM's infiltration-excess goes (Noah-MP runoff + terrain-routing re-infiltration) vs CFE's Schaake",
+     "links": "F2.4, F2.11, F3.21",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "F2.11",
+      "F2.4",
+      "F3.21"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.11",
+     "thread": "Snow elevation bands (Snow-17 \"snow levels\", usually 3): staggered melt timing",
+     "status": "planned",
+     "next_step": "Iman's track after his January ET paper: snow-basin subset, ping-pong NOM-CFE, then SAC-SMA + Snow-17 made equivalent, then bands on. Fits our low snowmelt humps (Mammoth, Pecos, F3.21) and Vermont melt timing (Q2.7). Could also be added to NOM",
+     "links": "F2.2, F3.21, D2.2",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "D2.2",
+      "F2.2",
+      "F3.21",
+      "Q2.7"
+     ],
+     "backrefs": [
+      "D2.2"
+     ]
     }
    ],
    "findings": [
@@ -1190,6 +1347,7 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "Q2.11",
       "Q2.7",
       "X2.1"
      ]
@@ -1223,6 +1381,7 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "Q2.10",
       "Q2.3",
       "Q2.8",
       "X2.4"
@@ -1313,7 +1472,24 @@
      "refs": [
       "F3.21"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q0.10",
+      "Q3.12"
+     ]
+    },
+    {
+     "id": "F2.11",
+     "finding": "The M2 humid hourly figure shows CFE spikes in summer storms where the NWM target has little or no response (Potts Ck Jul–Aug 2021, Little Tennessee Jul–Aug 2020), while winter peaks match in timing and fall short in size. Spikes are not only an arid problem.",
+     "label": "E",
+     "tags": "T1 · M2 · 5 humid basins",
+     "evidence": "`~/Desktop/hourly_nwm_vs_nextgen/hourly_humid.png`",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.10"
+     ]
     }
    ],
    "experiments": [
@@ -1446,14 +1622,18 @@
     },
     {
      "id": "D2.2",
-     "decision": "Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM",
+     "decision": "Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM. 12-04: James proposed Iman try SAC-SMA + Snow-17 on snow basins (Q2.11); ask James whether that covers it or Will also runs SAC-SMA on arid basins",
      "status": "pending",
-     "who": "advisor (Friday Q2)",
+     "who": "James",
      "date": "",
      "layer": 2,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "Q2.11"
+     ],
      "backrefs": [
+      "Q0.8",
+      "Q2.11",
       "Q2.2",
       "Q2.8"
      ]
@@ -1576,13 +1756,15 @@
      "id": "Q3.6",
      "thread": "Pegged parameters / range widths",
      "status": "open",
-     "next_step": "partly a DDS artifact (F3.10); test ranges only after the optimizer is chosen",
-     "links": "F3.8, F3.10",
+     "next_step": "the objective switch doesn't change pegging (F3.22): it's ranges or search. Raised again 12-04 (Gus, James). Next: widen refkdt, Kn, max_gw_storage on B-dev under M4 where physically defensible (Q3.13)",
+     "links": "F3.8, F3.10, F3.22",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "F3.10",
-      "F3.8"
+      "F3.22",
+      "F3.8",
+      "Q3.13"
      ],
      "backrefs": []
     },
@@ -1645,6 +1827,57 @@
      ],
      "backrefs": [
       "Q0.9"
+     ]
+    },
+    {
+     "id": "Q3.11",
+     "thread": "Search that escapes local minima (Gus 12-04: genetic algorithms, simulated annealing; Ayman Nassar: DDS flat-lines while other algorithms keep improving)",
+     "status": "open",
+     "next_step": "NSGA-II, a genetic algorithm, already tested: +0.002 over DDS (F3.15). Untested: simulated annealing, DDS restarts from the incumbent. Rerun the bake-off at 1,503 evaluations under M4 (X3.18). James to share Ayman's screenshots",
+     "links": "F3.15, F3.23, X3.18, D3.4",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D3.4",
+      "F3.15",
+      "F3.23",
+      "X3.18"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.12",
+     "thread": "\"Ping-pong\" calibration (Gus 12-04): calibrate base flow, then floods, then back; lock the base-flow parameters, then release all",
+     "status": "open",
+     "next_step": "card X3.17. Prediction [H]: small gain in humid basins, since M4 already brings the recession ratio to 0.89 (F3.21); worth it where recessions are still wrong (Greenbrier)",
+     "links": "X3.17, Q0.10, F2.10, F3.21",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "F2.10",
+      "F3.21",
+      "Q0.10",
+      "X3.17"
+     ],
+     "backrefs": [
+      "Q0.10"
+     ]
+    },
+    {
+     "id": "Q3.13",
+     "thread": "Physical checks on calibrated parameters (Gus: \"Not yet\")",
+     "status": "open",
+     "next_step": "compare calibrated values to the hydrofabric's a priori soil values (maxsmc, satdk, b, wltsmc); flag impossible combinations; report per catchment as part of provenance (D0.6). As a diagnostic, not a prior: priors cost skill (F3.7)",
+     "links": "F3.7, F3.13, D0.6",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D0.6",
+      "F3.13",
+      "F3.7"
+     ],
+     "backrefs": [
+      "Q3.6"
      ]
     }
    ],
@@ -1753,6 +1986,7 @@
      "refs": [],
      "backrefs": [
       "Q2.4",
+      "Q3.13",
       "Q3.7",
       "X3.10"
      ]
@@ -1847,6 +2081,7 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "Q3.13",
       "X3.9"
      ]
     },
@@ -1884,6 +2119,7 @@
      "backrefs": [
       "D3.4",
       "Q3.1",
+      "Q3.11",
       "X3.14"
      ]
     },
@@ -1977,7 +2213,38 @@
      "refs": [],
      "backrefs": [
       "F2.10",
-      "Q3.10"
+      "Q2.10",
+      "Q2.11",
+      "Q3.10",
+      "Q3.12"
+     ]
+    },
+    {
+     "id": "F3.22",
+     "finding": "Switching the objective doesn't change pegging. Within 1% of a bound (B-dev, best seed): M2 11.0%, M3 11.5%, M4 11.8%. Most pegged: refkdt (17 → 23%), Kn (22%), max_gw_storage (12 → 19% under nMAE).",
+     "label": "E",
+     "tags": "T1 · M2/M3/M4 · B-dev, kernel only",
+     "evidence": "check 2026-12-04 on `brief_build/x_mae_local/arms/*/best_params.csv`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.6"
+     ]
+    },
+    {
+     "id": "F3.23",
+     "finding": "DDS gets most of its gain early but hasn't stopped at 500 iterations. Median catchment × seed: 93–97% of the total gain by iteration 100, 99% by 250, last improvement near iteration 475. 39% (M2) / 45% (M3) / 47% (M4) still gain > 0.01 in objective after iteration 250. Under nMAE there's a bit more to gain from a larger budget.",
+     "label": "E",
+     "tags": "T1 · M2/M3/M4 · B-dev (3,033 catchment-seeds)",
+     "evidence": "same, `seed*/history.csv`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.11"
      ]
     }
    ],
@@ -2205,6 +2472,34 @@
      "backrefs": [
       "Q3.10"
      ]
+    },
+    {
+     "id": "X3.17",
+     "experiment": "Ping-pong: (1) M4 objective on base-flow-dominant hours with groundwater params free (Cgw, expon, max_gw_storage, Klf), rest fixed; (2) event hours with surface params free (satdk, refkdt, b, maxsmc, Kn…), GW locked; (3) all 13 jointly from there. Same total budget as M4. Decision rule: adopt if held-out nMAE improves beyond the seed noise and recession-day nMAE doesn't get worse",
+     "status": "planned",
+     "date": "",
+     "result": "B-dev humid basins; needs Q0.10 flags or the filter fallback",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "Q0.10"
+     ],
+     "backrefs": [
+      "Q3.12"
+     ]
+    },
+    {
+     "id": "X3.18",
+     "experiment": "Optimizer bake-off under M4: DDS vs NSGA-II vs simulated annealing vs DDS with restarts, 1,503 evaluations, B-dev. Decision rule: replace DDS only if better than +0.01 held-out nMAE basin diff with a CI above 0",
+     "status": "planned",
+     "date": "",
+     "result": "kernel only, laptop or VM",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [],
+     "backrefs": [
+      "Q3.11"
+     ]
     }
    ],
    "decisions": [
@@ -2263,6 +2558,7 @@
      ],
      "backrefs": [
       "Q3.1",
+      "Q3.11",
       "Q3.5"
      ]
     },
@@ -2535,6 +2831,7 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "Q0.8",
       "Q4.5"
      ]
     },
@@ -3000,57 +3297,52 @@
   ],
   "week": [
    {
-    "day": "Wed (done)",
-    "work": "layer docs + hub; PRs #6–#9, #11, #12; merge order set",
-    "ids": "G0"
+    "day": "1 (Claude)",
+    "work": "Finish the objective switch: full-model VM rerun of M2 vs M4 on B-dev, then B-confirm; adopt M4 if it holds",
+    "ids": "Q3.10, X3.16"
    },
    {
-    "day": "Wed (Will)",
-    "work": "merged #6, #7, #8, #9 (done; #9's default is back to `nwm`; stale branches deleted, kept as local `archive/*` tags)",
-    "ids": "G0"
+    "day": "1 (Will)",
+    "work": "Take the six target / scope questions to James (not covered on 12-04): k², surface part, routing scope, deliverable, SAC-SMA scope, acceptance",
+    "ids": "D1.3, D1.6, D0.5, D0.6, D2.2, D4.3"
    },
    {
-    "day": "Wed (Claude)",
-    "work": "done: PR #13 (run manifest, `ngencal/methods/M1.toml` / `M2.toml`, `ngencal/benchmarks/sets.toml`)",
-    "ids": "G0, Q5.5, D0.3"
+    "day": "1 (Will)",
+    "work": "Ask Gus's group for base-flow-dominant flags for the 44 sweep basins; ask James for Ayman Nassar's DDS screenshots",
+    "ids": "Q0.10, Q3.11"
    },
    {
-    "day": "Wed 15:30",
-    "work": "done: optimizer 10k results (F3.14–F3.16) → #11 merged, DDS kept (D3.4); structure v0–v2 done: keep stage 1 and its gate (F3.18, F3.19)",
-    "ids": "X3.14, X3.15"
+    "day": "2",
+    "work": "Freeze T2, then the re-baseline with the adopted method (M4) on B-dev, B-confirm, VPU 06, VPU 09",
+    "ids": "G1, X0.4"
    },
    {
-    "day": "Wed (Claude)",
-    "work": "done: scorecard v0 (PR #14, merged), first table F0.7; #12 merged; Mac clone `~/cal/ngencal-main` for runs; G0 done",
-    "ids": "G0, Q0.1, Q5.5"
+    "day": "2 (Claude)",
+    "work": "Spikiness: finish the Jemez diagnosis; same check on the humid summer spikes",
+    "ids": "Q2.10, F2.11"
    },
    {
-    "day": "Wed (Will + Claude)",
-    "work": "done: orphan coverage check (F1.13); D1.4 adopted (inside homes only), D1.5 giant class built",
-    "ids": "G1"
+    "day": "3 (Claude)",
+    "work": "Base-flow scorecard, then ping-pong calibration on B-dev humid basins",
+    "ids": "X0.7, X3.17"
    },
    {
-    "day": "Thu (Will)",
-    "work": "decide D1.8 and the locked VPU (D0.3); D1.3 / D1.6 go to Friday",
-    "ids": "G1"
+    "day": "3 (Claude)",
+    "work": "Optimizer bake-off under M4 incl. simulated annealing; widen the most-pegged ranges",
+    "ids": "X3.18, Q3.6"
    },
    {
-    "day": "Thu",
-    "work": "meeting prep: Will presents from the paper; Claude makes a reading copy with more detail (scorecard F0.7, F3.14–F3.19), plus the six Friday questions",
-    "ids": "Q0.8"
+    "day": "4",
+    "work": "Physical checks on calibrated params; median-normalized column; flowchart shows the many-NWM-reaches-to-one-catchment crosswalk",
+    "ids": "Q3.13, Q0.9"
    },
    {
-    "day": "Thu night",
-    "work": "re-baseline on B-dev + B-confirm with T1 and T1 + k² as paired arms, from `~/cal/ngencal-main`, scored with `scripts/scorecard.py` (VPUs wait for the VM)",
-    "ids": "X0.4"
-   },
-   {
-    "day": "Fri",
-    "work": "lab review; record answers as decisions; freeze T2",
-    "ids": "Q0.8, G1"
+    "day": "any",
+    "work": "Share metric definitions with Jared (TEEHR) and Aubrey (routing-only); Iman's snow track (elevation bands) is his, after January",
+    "ids": "Q0.12, D0.8, Q2.11"
    }
   ],
   "merge_order": "All merged: #6–#9, #11–#14. New work: short branches, one PR each.",
-  "week_title": "This week (2026-12-02 → lab review Fri 2026-12-05)"
+  "week_title": "This week (after the 12-04 review with Gus Williams)"
  }
 }
