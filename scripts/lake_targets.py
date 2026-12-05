@@ -1,4 +1,4 @@
-"""NWM targets with each lake's missing local inflow added (ngencal --lakes; D1.7, docs/layers/L1_target.md).
+"""NWM targets with each lake's missing local inflow added (ngencal --lakes; D1.7, methodology L1).
 
 NWM lakes release more water than reaches them: in VPU 09, outflow - inflow is 60.6 m3/s over 305
 lakes, of which the lateral inflow of the lake reaches (already in our targets) is 24.0 m3/s, and

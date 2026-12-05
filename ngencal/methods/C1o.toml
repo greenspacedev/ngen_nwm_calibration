@@ -4,7 +4,7 @@
 # C1 (X2.8 ceiling, 2026-12-04): how close can CFE get to the T2 target at all? Same objective as M4
 # (nMAE + ±10% volume band + ±10% ET band, calibration window WY2018-19), with far more search
 # (2000 iterations x 5 seeds, best seed per catchment) and widened ranges, so neither search effort nor a
-# range bound limits the fit. Paired with C1o (oracle window). docs/layers/L2_model.md, ceiling card.
+# range bound limits the fit. Paired with C1o (oracle window). methodology L2, ceiling card.
 [period]
 calib_start = "2019-10-01"
 calib_end = "2021-09-30 23:00"

@@ -1,6 +1,6 @@
 # Calibration improvement research, 2026-11-30 (results)
 
-Write-up and ranking: `docs/calibration_improvement_research.md`. All runs on the Mac (`~/cal/variants/`,
+Write-up and ranking: the improvement-research write-up (methodology, private). All runs on the Mac (`~/cal/variants/`,
 `~/cal/variants_confirm/`, `~/cal/research/`); kernel from branch `improve-research`.
 
 | Folder / file | What |
