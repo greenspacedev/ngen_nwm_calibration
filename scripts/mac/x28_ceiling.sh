@@ -22,14 +22,14 @@ for arm in ceil oracle; do
     oracle) M=ngencal/methods/C1o.toml ;;
   esac
   for g in $GAGES; do
-    [ -f $O/score/$arm/$g/score_valid.csv ] && continue
+    [ -f $O/score/$arm/$g/info.json ] && continue  # scorecard.py score writes info.json last
     if [ "$(home_gb)" -ge "$STOP_GB" ]; then echo "STOP before $arm $g: home $(home_gb) GB >= $STOP_GB"; exit 2; fi
     t0=$(date +%s)
     $UV run ngencal basin $g --name x28$arm-$g --workspace $W --threads $THREADS --method $M --t2 > $O/logs/$arm-$g.log 2>&1 \
       || { echo "$arm $g RUN FAILED ($(tail -1 $O/logs/$arm-$g.log))"; continue; }
     $UV run python scripts/scorecard.py score --arm "$arm=$W/runs/x28$arm-{gage}" --gages $g --kernel $K --out $O/score --threads $THREADS >> $O/logs/$arm-$g.score.log 2>&1
     R=$W/runs/x28$arm-$g
-    if [ -f $O/score/$arm/$g/score_valid.csv ]; then
+    if [ -f $O/score/$arm/$g/info.json ]; then
       rm -rf $R/work $R/bundle $R/surface/components.f64
       [ -d $R/stage1 ] && find $R/stage1 -type f ! -name '*.csv' -delete
     else
