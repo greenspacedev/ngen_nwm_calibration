@@ -195,6 +195,7 @@ def basin_paired(diff: pd.Series, gages: pd.Series, n_boot=2000, seed=0):
 def report(a):
     root = Path(a.folder)
     out = Path(a.out or root)
+    out.mkdir(parents=True, exist_ok=True)
     df, info = load(root)
     arms = list(dict.fromkeys(df.arm))
     ok = df[df.qa_ok]
