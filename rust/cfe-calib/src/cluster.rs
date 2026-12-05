@@ -28,6 +28,17 @@
 //! lambda per cluster (group, lambda). Writes best_params.csv, scores_<window>.csv (per catchment)
 //! and groups_<window>.csv (per cluster, plus the basin sum as group "basin") for the calibration
 //! window and the held-out window.
+//!
+//! Optional `[run]` keys for phased ("ping-pong") calibration, X3.17 (without them nothing changes):
+//! - `init_from` = CSV with cat_id and `CFE.<param>` columns (e.g. an earlier phase's best_params.csv),
+//!   relative to --repo or absolute. Every CFE column it has is set on the catchment's starting
+//!   parameters: parameters not in `[params.CFE]` stay locked at those values for the whole run,
+//!   calibrated ones start the search there (clipped into this run's ranges). Catchments missing from
+//!   the file keep the template values.
+//! - `hour_mask`, `mask_select`, `mask_min_hours`: score the flow terms of the objective on base-flow
+//!   or event hours only (mask.rs). `kge` in best_params.csv and `f_term` / `b_term` in
+//!   scores_cal.csv are then the masked objective; the other score columns and the held-out window
+//!   stay on all hours. Writes mask_hours.csv (cat_id, selected hours, fallback to all hours).
 
 use crate::bundle::Bundle;
 use crate::dds::{self, Rng};
@@ -66,6 +77,47 @@ struct Obs {
     d_tot: f64,
     d_bkt: f64,
     et_obs_mm: f64,
+    /// hour mask (X3.17): the selected window-relative hours and the observed side over them
+    sel: Option<Masked>,
+}
+
+struct Masked {
+    idx: Vec<usize>,
+    tot: Vec<f64>,
+    bkt: Vec<f64>,
+    d_tot: f64,
+    d_bkt: f64,
+}
+
+fn mean(x: &[f64]) -> f64 {
+    x.iter().sum::<f64>() / x.len() as f64
+}
+
+fn gather(x: &[f64], idx: &[usize]) -> Vec<f64> {
+    idx.iter().map(|&j| x[j]).collect()
+}
+
+/// Observed side over the selected hours; the normalizers are the selected hours' mean, floored at
+/// `floor` (1% of the whole window's mean total flow, as unmasked).
+fn masked(tot: &[f64], bkt: &[f64], idx: Vec<usize>, floor: f64) -> Masked {
+    let (t, b) = (gather(tot, &idx), gather(bkt, &idx));
+    Masked { d_tot: mean(&t).max(floor), d_bkt: mean(&b).max(floor), tot: t, bkt: b, idx }
+}
+
+/// Flow term (metric + volume band) of sim vs obs with normalizer d.
+fn flow_term(flow: &FlowMetric, s: &[f64], o: &[f64], d: f64) -> f64 {
+    let n = o.len() as f64;
+    let v = match flow.metric {
+        Metric::Nmae => 1.0 - s.iter().zip(o).map(|(a, b)| (a - b).abs()).sum::<f64>() / n / d,
+        m => flowmetric::metric(m, s, o, None),
+    };
+    let v = if v.is_finite() { v } else { f64::NEG_INFINITY };
+    if flow.vol_weight > 0.0 {
+        let ratio = s.iter().sum::<f64>() / n / d.max(o.iter().sum::<f64>() / n);
+        kge_et(v, ratio, flow.vol_weight, flow.vol_tolerance)
+    } else {
+        v
+    }
 }
 
 /// Simulated side of one catchment over a window.
@@ -86,7 +138,8 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
-    fn obs(&self, i: usize, k0: usize, k1: usize) -> Obs {
+    /// `sel`: the hour mask's selected window-relative hours (None: all hours)
+    fn obs(&self, i: usize, k0: usize, k1: usize, sel: Option<&Vec<usize>>) -> Obs {
         let n = self.b.n_steps;
         let c = &self.b.catchments[i];
         let sfc = self.comp[(i * 2) * n + k0..=(i * 2) * n + k1].to_vec();
@@ -95,7 +148,8 @@ impl Ctx<'_> {
         let m = |x: &[f64]| x.iter().sum::<f64>() / x.len() as f64;
         let floor = 0.01 * m(&tot);
         let et_obs_mm = if (k0, k1) == (self.b.k0, self.b.k1) { c.et_obs_mm } else { c.et_nwm[k0 + 1..=k1].iter().sum() };
-        Obs { d_tot: m(&tot).max(floor), d_bkt: m(&bkt).max(floor), tot, bkt, sfc, et_obs_mm }
+        let sel = sel.map(|idx| masked(&tot, &bkt, idx.clone(), floor));
+        Obs { d_tot: m(&tot).max(floor), d_bkt: m(&bkt).max(floor), tot, bkt, sfc, et_obs_mm, sel }
     }
 
     fn simulate(&self, i: usize, p: &Params, k0: usize, k1: usize, model: &mut Cfe) -> Sim {
@@ -120,18 +174,7 @@ impl Ctx<'_> {
 
     /// Flow term (metric + volume band) of sim vs obs with normalizer d.
     fn flow_term(&self, s: &[f64], o: &[f64], d: f64) -> f64 {
-        let n = o.len() as f64;
-        let v = match self.flow.metric {
-            Metric::Nmae => 1.0 - s.iter().zip(o).map(|(a, b)| (a - b).abs()).sum::<f64>() / n / d,
-            m => flowmetric::metric(m, s, o, None),
-        };
-        let v = if v.is_finite() { v } else { f64::NEG_INFINITY };
-        if self.flow.vol_weight > 0.0 {
-            let ratio = s.iter().sum::<f64>() / n / d.max(o.iter().sum::<f64>() / n);
-            kge_et(v, ratio, self.flow.vol_weight, self.flow.vol_tolerance)
-        } else {
-            v
-        }
+        flow_term(&self.flow, s, o, d)
     }
 
     fn with_et(&self, flow: f64, et_ratio: f64) -> f64 {
@@ -141,10 +184,18 @@ impl Ctx<'_> {
         }
     }
 
-    /// (f_i, B_i, ET ratio)
+    /// (f_i, B_i, ET ratio); with an hour mask the flow terms use the selected hours only, the ET
+    /// ratio stays on the whole window
     fn terms(&self, s: &Sim, o: &Obs) -> (f64, f64, f64) {
         let er = s.et_mm / o.et_obs_mm;
-        (self.with_et(self.flow_term(&s.tot, &o.tot, o.d_tot), er), self.with_et(self.flow_term(&s.bkt, &o.bkt, o.d_bkt), er), er)
+        let (f, b) = match &o.sel {
+            None => (self.flow_term(&s.tot, &o.tot, o.d_tot), self.flow_term(&s.bkt, &o.bkt, o.d_bkt)),
+            Some(m) => (
+                self.flow_term(&gather(&s.tot, &m.idx), &m.tot, m.d_tot),
+                self.flow_term(&gather(&s.bkt, &m.idx), &m.bkt, m.d_bkt),
+            ),
+        };
+        (self.with_et(f, er), self.with_et(b, er), er)
     }
 }
 
@@ -220,11 +271,75 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
         }
         base.push(p);
     }
+    // init_from (X3.17): every CFE column of the file is set; parameters outside [params.CFE] stay
+    // locked there, calibrated ones start there, clipped into this run's ranges
+    let mut n_init = 0;
+    if let Some(p) = s_("init_from") {
+        let t = fs::read_to_string(a.repo.join(p)).map_err(|e| format!("init_from {p}: {e}"))?;
+        let mut lines = t.lines();
+        let h: Vec<&str> = lines.next().ok_or("init_from: empty")?.split(',').collect();
+        let ci = h.iter().position(|c| *c == "cat_id").ok_or("init_from: no cat_id")?;
+        let cols: Vec<(usize, cfe_core::Param)> = h
+            .iter()
+            .enumerate()
+            .filter_map(|(j, c)| c.strip_prefix("CFE.").map(|k| (j, k)))
+            .map(|(j, k)| Ok((j, crate::space::param_for_key(k)?)))
+            .collect::<Result<_, String>>()?;
+        for l in lines.filter(|l| !l.is_empty()) {
+            let r: Vec<&str> = l.split(',').collect();
+            let Some(i) = b.index_of(r[ci]) else { continue };
+            for &(j, q) in &cols {
+                if let Some(x) = r.get(j).and_then(|s| s.parse::<f64>().ok()).filter(|x| x.is_finite()) {
+                    base[i].set_param(q, x);
+                }
+            }
+            for j in 0..space.dim() {
+                let v = base[i].get_param(space.params[j]);
+                base[i].set_param(space.params[j], space.from_unit(j, space.to_unit(j, v)));
+            }
+            n_init += 1;
+        }
+    }
     let in_groups: usize = groups.values().map(|m| m.len()).sum();
     if in_groups != nc {
         return Err(format!("groups.csv covers {in_groups} of the bundle's {nc} catchments"));
     }
     let opt = Options::default();
+    // hour mask (X3.17): selected calibration-window hours per catchment (None: all hours)
+    let mspec = crate::mask::MaskSpec::from_run(rc, &a.repo)?;
+    let mut sel: Vec<Option<Vec<usize>>> = vec![None; nc];
+    if let Some(ms) = &mspec {
+        if ms.mask.n_steps != n {
+            return Err(format!("mask has {} steps, the bundle {n}", ms.mask.n_steps));
+        }
+        if !ms.mask.start_time.is_empty() && ms.mask.start_time != b.start_time {
+            return Err(format!("mask starts {}, the bundle {}", ms.mask.start_time, b.start_time));
+        }
+        let mut csv = String::from("cat_id,selected_hours,all_hours_fallback\n");
+        let (mut n_fb, mut counts) = (0, Vec::with_capacity(nc));
+        for i in 0..nc {
+            let (s, cnt) = ms.hours(&b.catchments[i].id, b.k0, b.k1)?;
+            n_fb += s.is_none() as usize;
+            writeln!(csv, "{},{cnt},{}", b.catchments[i].id, s.is_none()).unwrap();
+            counts.push(cnt);
+            sel[i] = s;
+        }
+        fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
+        fs::write(a.out.join("mask_hours.csv"), csv).map_err(|e| e.to_string())?;
+        counts.sort();
+        println!(
+            "mask {:?} from {}: selected hours per catchment median {} (min {}) of {}; {n_fb} catchments under {} -> all hours",
+            ms.select,
+            ms.path.display(),
+            counts[nc / 2],
+            counts[0],
+            b.k1 - b.k0 + 1,
+            ms.min_hours
+        );
+    }
+    if s_("init_from").is_some() {
+        println!("init_from: {n_init} of {nc} catchments start from the file");
+    }
     let ctx = Ctx { b: &b, comp: &comp, flow, objective, opt };
     let held = match &a.heldout {
         Some((h0, h1)) => Some((b.step_of(h0)?, b.step_of(h1)?)),
@@ -244,7 +359,7 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
         .flat_map_iter(|(_, mem, lam)| {
             let (k0, k1) = (b.k0, b.k1);
             let m = mem.len();
-            let obs: Vec<Obs> = mem.iter().map(|&i| ctx.obs(i, k0, k1)).collect();
+            let obs: Vec<Obs> = mem.iter().map(|&i| ctx.obs(i, k0, k1, sel[i].as_ref())).collect();
             let mut sfc_obs = vec![0.0; k1 - k0 + 1];
             for o in &obs {
                 sum_into(&mut sfc_obs, &o.sfc, 1.0);
@@ -364,7 +479,7 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
                     p.set_param(space.params[j], best_by[i][j]);
                 }
                 let mut model = Cfe::new(&b.catchments[i].cfg, &p, opt);
-                (ctx.obs(i, k0, k1), ctx.simulate(i, &p, k0, k1, &mut model))
+                (ctx.obs(i, k0, k1, if label == "cal" { sel[i].as_ref() } else { None }), ctx.simulate(i, &p, k0, k1, &mut model))
             })
             .collect();
         let mut c = String::from("cat_id,group,lambda,nmae_total,kge_total,vol_total,nmae_bkt,nmae_sfc,et_ratio,f_term,b_term\n");
@@ -427,4 +542,62 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
     fs::write(a.out.join("best_params.csv"), s).map_err(|e| e.to_string())?;
     println!("cluster {}: {} catchments, {} clusters, {n_iter} its, seed {seed}: {:.1} s", a.out.display(), nc, glist.len(), t0.elapsed().as_secs_f64());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn series(n: usize, f: impl Fn(usize) -> f64) -> Vec<f64> {
+        (0..n).map(f).collect()
+    }
+
+    fn m4_flow() -> FlowMetric {
+        FlowMetric { metric: Metric::Nmae, vol_weight: 1.0, vol_tolerance: 0.1, ..Default::default() }
+    }
+
+    #[test]
+    fn all_ones_mask_equals_unmasked() {
+        // the masked path with every hour selected is the unmasked term, bit for bit
+        let o = series(500, |i| 1.0 + ((i as f64) * 0.07).sin().abs() * 3.0);
+        let s = series(500, |i| 0.7 * o[i] + 0.2 * ((i % 11) as f64) / 11.0);
+        let floor = 0.01 * mean(&o);
+        for flow in [m4_flow(), FlowMetric::default(), FlowMetric { metric: Metric::Nmae, ..Default::default() }] {
+            let full = flow_term(&flow, &s, &o, mean(&o).max(floor));
+            let m = masked(&o, &o, (0..o.len()).collect(), floor);
+            let got = flow_term(&flow, &gather(&s, &m.idx), &m.tot, m.d_tot);
+            assert_eq!(got.to_bits(), full.to_bits(), "{flow:?}");
+        }
+    }
+
+    #[test]
+    fn window_mask_equals_scoring_the_window_alone() {
+        // a mask selecting hours a..=b scores exactly like the window a..=b on its own
+        let o = series(800, |i| 0.5 + ((i as f64) * 0.013).cos().powi(2) * 4.0);
+        let s = series(800, |i| 1.3 * o[i] - 0.1 + 0.05 * ((i % 7) as f64));
+        let (a, b) = (120, 455);
+        let floor = 0.01 * mean(&o);
+        let m = masked(&o, &o, (a..=b).collect(), floor);
+        for flow in [m4_flow(), FlowMetric::default(), FlowMetric { metric: Metric::Nmae, ..Default::default() }] {
+            let alone = flow_term(&flow, &s[a..=b], &o[a..=b], mean(&o[a..=b]).max(0.01 * mean(&o[a..=b])));
+            let got = flow_term(&flow, &gather(&s, &m.idx), &m.tot, m.d_tot);
+            assert_eq!(got.to_bits(), alone.to_bits(), "{flow:?}");
+        }
+        // and differs from the whole window's term (the mask does something)
+        let full = flow_term(&m4_flow(), &s, &o, mean(&o));
+        assert_ne!(full, flow_term(&m4_flow(), &gather(&s, &m.idx), &m.tot, m.d_tot));
+    }
+
+    #[test]
+    fn scattered_mask_by_hand() {
+        // nMAE on hours {0, 2, 3}: obs 2, 4, 2 (mean 8/3), |err| 1, 0, 1 -> 1 - (2/3) / (8/3) = 0.75;
+        // volume ratio (3 + 4 + 3) / 8 = 1.25 -> e = 0.15 -> 1 - sqrt(0.25^2 + 0.15^2)
+        let o = [2.0, 100.0, 4.0, 2.0, 50.0];
+        let s = [3.0, 0.0, 4.0, 3.0, 0.0];
+        let m = masked(&o, &o, vec![0, 2, 3], 0.01 * mean(&o));
+        let f = FlowMetric { metric: Metric::Nmae, ..Default::default() };
+        assert!((flow_term(&f, &gather(&s, &m.idx), &m.tot, m.d_tot) - 0.75).abs() < 1e-15);
+        let want = 1.0 - (0.25f64.powi(2) + 0.15f64.powi(2)).sqrt();
+        assert!((flow_term(&m4_flow(), &gather(&s, &m.idx), &m.tot, m.d_tot) - want).abs() < 1e-12);
+    }
 }
