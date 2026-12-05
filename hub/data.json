@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 21:38",
+ "built": "2026-12-04 21:49",
  "branch": "main",
- "commit": "94f805e + uncommitted docs",
+ "commit": "c56fbbd + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -645,14 +645,15 @@
     {
      "id": "Q1.4",
      "thread": "Surface runoff piles onto larger channels",
-     "status": "running",
-     "next_step": "D1.6: (a) clusters, provisional; X1.7 confirms or reverts",
+     "status": "decide",
+     "next_step": "X1.7 done (F1.14): arm m (flagged members only) gives parity + physics; Will to confirm m as the form of D1.6",
      "links": "F1.4, F1.12, X1.3, X1.7, D1.6",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.6",
       "F1.12",
+      "F1.14",
       "F1.4",
       "X1.3",
       "X1.7"
@@ -914,6 +915,23 @@
       "Q1.3",
       "X1.8"
      ]
+    },
+    {
+     "id": "F1.14",
+     "finding": "Clustering only the flagged catchments (X1.7 arm m) keeps parity and fixes the physics. Against per-catchment calibration (c), median nMAE vs NWM: catchment 0.573 vs 0.568, cluster 0.397 vs 0.395, basin sum 0.337 vs 0.339. Basin volume 0.839 → 0.872; ET 1.169 → 1.120 (Greenbrier 1.365 → 1.185; flagged 1.18 → 0.90); params at bounds in starved catchments 25% → 13% (normal level). Cost: the flagged catchments' own fit (median nMAE 0.80 → 0.98; Greenbrier 0.90 → 4.7, normalized by near-zero targets; invisible at cluster and basin scale). Whole clusters (a+c) also cost the unflagged neighbours (Greenbrier 0.61 → 0.74); clusters everywhere (a) cost 23% catchment nMAE; the 50/50 mix (w) keeps parity but leaves ET and bounds as in c.",
+     "label": "E",
+     "tags": "T1 · M4 · run-3 basins × 3 seeds, held-out WY2020-21",
+     "evidence": "`results/x17/summary.md` (branch `x17-clusters`); `runs/x17/`",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [
+      "X1.7"
+     ],
+     "backrefs": [
+      "Q1.4",
+      "X1.7"
+     ]
     }
    ],
    "experiments": [
@@ -1008,18 +1026,19 @@
     },
     {
      "id": "X1.7",
-     "experiment": "Grouped calibration of the surface part, 7 run-3 basins × 3 seeds, M4 (nMAE + ET band), held-out years, laptop. Arms: c (per catchment, baseline), a (clusters everywhere), a+c (clusters only around flagged catchments: surface depth < 0.1× or > 5× basin median), w (flagged: 50/50 catchment and cluster terms). Measures parity (nMAE/KGE vs NWM per catchment, per cluster, outlet) and physics (ET ratio, share of params at bounds in starved catchments). Prediction: a loses catchment parity in Greenbrier/VT, gains ET and bounds; a+c keeps most parity",
-     "status": "planned",
+     "experiment": "Grouped calibration of the surface part, 7 run-3 basins × 3 seeds, M4 (nMAE + ET band), held-out years, laptop (`cfe-calib cluster`, branch `x17-clusters`). Arms: c (per catchment, baseline), a (clusters everywhere), a+c (clusters only around flagged catchments: surface depth < 0.1× or > 5× basin median), w (flagged: 50/50 catchment and cluster terms), m (added: only the flagged members get bucket + cluster-surface terms; neighbours stay per catchment). Measures parity (nMAE/KGE vs NWM per catchment, per cluster, outlet) and physics (ET ratio, share of params at bounds in starved catchments). Prediction: a loses catchment parity in Greenbrier/VT, gains ET and bounds; a+c keeps most parity",
+     "status": "done",
      "date": "2026-12-04",
-     "result": "settles D1.6",
+     "result": "F1.14",
      "layer": 1,
      "kind": "experiments",
      "refs": [
-      "D1.6"
+      "F1.14"
      ],
      "backrefs": [
       "D1.6",
       "D1.7",
+      "F1.14",
       "Q1.4",
       "Q1.5"
      ]
@@ -1136,8 +1155,7 @@
      ],
      "backrefs": [
       "Q0.8",
-      "Q1.4",
-      "X1.7"
+      "Q1.4"
      ]
     },
     {
