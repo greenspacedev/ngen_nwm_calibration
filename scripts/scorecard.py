@@ -16,7 +16,8 @@ Two steps, so the slow one runs where the bundles are (the Mac or the VM) and th
 
   report  Read the scored arms and write summary.md, scorecard.json and per_catchment.csv: per arm the
           denominators, held-out nMAE (mean |sim - NWM| / mean NWM; headline, D0.7) and KGE vs the NWM target
-          (median of QA-passing catchments, giant divides reported apart, and by class), nRMSE, KGE r / alpha / beta, NSE, top-10% NSE, log NSE, volume error high / low, ET ratio, share of
+          (median of QA-passing catchments, giant divides reported apart, and by class), nRMSE, nMAE and nRMSE over
+          median NWM (diagnostic, Q0.9), KGE r / alpha / beta, NSE, top-10% NSE, log NSE, volume error high / low, ET ratio, share of
           parameters within 1% of a range bound; per arm vs --ref, the paired basin-median difference
           in nMAE and in KGE with a basin-block bootstrap 90% CI.
 
@@ -44,7 +45,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 SETS = ROOT / "ngencal" / "benchmarks" / "sets.toml"
 MEAN_FLOW_KGE = 1 - np.sqrt(2)  # KGE of a constant equal to the target's mean (benchmark, D0.2)
-METRICS = ["kge", "nmae", "nrmse", "kge_r", "kge_alpha", "kge_beta", "nse", "nse_high", "log_nse", "bias_high", "bias_low",
+METRICS = ["kge", "nmae", "nrmse", "nmae_med", "nrmse_med", "kge_r", "kge_alpha", "kge_beta", "nse", "nse_high", "log_nse", "bias_high", "bias_low",
            "et_ratio_cfe", "kge_daily"]
 
 
@@ -79,7 +80,7 @@ def score(a):
         if not (run / "bundle" / "meta.json").exists():
             print(f"{name} {gage}: no bundle in {run}; skipped", file=sys.stderr)
             continue
-        if (d / "score_valid.csv").exists() and not a.force:
+        if (d / "info.json").exists() and not a.force:  # written last: without it the folder is unfinished
             continue
         d.mkdir(parents=True, exist_ok=True)
         cfg_text = (run / "stage2.toml").read_text()
@@ -220,6 +221,9 @@ def report(a):
                    "nmae_calib": s.nmae_calib.median() if "nmae_calib" in s else None,
                    "nmae_valid_basin_median": s.groupby("gage").nmae.median().median() if "nmae" in s else None,
                    **{m: s[m].median() for m in METRICS if m in s and m != "kge"},
+                   # catchments whose median target is under 1% of its mean: nmae_med / nrmse_med are NaN there
+                   # (kernel MEDIAN_FLOOR_FRAC) and left out of their medians
+                   "med_undefined": int(s.nmae_med.isna().sum()) if "nmae_med" in s else None,
                    "pegged": float(np.median(peg)) if peg else None,
                    "by_group": s.groupby("group").kge.median().round(3).to_dict(),
                    "by_group_nmae": s.groupby("group").nmae.median().round(3).to_dict() if "nmae" in s else {},
@@ -274,13 +278,13 @@ def markdown(card, arms, ref, ok, root) -> str:
     if tags:
         L += ["Run tags: " + "; ".join(f"{x} {t}" for x, t in tags.items()), ""]
     L += ["## Main", "",
-          "| arm | catchments | **nMAE held-out** | nMAE calib | basin-median nMAE | KGE held-out | KGE calib | basin-median KGE | nRMSE | r | α | β | NSE | top-10% NSE | log NSE | vol err high | vol err low | ET ratio | pegged |",
-          "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+          "| arm | catchments | **nMAE held-out** | nMAE calib | basin-median nMAE | KGE held-out | KGE calib | basin-median KGE | nRMSE | nMAE/med | nRMSE/med | r | α | β | NSE | top-10% NSE | log NSE | vol err high | vol err low | ET ratio | pegged |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for x in arms:
         c = card[x]
         L.append(f"| {x} | {c['catchments']} | **{f(c.get('nmae'))}** | {f(c.get('nmae_calib'))} | "
                  f"{f(c.get('nmae_valid_basin_median'))} | {f(c['kge_valid'])} | {f(c['kge_calib'])} | "
-                 f"{f(c['kge_valid_basin_median'])} | {f(c.get('nrmse'))} | {f(c.get('kge_r'))} | {f(c.get('kge_alpha'))} | {f(c.get('kge_beta'))} | {f(c.get('nse'))} | "
+                 f"{f(c['kge_valid_basin_median'])} | {f(c.get('nrmse'))} | {f(c.get('nmae_med'))} | {f(c.get('nrmse_med'))} | {f(c.get('kge_r'))} | {f(c.get('kge_alpha'))} | {f(c.get('kge_beta'))} | {f(c.get('nse'))} | "
                  f"{f(c.get('nse_high'))} | {f(c.get('log_nse'))} | {f(c.get('bias_high'), 2, True)} | "
                  f"{f(c.get('bias_low'), 2, True)} | {f(c.get('et_ratio_cfe'))} | "
                  f"{'–' if c['pegged'] is None else f'{c['pegged']:.0%}'} |")
@@ -314,7 +318,10 @@ def markdown(card, arms, ref, ok, root) -> str:
           "target is in its top 10%, against that subset's mean; log NSE uses ln(Q + 1% of mean target); vol err "
           "high / low is the volume error in the target's top 10% / bottom 30%; pegged is the median share of "
           "calibrated values within 1% of a range bound. nRMSE (RMSE / mean NWM) is kept as a flashiness / "
-          "peak-error flag: it tracks how flashy a basin is more than how close the fit is (F0.9).", ""]
+          "peak-error flag: it tracks how flashy a basin is more than how close the fit is (F0.9). nMAE/med and "
+          "nRMSE/med divide by the median NWM flow instead of the mean (diagnostic, Q0.9); they are undefined (NaN, "
+          "left out of the median) where the median target is under 1% of its mean: "
+          f"{', '.join(f'{x} {card[x].get('med_undefined')}' for x in arms)} catchments.", ""]
     return "\n".join(L)
 
 

@@ -14,7 +14,7 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q2.1 | Ceiling per class (skill-loss breakdown) | built | card defined (Detail, below); X2.8 queued on benchmac after X0.4 | X2.8 |
+| Q2.1 | Ceiling per class (skill-loss breakdown) | done | X2.8 card in (F2.12): structure dominates (68% of the held-out nMAE gap), transfer 25% (≈31% arid), search 7%. Next: aim G3 at structure (Q2.10 spikes, F2.10 recessions) and at transfer in arid basins, not at the optimizer | X2.8, F2.12 |
 | Q2.2 | Rain-fed low-yield: CFE runoff too linear | open | ceiling test; small SAC-SMA pilot if the structure gap dominates | F2.5, F2.6, F2.8, X2.5, D2.2 |
 | Q2.3 | Snowmelt-arid: no bucket memory | open | ceiling test; all 13 params already rescue some (Jemez, Big Ck) | F2.4, F3.12, X2.4, X2.6 |
 | Q2.4 | Low flows (log NSE 0.19 in rain basins) | open | measure the low-flow structure gap in the ceiling run | F0.3, F3.7 |
@@ -41,6 +41,7 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | F2.9 | Susie Ck (arid) fails the standard approach: held-out catchment KGE −0.36. Neither a 10-yr record (−1.49) nor any objective tried gives positive held-out KGE. | E | T1 · Susie | `results/basins/10321590.json`, `results/arid_objectives/`, `results/long_record/` | current |
 | F2.10 | Calibrated CFE (M2) drains too fast after peaks in humid basins: daily recession rate (days 2–8) CFE/NWM median 1.48, faster in 20 of 30 humid basins and slower in 1; peak timing matches (t50 diff 0 d). Points at the lateral/groundwater drainage (Kn, Klf, Cgw, expon): mostly the objective: the nMAE objective brings it to 0.93 (M3) / 0.89 (M4) on B-dev (F3.21). Hourly recessions are not usable: NWM unrouted inflow halves within 1 h (surface pulse). | E | T1 · M2 · sweep-44, basin sums | `brief_build/recession/summary.md` (outside the repo) | current |
 | F2.11 | The M2 humid hourly figure shows CFE spikes in summer storms where the NWM target has little or no response (Potts Ck Jul–Aug 2021, Little Tennessee Jul–Aug 2020), while winter peaks match in timing and fall short in size. Spikes are not only an arid problem. | E | T1 · M2 · 5 humid basins | `~/Desktop/hourly_nwm_vs_nextgen/hourly_humid.png` | current |
+| F2.12 | Ceiling split (X2.8), held-out WY2020–21 nMAE vs T2, median over 858 QA-passing B-dev catchments (24 basins): M4 0.543 = structure 0.458 (oracle C1o on its own years; 68% of the summed gaps) + transfer 0.077 (C1 ceiling − oracle; 25%) + search 0.019 (M4 − ceiling; 7%). By class, structure: rain 0.49, arid rain-fed 0.63, arid snowmelt 0.81, snow 0.28, mixed 0.28; transfer share is largest in arid (31%) and smallest in rain (15%). Log NSE M4 / ceiling / oracle 0.17 / 0.29 / 0.52. M4 beats the ceiling held-out by > 0.02 in 21% of catchments (ceiling overfits WY2018–19). Caveats: C1o refits Noah snow (stage 1) on WY2020–21 too, so snow-basin structure and transfer include the snow refit; the oracle's objective has volume/ET bands, so negative transfer gaps are possible (not yet counted) | E | T2 · M4/C1/C1o · B-dev | `results/x28_ceiling/card.md`, `card.csv`, `per_catchment.csv` (benchmac `~/cal/x28/`, commit 41f35ea) | current |
 
 ## Experiments
 
@@ -53,7 +54,7 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | X2.5 | E1: per-water-year volume term in the kernel | done | 2026-11-30 | F2.5 |
 | X2.6 | E2: Xinanjiang on the Mac (arid dev basins) | done | 2026-11-30 | no fix (improvement research route 11) |
 | X2.7 | Susie Ck arid test basin | done | 2026-11-25 | F2.9 |
-| X2.8 | Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (~10 h on benchmac) | queued | | gate G2 |
+| X2.8 | Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (2.4 h on benchmac, not the ~10 h estimated). Card fixes from the student review (review-x28) shipped before the run | done | 2026-12-05 | F2.12; gate G2 |
 
 ## Decisions
 
