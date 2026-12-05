@@ -265,12 +265,16 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
             }
             let lam_mean = lam.iter().sum::<f64>() / m as f64;
             let grouped = lam_mean > 0.0;
+            // a term that isn't finite comes from a zero target (normalizer 0): nothing to fit, so it counts
+            // as a constant 0; otherwise one such member pins the cluster's J at -inf (or NaN via 0 * -inf)
+            // and the search never accepts a candidate for any member
+            let fin = |x: f64| if x.is_finite() { x } else { 0.0 };
             let jf = |tb: &[(f64, f64)], s_term: f64| -> f64 {
                 if !grouped {
-                    return tb.iter().map(|t| t.0).sum::<f64>() / m as f64;
+                    return tb.iter().map(|t| fin(t.0)).sum::<f64>() / m as f64;
                 }
-                let mi = tb.iter().zip(lam.iter()).map(|(t, l)| (1.0 - l) * t.0 + 0.5 * l * t.1).sum::<f64>() / m as f64;
-                mi + 0.5 * lam_mean * s_term
+                let mi = tb.iter().zip(lam.iter()).map(|(t, l)| (1.0 - l) * fin(t.0) + 0.5 * l * fin(t.1)).sum::<f64>() / m as f64;
+                mi + 0.5 * lam_mean * fin(s_term)
             };
             let s_term = |sum: &[f64]| if !grouped { 0.0 } else { ctx.flow_term(sum, &sfc_obs, d_s) };
             let mut j_best = jf(&tb, s_term(&sfc_sum));

@@ -148,7 +148,8 @@ def calibrate(run: Run):
         lam = obj[seeds[0]].lambda_mean
         grouped = lam[lam > 0].index
         n_grouped = len(grouped)
-        pick = o.loc[grouped].idxmax(axis=1)
+        # a cluster with no finite objective in any seed keeps the per-catchment pick
+        pick = o.loc[grouped].dropna(how="all").idxmax(axis=1)
         st = stack.set_index("cat_id")
         for grp, s in pick.items():
             mem = g.index[g.group == grp].intersection(best.index)
