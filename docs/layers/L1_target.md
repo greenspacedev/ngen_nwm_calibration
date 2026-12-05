@@ -24,8 +24,8 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | Q1.5 | Lake reaches missing local inflow | done | `ngencal --lakes` (part of `--t2`), basin and VPU mode (per block, with `--orphans`); Fulldom only if lake catchments still fail | F1.7, F1.15, X1.10, D1.7 | F1.7, X1.6, D1.7 |
 | Q1.6 | Per-catchment trust flag | done | combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column | F1.3, F1.4, F4.1, D1.8 |
 | Q1.7 | Catchments with only some reaches missing (VPU 09) | done | D1.9: QA-flagged "unreliable" (`check_targets` column `partial`) | F1.16, X5.3 |
-| Q1.9 | Lakes that lose water (outflow < inflow): D1.7 adds nothing, so flowpaths below them run high vs NWM (VPU 09: 85 of 320 lakes, 60 of 985 below-lake flowpaths > 1.1) | open | left as is for now; decide once a basin with such a lake can be calibrated and checked | F1.15 |
 | Q1.8 | Slivers and gauge-tag mismatches | done | `check_targets` flags slivers and runoff > P; gauge tags still checked by hand (Chehalis) | F1.9 |
+| Q1.9 | Lakes that lose water (outflow < inflow): D1.7 adds nothing, so flowpaths below them run high vs NWM (VPU 09: 85 of 320 lakes, 60 of 985 below-lake flowpaths > 1.1) | open | left as is for now; decide once a basin with such a lake can be calibrated and checked | F1.15 |
 
 ## Findings
 

@@ -1,7 +1,7 @@
 {
  "built": "2026-12-04 22:47",
  "branch": "main",
- "commit": "97f5e03 + uncommitted docs",
+ "commit": "deed684 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -711,6 +711,19 @@
      ]
     },
     {
+     "id": "Q1.8",
+     "thread": "Slivers and gauge-tag mismatches",
+     "status": "done",
+     "next_step": "`check_targets` flags slivers and runoff > P; gauge tags still checked by hand (Chehalis)",
+     "links": "F1.9",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "F1.9"
+     ],
+     "backrefs": []
+    },
+    {
      "id": "Q1.9",
      "thread": "Lakes that lose water (outflow < inflow): D1.7 adds nothing, so flowpaths below them run high vs NWM (VPU 09: 85 of 320 lakes, 60 of 985 below-lake flowpaths > 1.1)",
      "status": "open",
@@ -721,19 +734,6 @@
      "refs": [
       "D1.7",
       "F1.15"
-     ],
-     "backrefs": []
-    },
-    {
-     "id": "Q1.8",
-     "thread": "Slivers and gauge-tag mismatches",
-     "status": "done",
-     "next_step": "`check_targets` flags slivers and runoff > P; gauge tags still checked by hand (Chehalis)",
-     "links": "F1.9",
-     "layer": 1,
-     "kind": "threads",
-     "refs": [
-      "F1.9"
      ],
      "backrefs": []
     }
