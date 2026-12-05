@@ -20,7 +20,7 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | Q1.1 | k² map-area correction of flow targets | done | D1.3: keep NWM as is (A), confirm Mon 12-07; k² tracked as an unreported shadow arm (X1.9) | F1.8, X1.5, D1.3 |
 | Q1.2 | Orphan NWM reaches (in no NextGen flowpath) | done | absorb into the containing divide only (D1.4); `--orphans` does this; becomes the default when T2 is frozen | F1.5, F1.6, F1.13, D1.4 |
 | Q1.3 | Giant cross-border divides | done | own class `giant` (> 1,000 km²): calibrated to the absorbed target, reported apart, not a donor (D1.5) | F1.5, F1.13, D1.5 |
-| Q1.4 | Surface runoff piles onto larger channels | decide | X1.7 done (F1.14): arm m (flagged members only) gives parity + physics; Will to confirm m as the form of D1.6 | F1.4, F1.12, X1.3, X1.7, D1.6 |
+| Q1.4 | Surface runoff piles onto larger channels | done | D1.6 = arm m (F1.14); wire `cluster` mode into ngencal for T2 | F1.4, F1.12, X1.3, X1.7, D1.6 |
 | Q1.5 | Lake reaches missing local inflow | open | D1.7: flag lake catchments from RouteLink and give each lake's surplus (LAKEOUT outflow − inflow) to its catchments in T2; Fulldom only if X1.7 or lake catchments still fail | F1.7, X1.6, D1.7 |
 | Q1.6 | Per-catchment trust flag | done | combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column | F1.3, F1.4, F4.1, D1.8 |
 | Q1.7 | Catchments with only some reaches missing (VPU 09) | open | count them; their targets are partial (low) | X5.3 |
@@ -68,7 +68,7 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | D1.3 | Keep NWM flow as is (A), not k²: the goal is parity with NWM. Provisional; Will confirms Mon 2026-12-07. k² kept as a shadow arm (X1.9) | made | Will | 2026-12-04 |
 | D1.4 | Absorb orphan reaches into the containing divide. Inside-divide homes only; orphans outside every divide (Great Lakes drainage) are not added to any target (F1.13) | made | Will | 2026-12-02 |
 | D1.5 | Giant cross-border divides (> 1,000 km², 108 in CONUS) are their own class `giant`: calibrated to the orphan-absorbed target, left out of headline scorecard medians (reported apart), never a regionalization donor | made | Will | 2026-12-02 |
-| D1.6 | Surface part: (a) clusters (bucket per catchment, surface over small upstream clusters). Provisional until X1.7; (b) area redistribution and (c) NWM + fallback set aside | made | Will | 2026-12-04 |
+| D1.6 | Surface part, form m (X1.7, F1.14): flagged catchments (surface depth < 0.1× or > 5× basin median) are calibrated to their bucket flow plus their cluster's summed surface flow; every other catchment per catchment as before. Settled; revisit only on convincing new evidence | made | Will | 2026-12-04 |
 | D1.7 | No Fulldom_hires download now. Lake catchments flagged from RouteLink; each lake's surplus (outflow − inflow) goes to its catchments in T2. Download only if X1.7 or the lake catchments still fail | made | Will | 2026-12-04 |
 | D1.8 | Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band marks "target-unreliable". Defined for parity: unreliable catchments are still calibrated to NWM as is, reported apart, never a donor (like `giant`) | made | Will | 2026-12-04 |
 

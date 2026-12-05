@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 21:49",
+ "built": "2026-12-04 21:54",
  "branch": "main",
- "commit": "c56fbbd + uncommitted docs",
+ "commit": "f3b45c4 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -645,8 +645,8 @@
     {
      "id": "Q1.4",
      "thread": "Surface runoff piles onto larger channels",
-     "status": "decide",
-     "next_step": "X1.7 done (F1.14): arm m (flagged members only) gives parity + physics; Will to confirm m as the form of D1.6",
+     "status": "done",
+     "next_step": "D1.6 = arm m (F1.14); wire `cluster` mode into ngencal for T2",
      "links": "F1.4, F1.12, X1.3, X1.7, D1.6",
      "layer": 1,
      "kind": "threads",
@@ -929,6 +929,7 @@
       "X1.7"
      ],
      "backrefs": [
+      "D1.6",
       "Q1.4",
       "X1.7"
      ]
@@ -1144,13 +1145,14 @@
     },
     {
      "id": "D1.6",
-     "decision": "Surface part: (a) clusters (bucket per catchment, surface over small upstream clusters). Provisional until X1.7; (b) area redistribution and (c) NWM + fallback set aside",
+     "decision": "Surface part, form m (X1.7, F1.14): flagged catchments (surface depth < 0.1× or > 5× basin median) are calibrated to their bucket flow plus their cluster's summed surface flow; every other catchment per catchment as before. Settled; revisit only on convincing new evidence",
      "status": "made",
      "who": "Will",
      "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
      "refs": [
+      "F1.14",
       "X1.7"
      ],
      "backrefs": [
