@@ -1,7 +1,7 @@
 {
- "built": "2026-12-05 10:04",
+ "built": "2026-12-05 11:52",
  "branch": "main",
- "commit": "2798082 + uncommitted docs",
+ "commit": "a7784db + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -401,7 +401,10 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
-      "X0.4"
+      "D1.3",
+      "Q3.10",
+      "X0.4",
+      "X1.9"
      ]
     }
    ],
@@ -487,6 +490,7 @@
       "Q0.10"
      ],
      "backrefs": [
+      "D3.6",
       "Q0.10"
      ]
     },
@@ -1191,13 +1195,14 @@
     {
      "id": "X1.9",
      "experiment": "k² shadow arm: T1 + k² run next to T1 in each re-baseline; tracked, not reported, to judge whether k² gives a more trustworthy target. First run: arm t2k2m4 in X0.4 (benchmac, 2026-12-04 night)",
-     "status": "running",
-     "date": "",
-     "result": "D1.3",
+     "status": "done",
+     "date": "closed 2026-12-05: T2+k2·M4 matches T2·M4 (nMAE 0.54 / 0.54, KGE 0.48 / 0.49, F0.13); no reason to switch; D1.3 confirmed",
+     "result": "D1.3, F0.13",
      "layer": 1,
      "kind": "experiments",
      "refs": [
       "D1.3",
+      "F0.13",
       "X0.4"
      ],
      "backrefs": [
@@ -1288,13 +1293,14 @@
     },
     {
      "id": "D1.3",
-     "decision": "Keep NWM flow as is (A), not k²: the goal is parity with NWM. Provisional; Will confirms Mon 2026-12-07. k² kept as a shadow arm (X1.9)",
+     "decision": "Keep NWM flow as is (A), not k²: the goal is parity with NWM. Confirmed 2026-12-05 after the k² shadow arm changed nothing (X1.9, F0.13)",
      "status": "made",
      "who": "Will",
-     "date": "2026-12-04",
+     "date": "2026-12-04, confirmed 2026-12-05",
      "layer": 1,
      "kind": "decisions",
      "refs": [
+      "F0.13",
       "X1.9"
      ],
      "backrefs": [
@@ -2122,15 +2128,16 @@
     {
      "id": "Q3.10",
      "thread": "Objective flow term: nMAE instead of KGE (M3), plus a ±10% volume band (M4)",
-     "status": "decide",
-     "next_step": "kernel-only B-dev favors M4 (F3.20, F3.21); X0.4's T2·M4 vs T2·M2 arms (benchmac, 12-04 night) are the full-model comparison on B-dev and B-confirm, so the VM rerun (X3.16) is no longer needed; adopt or not from that",
-     "links": "X3.16, X0.4, F3.20, D0.7",
+     "status": "done",
+     "next_step": "decided D3.6 (2026-12-05): adopt M4 for now, from X0.4 (F0.13: held-out nMAE 0.72 → 0.54, log NSE −1.29 → +0.23, KGE −0.01)",
+     "links": "X3.16, X0.4, F3.20, F0.13, D0.7, D3.6",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "D0.7",
+      "D3.6",
+      "F0.13",
       "F3.20",
-      "F3.21",
       "X0.4",
       "X3.16"
      ],
@@ -2524,7 +2531,6 @@
       "F2.10",
       "Q2.10",
       "Q2.11",
-      "Q3.10",
       "Q3.12"
      ]
     },
@@ -2840,12 +2846,16 @@
      "id": "X3.18",
      "experiment": "Optimizer bake-off under M4: DDS vs NSGA-II vs simulated annealing vs DDS with restarts, 1,503 evaluations, B-dev. Decision rule: replace DDS only if better than +0.01 held-out nMAE basin diff with a CI above 0",
      "status": "planned",
-     "date": "",
-     "result": "kernel only, laptop or VM",
+     "date": "kept after G2 (Will, 2026-12-05): search is only 7% of the gap, but the meeting's alternatives to DDS still get tested; runs after the structure work",
+     "result": "kernel only, laptop or VM; D3.7",
      "layer": 3,
      "kind": "experiments",
-     "refs": [],
+     "refs": [
+      "D3.7",
+      "G2"
+     ],
      "backrefs": [
+      "D3.7",
       "Q3.11"
      ]
     },
@@ -2938,6 +2948,38 @@
       "Q3.10"
      ],
      "backrefs": []
+    },
+    {
+     "id": "D3.6",
+     "decision": "Objective: adopt M4 (nMAE flow term + ±10% volume band, ET band) as the working method; revisit if the base-flow scorecard (X0.7) or B-confirm disagrees",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-05",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [
+      "X0.7"
+     ],
+     "backrefs": [
+      "Q3.10"
+     ]
+    },
+    {
+     "id": "D3.7",
+     "decision": "G2 signed off: G3 aims at model structure and arid transfer first; the optimizer bake-off (X3.18) stays on the list at lower priority",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-05",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [
+      "G2",
+      "G3",
+      "X3.18"
+     ],
+     "backrefs": [
+      "X3.18"
+     ]
     }
    ]
   },
@@ -3625,22 +3667,22 @@
     "id": "G1",
     "gate": "Freeze T2 + re-baseline",
     "status": "running",
-    "what_it_takes": "T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 done 12-05 on B-dev + B-confirm (F0.13: T2·M4 held-out nMAE 0.54, KGE 0.49). Left: VPU 06 / 09 and the CONUS trust flag, which need the VM",
+    "what_it_takes": "T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, confirmed 12-05); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 done 12-05 on B-dev + B-confirm (F0.13: T2·M4 held-out nMAE 0.54, KGE 0.49). Left: VPU 06 / 09 and the CONUS trust flag, which need the VM",
     "blocked_by": "VM for the VPUs and CONUS means"
    },
    {
     "id": "G2",
     "gate": "Skill-loss breakdown",
-    "status": "decide",
-    "what_it_takes": "X2.8 done 12-05 (F2.12): structure 68% of the held-out nMAE gap, transfer 25% (arid ≈31%), search 7%. Will to sign off, then G3 aims at structure and arid transfer rather than the optimizer",
-    "blocked_by": "G1 (X0.4's t2m4 arm)"
+    "status": "done (2026-12-05)",
+    "what_it_takes": "X2.8 (F2.12): structure 68% of the held-out nMAE gap, transfer 25% (arid ≈31%), search 7%. Signed off (D3.7): G3 aims at structure and arid transfer; optimizer bake-off X3.18 kept at lower priority",
+    "blocked_by": ""
    },
    {
     "id": "G3",
     "gate": "Method",
     "status": "open",
-    "what_it_takes": "optimizer, structure variants, ranges, aimed by G2; freeze M3; confirm on B-confirm",
-    "blocked_by": "G2, X3.14, X3.15"
+    "what_it_takes": "structure (X3.17 ping-pong, X0.7 base-flow scorecard) and arid transfer first, then optimizers (X3.18); M4 adopted as working method (D3.6); confirm on B-confirm",
+    "blocked_by": "X3.14, X3.15"
    },
    {
     "id": "G4",
@@ -3666,19 +3708,19 @@
   ],
   "week": [
    {
-    "day": "Sat (Claude)",
-    "work": "X0.4 results: scorecard T2·M4 vs T2·M2 vs T1·M2; decide M4 (Q3.10); X1.9 shadow read",
-    "ids": "X0.4, Q3.10, X1.9"
+    "day": "Sat (done)",
+    "work": "X0.4 scored; M4 adopted (D3.6); k² shadow closed, D1.3 confirmed (X1.9); G2 signed off (D3.7)",
+    "ids": "X0.4, Q3.10, X1.9, G2"
    },
    {
-    "day": "Sat–Sun (benchmac)",
-    "work": "X2.8 ceiling (`scripts/mac/x28_ceiling.sh`, ~10 h), then the ceiling card",
+    "day": "Sat (done)",
+    "work": "X2.8 ceiling card (2.4 h)",
     "ids": "G2, Q2.1"
    },
    {
     "day": "Mon (Will)",
-    "work": "Confirm D1.3 (plain NWM flow). Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance",
-    "ids": "D1.3, D0.5, D0.6, D2.2, D4.3"
+    "work": "Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance",
+    "ids": "D0.5, D0.6, D2.2, D4.3"
    },
    {
     "day": "Mon (Will)",
@@ -3691,8 +3733,8 @@
     "ids": "X0.4, Q1.6, Q2.10"
    },
    {
-    "day": "after G2",
-    "work": "Base-flow scorecard, then ping-pong calibration on B-dev humid basins; optimizer bake-off under M4, aimed by the card",
+    "day": "now (G3)",
+    "work": "Base-flow scorecard (filter fallback until Gus's flags), then ping-pong calibration on B-dev humid basins; arid transfer; optimizer bake-off under M4 after those",
     "ids": "X0.7, X3.17, X3.18"
    },
    {

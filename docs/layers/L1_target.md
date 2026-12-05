@@ -62,7 +62,7 @@ write-up of the 2026-12-02 QC: [`target_qc_findings.md`](../target_qc_findings.m
 | X1.5 | k² paired calibrations, 45 basins (`k2test-{nwm,k2}-<gage>`) | done | 2026-12-02 | F1.8 |
 | X1.6 | Fulldom_hires test of the 250 m-grid and lake hypotheses | planned | | needs D1.7 |
 | X1.7 | Grouped calibration of the surface part, 7 run-3 basins × 3 seeds, M4 (nMAE + ET band), held-out years, laptop (`cfe-calib cluster`, PR #17). Arms: c (per catchment, baseline), a (clusters everywhere), a+c (clusters only around flagged catchments: surface depth < 0.1× or > 5× basin median), w (flagged: 50/50 catchment and cluster terms), m (added: only the flagged members get bucket + cluster-surface terms; neighbours stay per catchment). Measures parity (nMAE/KGE vs NWM per catchment, per cluster, outlet) and physics (ET ratio, share of params at bounds in starved catchments). Prediction: a loses catchment parity in Greenbrier/VT, gains ET and bounds; a+c keeps most parity | done | 2026-12-04 | F1.14 |
-| X1.9 | k² shadow arm: T1 + k² run next to T1 in each re-baseline; tracked, not reported, to judge whether k² gives a more trustworthy target. First run: arm t2k2m4 in X0.4 (benchmac, 2026-12-04 night) | running | | D1.3 |
+| X1.9 | k² shadow arm: T1 + k² run next to T1 in each re-baseline; tracked, not reported, to judge whether k² gives a more trustworthy target. First run: arm t2k2m4 in X0.4 (benchmac, 2026-12-04 night) | done | closed 2026-12-05: T2+k2·M4 matches T2·M4 (nMAE 0.54 / 0.54, KGE 0.48 / 0.49, F0.13); no reason to switch; D1.3 confirmed | D1.3, F0.13 |
 | X1.10 | Lake inflow rule (D1.7), VPU 09 accumulation check before/after, plus an hourly end-to-end test on three lakes | done | 2026-12-04 | F1.15 |
 | X1.11 | Form-m flag cutoff sensitivity: arm m at 0.05×/10× and 0.2×/3× on the X1.7 basins | done | 2026-12-04 | F1.17 |
 | X1.12 | CONUS count of partial-target catchments (hydrofabric v2.2 crosswalk vs the retrospective's reach list) | done | 2026-12-04 | F1.16 |
@@ -74,7 +74,7 @@ write-up of the 2026-12-02 QC: [`target_qc_findings.md`](../target_qc_findings.m
 |---|---|---|---|---|
 | D1.1 | Target uses `qSfcLatRunoff + qBucket`, never `q_lateral` | made | Will | 2026-11-23 |
 | D1.2 | Target per NextGen catchment = sum over the NWM catchments inside it (option C) | made | advisor | 2026-11-23 |
-| D1.3 | Keep NWM flow as is (A), not k²: the goal is parity with NWM. Provisional; Will confirms Mon 2026-12-07. k² kept as a shadow arm (X1.9) | made | Will | 2026-12-04 |
+| D1.3 | Keep NWM flow as is (A), not k²: the goal is parity with NWM. Confirmed 2026-12-05 after the k² shadow arm changed nothing (X1.9, F0.13) | made | Will | 2026-12-04, confirmed 2026-12-05 |
 | D1.4 | Absorb orphan reaches into the containing divide. Inside-divide homes only; orphans outside every divide (Great Lakes drainage) are not added to any target (F1.13) | made | Will | 2026-12-02 |
 | D1.5 | Giant cross-border divides (> 1,000 km², 108 in CONUS) are their own class `giant`: calibrated to the orphan-absorbed target, left out of headline scorecard medians (reported apart), never a regionalization donor | made | Will | 2026-12-02 |
 | D1.6 | Surface part, form m (X1.7, F1.14): flagged catchments (surface depth < 0.1× or > 5× basin median) are calibrated to their bucket flow plus their cluster's summed surface flow; every other catchment per catchment as before. Settled; revisit only on convincing new evidence | made | Will | 2026-12-04 |

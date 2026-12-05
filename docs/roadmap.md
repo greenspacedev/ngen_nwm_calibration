@@ -7,9 +7,9 @@ Gates from [`methodology.md`](methodology.md) §8. Update the status column and 
 | ID | Gate | Status | What it takes | Blocked by |
 |---|---|---|---|---|
 | G0 | Consolidate | done (2026-12-02) | layer docs and hub; PRs #6–#9, #11–#14 merged; stale branches removed (local and GitHub); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone | |
-| G1 | Freeze T2 + re-baseline | running | T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 done 12-05 on B-dev + B-confirm (F0.13: T2·M4 held-out nMAE 0.54, KGE 0.49). Left: VPU 06 / 09 and the CONUS trust flag, which need the VM | VM for the VPUs and CONUS means |
-| G2 | Skill-loss breakdown | decide | X2.8 done 12-05 (F2.12): structure 68% of the held-out nMAE gap, transfer 25% (arid ≈31%), search 7%. Will to sign off, then G3 aims at structure and arid transfer rather than the optimizer | G1 (X0.4's t2m4 arm) |
-| G3 | Method | open | optimizer, structure variants, ranges, aimed by G2; freeze M3; confirm on B-confirm | G2, X3.14, X3.15 |
+| G1 | Freeze T2 + re-baseline | running | T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, confirmed 12-05); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 done 12-05 on B-dev + B-confirm (F0.13: T2·M4 held-out nMAE 0.54, KGE 0.49). Left: VPU 06 / 09 and the CONUS trust flag, which need the VM | VM for the VPUs and CONUS means |
+| G2 | Skill-loss breakdown | done (2026-12-05) | X2.8 (F2.12): structure 68% of the held-out nMAE gap, transfer 25% (arid ≈31%), search 7%. Signed off (D3.7): G3 aims at structure and arid transfer; optimizer bake-off X3.18 kept at lower priority | |
+| G3 | Method | open | structure (X3.17 ping-pong, X0.7 base-flow scorecard) and arid transfer first, then optimizers (X3.18); M4 adopted as working method (D3.6); confirm on B-confirm | X3.14, X3.15 |
 | G4 | Coverage | open | classify_v2 in ngencal, regionalization at VPU scale, B-gap basins | D4.1–D4.3 |
 | G5 | Regional | open | 3–4 diverse VPUs, including the locked VPU, on the VM | Q5.3 (VM), D0.3 |
 | G6 | CONUS | open | one tagged commit, manifests, parameters + provenance per catchment | G5 |
@@ -22,12 +22,12 @@ Order = priority.
 
 | Day | Work | IDs |
 |---|---|---|
-| Sat (Claude) | X0.4 results: scorecard T2·M4 vs T2·M2 vs T1·M2; decide M4 (Q3.10); X1.9 shadow read | X0.4, Q3.10, X1.9 |
-| Sat–Sun (benchmac) | X2.8 ceiling (`scripts/mac/x28_ceiling.sh`, ~10 h), then the ceiling card | G2, Q2.1 |
-| Mon (Will) | Confirm D1.3 (plain NWM flow). Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance | D1.3, D0.5, D0.6, D2.2, D4.3 |
+| Sat (done) | X0.4 scored; M4 adopted (D3.6); k² shadow closed, D1.3 confirmed (X1.9); G2 signed off (D3.7) | X0.4, Q3.10, X1.9, G2 |
+| Sat (done) | X2.8 ceiling card (2.4 h) | G2, Q2.1 |
+| Mon (Will) | Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance | D0.5, D0.6, D2.2, D4.3 |
 | Mon (Will) | Ask Gus's group for base-flow-dominant flags for the 44 sweep basins; ask James for Ayman Nassar's DDS screenshots | Q0.10, Q3.11 |
 | when the VM is up | VPU 06 / 09 on T2 (first end-to-end VPU run with `--t2`); CONUS 5-year target means for the trust flag; Jemez diagnosis | X0.4, Q1.6, Q2.10 |
-| after G2 | Base-flow scorecard, then ping-pong calibration on B-dev humid basins; optimizer bake-off under M4, aimed by the card | X0.7, X3.17, X3.18 |
+| now (G3) | Base-flow scorecard (filter fallback until Gus's flags), then ping-pong calibration on B-dev humid basins; arid transfer; optimizer bake-off under M4 after those | X0.7, X3.17, X3.18 |
 | any | Physical checks on calibrated params; median-normalized column; share metric definitions with Jared (TEEHR) and Aubrey; Iman's snow track is his, after January | Q3.13, Q0.9, Q0.12, D0.8, Q2.11 |
 
 ## Past week (2026-12-02 → 12-04)
