@@ -85,7 +85,7 @@ fn read_csv(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
 
 /// `load_fixed`: {cat: [(column, value)]} for dotted columns not calibrated, blanks skipped;
 /// also the column order of first appearance.
-fn load_fixed(path: &Path, skip: &[String]) -> Result<(BTreeMap<String, Vec<(String, f64)>>, Vec<String>), String> {
+pub(crate) fn load_fixed(path: &Path, skip: &[String]) -> Result<(BTreeMap<String, Vec<(String, f64)>>, Vec<String>), String> {
     let (h, rows) = read_csv(path)?;
     let ci = h.iter().position(|c| c == "cat_id").ok_or("fixed_params: no cat_id")?;
     let cols: Vec<usize> = (0..h.len()).filter(|&i| h[i].contains('.') && !skip.contains(&h[i])).collect();

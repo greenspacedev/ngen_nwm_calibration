@@ -2,6 +2,7 @@
 //! streaming objectives matching scripts/calibrate.py, parameter space from its TOML configs.
 
 pub mod bundle;
+pub mod cluster;
 pub mod dds;
 pub mod flowmetric;
 pub mod objective;

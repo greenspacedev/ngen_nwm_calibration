@@ -126,20 +126,47 @@ def cmd_init(a):
             pd.DataFrame({"cat_id": drop}).to_csv(work / "no_target.csv", index=False)
             log(f"{len(drop)} catchments have no NWM target and are left out (listed in {work / 'no_target.csv'})")
             cats = [c for c in cats if c in has]
-    nb = (len(cats) + a.block - 1) // a.block
-    for k in range(nb):
-        pd.DataFrame({"cat_id": cats[k * a.block:(k + 1) * a.block]}).to_csv(work / "blocks" / f"block_{k:03d}.csv", index=False)
+    if a.surface == "m":
+        # D1.6 form m fits a cluster's members together: blocks keep upstream clusters whole
+        # (scripts/make_variant_bundles.py clusters over the whole selection, in cluster order)
+        from make_variant_bundles import clusters
+        grp = clusters(REPO / rc["basin"], cats, area.to_dict(), 5)
+        order = {}
+        for c in cats:
+            order.setdefault(grp[c], []).append(c)
+        chunks, cur = [], []
+        for members in order.values():
+            if cur and len(cur) + len(members) > a.block:
+                chunks.append(cur)
+                cur = []
+            cur += members
+        if cur:
+            chunks.append(cur)
+    else:
+        chunks = [cats[k * a.block:(k + 1) * a.block] for k in range((len(cats) + a.block - 1) // a.block)]
+    nb = len(chunks)
+    for k, ch in enumerate(chunks):
+        pd.DataFrame({"cat_id": ch}).to_csv(work / "blocks" / f"block_{k:03d}.csv", index=False)
     name = a.name or f"{Path(a.config).parent.name if Path(a.config).name == 'config.toml' else Path(a.config).stem}_rust_vpu"
     s = {"config": rel(REPO / a.config), "basin": rc["basin"], "fixed_params": rc.get("fixed_params"),
          "region": rel(REPO / a.region) if a.region else None, "nwm_dir": rel(REPO / a.nwm_dir) if a.nwm_dir else None,
          "cats": rel(REPO / a.cats) if a.cats else None, "block": a.block, "n_cats": len(cats), "n_blocks": nb, "name": name,
-         "run_dir": rel(REPO / a.run_dir) if a.run_dir else None, "created": time.strftime("%Y-%m-%d %H:%M")}
+         "run_dir": rel(REPO / a.run_dir) if a.run_dir else None, "created": time.strftime("%Y-%m-%d %H:%M"),
+         "orphans": bool(a.orphans), "lakes": bool(a.lakes), "surface": a.surface}
     (work / "vpu_run.json").write_text(json.dumps(s, indent=1))
     log(f"{work}: {len(cats)} catchments in {nb} blocks of <= {a.block}; run folder {rel(run_dir(s))}")
 
 
 def nwm_dir(s, work, b) -> Path:
-    return REPO / s["nwm_dir"] if s["nwm_dir"] else work / "nwm" / b
+    """A block's target folder: the extract, or its _orph / _orph_lake copies (T2: --orphans --lakes)."""
+    if s["nwm_dir"]:
+        return REPO / s["nwm_dir"]
+    d = work / "nwm" / b
+    if s.get("orphans"):
+        d = d.with_name(d.name + "_orph")
+    if s.get("lakes"):
+        d = d.with_name(d.name + "_lake")
+    return d
 
 
 def done(s, work, b, step) -> bool:
@@ -155,14 +182,26 @@ def done(s, work, b, step) -> bool:
 
 def step_targets(s, work, b, a):
     out = work / "nwm" / b
-    if out.exists():
-        shutil.rmtree(out)  # an interrupted extract; it is cheap to redo
+    for d in (out, out.with_name(b + "_orph"), out.with_name(b + "_lake"), out.with_name(b + "_orph_lake")):
+        if d.exists():
+            shutil.rmtree(d)  # an interrupted extract; it is cheap to redo
     forc = REPO / s["basin"] / "forcings" / "forcings.nc"
     run([sys.executable, REPO / "scripts" / "fetch_nwm_vpu.py", "extract", REPO / s["region"], out,
          "--cats", work / "blocks" / f"{b}.csv", "--forcings", forc], work / "logs" / f"{b}.log")
+    # T2 pieces, as in ngencal basin: orphan reaches (D1.4), then lake inflow (D1.7)
+    reg = json.loads((REPO / s["region"] / "region.json").read_text())
+    cur = out
+    if s.get("orphans"):
+        run([sys.executable, REPO / "scripts" / "orphan_targets.py", cur, REPO / s["basin"], reg["start"], reg["end"]],
+            work / "logs" / f"{b}.log")
+        cur = cur.with_name(cur.name + "_orph")
+    if s.get("lakes"):
+        run([sys.executable, REPO / "scripts" / "lake_targets.py", cur, REPO / s["basin"], reg["start"], reg["end"]],
+            work / "logs" / f"{b}.log")
+        cur = cur.with_name(cur.name + "_lake")
     # budget QA (nwm_et_mm_yr, flag_budget), as the per-basin targets have; its "basin" residual is
     # the block's area-weighted residual here
-    run([sys.executable, REPO / "scripts" / "check_budget.py", REPO / s["basin"], out], work / "logs" / f"{b}.log")
+    run([sys.executable, REPO / "scripts" / "check_budget.py", REPO / s["basin"], cur], work / "logs" / f"{b}.log")
     (out / "targets.done").write_text(time.strftime("%Y-%m-%d %H:%M") + "\n")
 
 
@@ -580,6 +619,10 @@ def main():
     i.add_argument("--cats", help="run only these catchments of the basin (CSV with cat_id; scripts/select_cats.py)")
     i.add_argument("--name", help="run folder under runs/ (default: <config folder or stem>_rust_vpu)")
     i.add_argument("--run-dir", help="run folder elsewhere than runs/<name> (ngencal vpu: its workspace)")
+    i.add_argument("--orphans", action="store_true", help="add orphan reaches to each block's targets (D1.4)")
+    i.add_argument("--lakes", action="store_true", help="add lake inflow to each block's targets (D1.7)")
+    i.add_argument("--surface", choices=("catchment", "m"), default="catchment",
+                   help="m: D1.6 form m (blocks keep upstream clusters whole; cfe-calib cluster)")
     sub.add_parser("classify").add_argument("work")
     ev = sub.add_parser("evaluate")
     ev.add_argument("work")

@@ -1,0 +1,9 @@
+# M3 (candidate, 2026-12-04): M2 with the flow term of the objective changed from hourly KGE to
+# 1 - nMAE (mean |sim - NWM| / mean NWM), still with the ±10% ET band. docs/layers/L0_evaluation.md
+# D0.7 (report nMAE), L3 thread on the objective.
+[screen]
+enabled = false
+
+[calibrate]
+seeds = 3
+flow_metric = "nmae"

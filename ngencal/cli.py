@@ -66,6 +66,9 @@ def basin(
     snow_iterations: Annotated[Optional[int], typer.Option(help="DDS iterations for stage 1", rich_help_panel=G_METHOD)] = None,
     targets: Annotated[str, typer.Option(help="nwm (per catchment), budget (budget-scaled), k2 (NWM map-area loss undone; experimental) or clusters (planned)", rich_help_panel=G_METHOD)] = "nwm",
     orphans: Annotated[bool, typer.Option("--orphans/--no-orphans", help="add orphan NWM reaches (in no NextGen flowpath) to the catchment whose divide holds them (D1.4; default once T2 is frozen)", rich_help_panel=G_METHOD)] = False,
+    lakes: Annotated[bool, typer.Option("--lakes/--no-lakes", help="add each NWM lake's missing local inflow (outflow - inflow - lake-reach inflow) to the catchments holding its reaches (D1.7; default once T2 is frozen)", rich_help_panel=G_METHOD)] = False,
+    surface: Annotated[str, typer.Option(help="catchment (every catchment fitted to its own target) or m (D1.6: flagged catchments fitted to bucket + cluster surface flow)", rich_help_panel=G_METHOD)] = "catchment",
+    t2: Annotated[bool, typer.Option("--t2", help="target version T2: --orphans --lakes --surface m (D1.4, D1.7, D1.6; frozen 2026-12-04)", rich_help_panel=G_METHOD)] = False,
     route: Annotated[bool, typer.Option(help="also route with t-route and score the outlet hourly (planned; Docker)", rich_help_panel=G_METHOD)] = False,
     prep_from: Annotated[Optional[Path], typer.Option(help="copy an existing NGIAB folder instead of running ngiab-prep", rich_help_panel=G_STEPS)] = None,
     steps: Annotated[Optional[str], typer.Option(help=f"only these steps (comma list of {','.join(STEP_NAMES)})", rich_help_panel=G_STEPS)] = None,
@@ -77,7 +80,8 @@ def basin(
     """Calibrate one basin: prep, targets, qa, baseline, snow, bundle, screen, calibrate, evaluate, report."""
     m, overrides = _method(method, iterations, seeds, params, keep_frac, keep_min, screen, snow, snow_iterations)
     _run_basin(gage, workspace, name, engine, threads, m, targets, route, prep_from, steps, from_step, force,
-               restart, verbose, STEP_NAMES, orphans=orphans)
+               restart, verbose, STEP_NAMES, orphans=orphans or t2, lakes=lakes or t2,
+               surface="m" if t2 else surface)
 
 
 @app.command()
@@ -120,6 +124,10 @@ def vpu(
     iterations: Annotated[Optional[int], typer.Option(help="DDS iterations per catchment", rich_help_panel=G_METHOD)] = None,
     seeds: Annotated[Optional[int], typer.Option(help="independent calibrations; per catchment the best is kept", rich_help_panel=G_METHOD)] = None,
     params: Annotated[Optional[str], typer.Option(help="calibrate only these CFE parameters (comma list) [default: all in the method]", rich_help_panel=G_METHOD)] = None,
+    orphans: Annotated[bool, typer.Option("--orphans/--no-orphans", help="add orphan NWM reaches to each block's targets (D1.4)", rich_help_panel=G_METHOD)] = False,
+    lakes: Annotated[bool, typer.Option("--lakes/--no-lakes", help="add NWM lakes' missing local inflow to each block's targets (D1.7)", rich_help_panel=G_METHOD)] = False,
+    surface: Annotated[str, typer.Option(help="catchment or m (D1.6; blocks keep upstream clusters whole)", rich_help_panel=G_METHOD)] = "catchment",
+    t2: Annotated[bool, typer.Option("--t2", help="target version T2: --orphans --lakes --surface m", rich_help_panel=G_METHOD)] = False,
     steps: Annotated[Optional[str], typer.Option(help=f"only these steps (comma list of {','.join(VPU_STEPS)})", rich_help_panel=G_STEPS)] = None,
     from_step: Annotated[Optional[str], typer.Option("--from", help="start at this step (earlier steps must be done)", rich_help_panel=G_STEPS)] = None,
     force: Annotated[Optional[str], typer.Option(help="redo these steps even if done (comma list)", rich_help_panel=G_STEPS)] = None,
@@ -136,8 +144,11 @@ def vpu(
     m, _ = _method(method, iterations, seeds, params)
     ws = Workspace.resolve(workspace)
     eng = find_engine(engine, m["engine"]["bmi_driver_image"])
+    if surface not in ("catchment", "m"):
+        raise SystemExit("--surface must be catchment or m")
     run = V.VpuRun(gid=vpu_id, name=name or f"vpu-{vpu_id}", ws=ws, method=m, engine=eng,
-                   threads=threads or os.cpu_count() or 4)
+                   threads=threads or os.cpu_count() or 4, orphans=orphans or t2, lakes=lakes or t2,
+                   surface="m" if t2 else surface)
     run.max_gb, run.block, run.prep_timeout, run.piece_months = max_gb, block, prep_timeout, piece_months
     run.load_state(force_new_method=False)
     run.state["kind"] = "vpu"
@@ -293,20 +304,23 @@ def _method(path, iterations=None, seeds=None, params=None, keep_frac=None, keep
 
 
 def _run_basin(gage, workspace, name, engine, threads, m, targets, route, prep_from, steps, from_step, force,
-               restart, verbose, allowed, engine_needed=True, final=True, orphans=False):
+               restart, verbose, allowed, engine_needed=True, final=True, orphans=False, lakes=False,
+               surface="catchment"):
     from .engine import Engine
     from .pipeline import Run, run_steps
     from .steps.report import final_lines
     ui.VERBOSE = verbose
     if targets not in ("nwm", "budget", "k2", "clusters"):
         raise SystemExit("--targets must be nwm, budget, k2 or clusters")
+    if surface not in ("catchment", "m"):
+        raise SystemExit("--surface must be catchment or m")
     if targets == "clusters":
         raise SystemExit("--targets clusters: planned (true grouped calibration, option (a)); use nwm, budget or k2 for now")
     ws = Workspace.resolve(workspace)
     eng = find_engine(engine, m["engine"]["bmi_driver_image"]) if engine_needed else Engine("none")
     run = Run(gid=gage, name=name or f"gage-{gage}", ws=ws, method=m, engine=eng,
               threads=threads or os.cpu_count() or 4, targets=targets, route=route, prep_from=prep_from,
-              orphans=orphans)
+              orphans=orphans, lakes=lakes, surface=surface)
     if restart and run.dir.exists():
         shutil.rmtree(run.dir)  # --restart: this run's own folder only; basins/ and data/ are kept
     run.load_state(force_new_method=False)
