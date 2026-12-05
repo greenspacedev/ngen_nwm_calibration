@@ -79,7 +79,7 @@ def score(a):
         if not (run / "bundle" / "meta.json").exists():
             print(f"{name} {gage}: no bundle in {run}; skipped", file=sys.stderr)
             continue
-        if (d / "score_valid.csv").exists() and not a.force:
+        if (d / "info.json").exists() and not a.force:  # written last: without it the folder is unfinished
             continue
         d.mkdir(parents=True, exist_ok=True)
         cfg_text = (run / "stage2.toml").read_text()
