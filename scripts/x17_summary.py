@@ -13,7 +13,7 @@ R = Path(sys.argv[1] if len(sys.argv) > 1 else "runs/x17")
 CFG = Path(sys.argv[2] if len(sys.argv) > 2 else "config/x17/x17.toml")
 GAGES = {"02450250": "Sipsey AL", "03180500": "Greenbrier WV", "04296000": "Vermont", "05592050": "Illinois",
          "10154200": "Provo UT", "12020000": "Chehalis WA", "10321590": "Susie Ck NV"}
-ARMS = {"c": "c: per catchment", "m": "m: flagged members only", "ac": "a+c: clusters around flagged", "w": "w: flagged 50/50", "a": "a: clusters everywhere"}
+ARMS = {"c": "c: per catchment", "ml": "m, loose cut 0.05x/10x", "m": "m: flagged members only", "mt": "m, tight cut 0.2x/3x", "ac": "a+c: clusters around flagged", "w": "w: flagged 50/50", "a": "a: clusters everywhere"}
 space = tomllib.loads(CFG.read_text())["params"]["CFE"]
 
 
