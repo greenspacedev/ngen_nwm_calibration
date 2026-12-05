@@ -55,7 +55,7 @@ tools and reports that use them.
 | X0.3 | NSE by flow regime (advisor) | done | 2026-12-01 | F0.3 |
 | X0.5 | Scorecard v0 on the sweep: uncalibrated vs M1 vs M2, B-dev + B-confirm | done | 2026-12-02 | F0.7 |
 | X0.6 | Metric options on existing hourly basin series: KGE, NSE, RMSE, MAE, normalized, E1, sqrt, regime split, lag | done | 2026-12-04 | F0.8, F0.9, F0.10 |
-| X0.7 | Baseflow-period scorecard: nMAE / KGE on base-flow-dominant vs event hours, largest base-flow period per basin, M2 vs M4 | planned | | needs flags from Gus's group (Q0.10) or the filter fallback |
+| X0.7 | Baseflow-period scorecard: nMAE / KGE on base-flow-dominant vs event hours, largest base-flow period per basin, M2 vs M4 | running | started 2026-12-05 (student run x07-baseflow-scorecard, laptop): Eckhardt filter on the NWM target as the fallback mask (Gus's flags swap in later, same file format); T2 · M2/M4 · B-dev + B-confirm on the t2m4 bundles; the mask feeds X3.17 | Q0.10, X3.17 |
 | X0.4 | Re-baseline on T2 (`ngencal --t2`, PR #17): B-dev + B-confirm on benchmac, arms T2·M4, T2·M2, T2+k2·M4 (X1.9 shadow), scorecard vs T1·M2 (12-02); `scripts/mac/t2_rebaseline.sh`. First basins found a kernel bug: a zero-target member froze its whole cluster's search (fixed in ec42c40; only 09447800 hit it, rerun in the retry pass; no frozen cluster objectives in any arm afterwards). VPU 06 / 09 still wait for the VM | done | 2026-12-05 | F0.13; `results/x04_t2_rebaseline/summary.md` |
 
 ## Decisions

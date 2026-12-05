@@ -1,7 +1,7 @@
 {
- "built": "2026-12-05 11:57",
+ "built": "2026-12-05 12:06",
  "branch": "main",
- "commit": "0255809 + uncommitted docs",
+ "commit": "c477ad8 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -481,13 +481,14 @@
     {
      "id": "X0.7",
      "experiment": "Baseflow-period scorecard: nMAE / KGE on base-flow-dominant vs event hours, largest base-flow period per basin, M2 vs M4",
-     "status": "planned",
-     "date": "",
-     "result": "needs flags from Gus's group (Q0.10) or the filter fallback",
+     "status": "running",
+     "date": "started 2026-12-05 (student run x07-baseflow-scorecard, laptop): Eckhardt filter on the NWM target as the fallback mask (Gus's flags swap in later, same file format); T2 · M2/M4 · B-dev + B-confirm on the t2m4 bundles; the mask feeds X3.17",
+     "result": "Q0.10, X3.17",
      "layer": 0,
      "kind": "experiments",
      "refs": [
-      "Q0.10"
+      "Q0.10",
+      "X3.17"
      ],
      "backrefs": [
       "D3.6",
@@ -2865,7 +2866,8 @@
       "Q0.10"
      ],
      "backrefs": [
-      "Q3.12"
+      "Q3.12",
+      "X0.7"
      ]
     },
     {
