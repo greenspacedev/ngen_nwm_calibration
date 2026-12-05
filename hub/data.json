@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 21:54",
+ "built": "2026-12-04 22:07",
  "branch": "main",
- "commit": "f3b45c4 + uncommitted docs",
+ "commit": "b86172b + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -663,16 +663,16 @@
     {
      "id": "Q1.5",
      "thread": "Lake reaches missing local inflow",
-     "status": "open",
-     "next_step": "D1.7: flag lake catchments from RouteLink and give each lake's surplus (LAKEOUT outflow − inflow) to its catchments in T2; Fulldom only if X1.7 or lake catchments still fail",
-     "links": "F1.7, X1.6, D1.7",
+     "status": "built",
+     "next_step": "`ngencal --lakes` (branch `lake-surplus`, basin mode); VPU mode still to wire, like `--orphans`; Fulldom only if lake catchments still fail",
+     "links": "F1.7, F1.15, X1.10, D1.7",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.7",
+      "F1.15",
       "F1.7",
-      "X1.6",
-      "X1.7"
+      "X1.10"
      ],
      "backrefs": []
     },
@@ -933,6 +933,21 @@
       "Q1.4",
       "X1.7"
      ]
+    },
+    {
+     "id": "F1.15",
+     "finding": "Adding each lake's missing inflow (outflow − inflow − lake-reach inflow, ≥ 0) to the catchments holding its reaches closes most of VPU 09's lake gap: 235 of 320 lakes add 46.4 m³/s; flowpaths (Q > 1 m³/s) outside 0.9–1.1 of NWM streamflow 592 → 267 of 1,636; below lakes, in band 546 → 833 of 985. New overshoots (> 1.1: 18 → 60 below lakes) sit below lakes that lose water, which the rule doesn't subtract.",
+     "label": "E",
+     "tags": "T1+orphans · VPU 09 means",
+     "evidence": "`results/target_qc/vpu09/lake_surplus/check.md` (branch `lake-surplus`)",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.5",
+      "X1.10"
+     ]
     }
    ],
    "experiments": [
@@ -1021,9 +1036,7 @@
      "refs": [
       "D1.7"
      ],
-     "backrefs": [
-      "Q1.5"
-     ]
+     "backrefs": []
     },
     {
      "id": "X1.7",
@@ -1040,8 +1053,7 @@
       "D1.6",
       "D1.7",
       "F1.14",
-      "Q1.4",
-      "Q1.5"
+      "Q1.4"
      ]
     },
     {
@@ -1058,6 +1070,22 @@
      "backrefs": [
       "D1.3",
       "Q1.1"
+     ]
+    },
+    {
+     "id": "X1.10",
+     "experiment": "Lake inflow rule (D1.7), VPU 09 accumulation check before/after, plus an hourly end-to-end test on three lakes",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F1.15",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "D1.7",
+      "F1.15"
+     ],
+     "backrefs": [
+      "Q1.5"
      ]
     },
     {
@@ -1173,6 +1201,7 @@
      ],
      "backrefs": [
       "Q1.5",
+      "X1.10",
       "X1.6"
      ]
     },
