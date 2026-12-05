@@ -260,6 +260,7 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
     };
     let mut base: Vec<Params> = Vec::with_capacity(nc);
     for c in &b.catchments {
+        space.check_scheme(&c.id, &c.cfg.partitioning)?;
         let mut p = Params::from_config(&c.cfg);
         for (k, v) in &b.template_cfe_params {
             p.set_param(crate::space::param_for_key(k)?, *v);

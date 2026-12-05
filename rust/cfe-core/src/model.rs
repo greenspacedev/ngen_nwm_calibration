@@ -4,7 +4,7 @@
 //! Every expression keeps the C's operand order; comments give the C source line. Where C does
 //! something that looks wrong, the port does the same and says so.
 
-use crate::config::CfeConfig;
+use crate::config::{CfeConfig, Partitioning};
 use crate::params::Params;
 
 /// bmi-driver's QINSUR [m/s] -> CFE precipitation [mm h-1] factor: `(1/1) / (0.001/3600)`,
@@ -25,6 +25,75 @@ pub struct Options {
     /// `.ini` value of `max_gw_storage`; `set_value("max_gw_storage")` doesn't rescale it
     /// (bmi_cfe.c:2233 tests the name "storage_max_m"). `true` uses the calibrated maximum.
     pub fix_gw_init: bool,
+}
+
+/// Xinanjiang parameters as the time step uses them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Xaj {
+    a: f64,
+    b: f64,
+    x: f64,
+    urban_decimal_fraction: f64,
+}
+
+/// `Xinanjiang_partitioning_scheme` (cfe.c:427), line by line. Returns
+/// (`infiltration_excess_m`, `infiltration_depth_m`). As in C:
+/// - water input below 1e-8 m returns (0, 0), so that water leaves the mass balance;
+/// - impervious runoff is counted in the excess *and* subtracted from the pervious water before
+///   the infiltration is computed, so with `urban_decimal_fraction > 0` the impervious runoff is
+///   missing from `excess + infil` (water lost);
+/// - tension and free water are clipped to their maxima (cfe.c:510, "could cause massbal err.").
+#[inline]
+fn xinanjiang(
+    water_input_depth_m: f64,
+    field_capacity_m: f64,
+    max_soil_moisture_storage_m: f64,
+    column_total_soil_water_m: f64,
+    parms: &Xaj,
+    ice_fraction_xinanjiang: f64,
+) -> (f64, f64) {
+    if water_input_depth_m < 1.0e-08 {
+        return (0.0, 0.0);
+    }
+    let mut tension_water_m;
+    let mut free_water_m = 0.0;
+    if column_total_soil_water_m - field_capacity_m > 0.0 {
+        free_water_m = column_total_soil_water_m - field_capacity_m;
+        tension_water_m = field_capacity_m;
+    } else {
+        tension_water_m = column_total_soil_water_m;
+    }
+    let max_tension_water_m = field_capacity_m;
+    let max_free_water_m = max_soil_moisture_storage_m - field_capacity_m;
+    if tension_water_m > max_tension_water_m {
+        tension_water_m = max_tension_water_m;
+    }
+    if free_water_m > max_free_water_m {
+        free_water_m = max_free_water_m;
+    }
+    let impervious_fraction =
+        (parms.urban_decimal_fraction * 0.95) + ((1.0 - parms.urban_decimal_fraction) * ice_fraction_xinanjiang);
+    let impervious_runoff_m = impervious_fraction * water_input_depth_m;
+    let water_input_pervious_fraction_m = water_input_depth_m - impervious_runoff_m;
+    if max_free_water_m <= 0.0 || max_tension_water_m <= 0.0 {
+        let mut excess = water_input_pervious_fraction_m;
+        excess += impervious_runoff_m;
+        return (excess, 0.0);
+    }
+    let (a, b, ex) = (parms.a, parms.b, parms.x);
+    let w = tension_water_m;
+    let wmax = max_tension_water_m;
+    let f_over_f = if (w / wmax) <= (0.5 - a) {
+        (0.5 - a).powf(1.0 - b) * (w / wmax).powf(b) // Eqn. 2a in Jayawardena & Zhou
+    } else {
+        1.0 - (0.5 + a).powf(1.0 - b) * (1.0 - w / wmax).powf(b) // Eqn. 2b
+    };
+    let r = water_input_pervious_fraction_m * f_over_f;
+    let s = free_water_m;
+    let smax = max_free_water_m;
+    let excess = r * (1.0 - (1.0 - (s / smax)).powf(ex)) + impervious_runoff_m;
+    let infil = water_input_pervious_fraction_m - excess;
+    (excess, infil)
 }
 
 /// C's `min` macro (cfe.c:4): `a < b ? a : b` (differs from `f64::min` for NaN and ±0).
@@ -163,6 +232,8 @@ pub struct Cfe {
     soil_exp_primary: f64,
     soil_exp_secondary: f64,
     schaake_const: f64,
+    /// Some(..) for Xinanjiang partitioning, None for Schaake
+    xaj: Option<Xaj>,
     gw_max: f64,
     gw_coeff: f64,
     gw_expon: f64,
@@ -193,6 +264,7 @@ impl Cfe {
             soil_exp_primary: 0.0,
             soil_exp_secondary: 0.0,
             schaake_const: 0.0,
+            xaj: None,
             gw_max: 0.0,
             gw_coeff: 0.0,
             gw_expon: 0.0,
@@ -234,6 +306,13 @@ impl Cfe {
 
         // bmi_cfe.c:1198 / 2229
         self.schaake_const = p.refkdt * p.satdk / 0.000002;
+        // Xinanjiang: a/b/x are BMI-settable (bmi_cfe.c:1971), urban_decimal_fraction is .ini only
+        self.xaj = match cfg.partitioning {
+            Partitioning::Schaake => None,
+            Partitioning::Xinanjiang { urban_decimal_fraction, .. } => {
+                Some(Xaj { a: p.xaj_a, b: p.xaj_b, x: p.xaj_x, urban_decimal_fraction })
+            }
+        };
 
         // groundwater: Cgw, expon, max_gw_storage are plain copies; the initial storage was
         // computed when the .ini was read (the max_gw_storage quirk)
@@ -312,7 +391,7 @@ impl Cfe {
         self.cfe(rain_input, pet_m_per_s)
     }
 
-    /// cfe.c:9 `cfe()`, for Schaake + GIUH, no SFT, no root-zone AET.
+    /// cfe.c:9 `cfe()`, for Schaake or Xinanjiang + GIUH, no SFT, no root-zone AET.
     // Some stores are dead, as in the C (Schaake sets excess, then recomputes it).
     #[allow(unused_assignments)]
     #[inline]
@@ -377,7 +456,11 @@ impl Cfe {
         // Schaake partitioning (cfe.c:119, Schaake_partitioning_scheme cfe.c:313)
         let mut excess;
         let mut infil;
-        if 0.0 < rain {
+        if 0.0 < rain && self.xaj.is_some() {
+            // Xinanjiang (cfe.c:131): C first zeroes ice_fraction_xinanjiang when SFT is uncoupled
+            let x = self.xaj.as_ref().unwrap();
+            (excess, infil) = xinanjiang(rain, self.soil_threshold, self.soil_max, self.soil, x, 0.0);
+        } else if 0.0 < rain {
             let water = rain;
             if 0.0 < water {
                 if 0.0 > deficit {

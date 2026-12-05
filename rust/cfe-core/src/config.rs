@@ -1,8 +1,8 @@
 //! CFE `.ini` configuration, read the way `read_init_config_cfe` (bmi_cfe.c:428) reads it.
 //!
-//! Only the configuration NGIAB uses is supported: `surface_water_partitioning_scheme=Schaake`,
-//! `surface_runoff_scheme=GIUH`, no root-zone AET, no soil-freeze-thaw coupling. Anything else is
-//! rejected rather than silently run with the wrong physics.
+//! Supported: `surface_water_partitioning_scheme=Schaake` (what NGIAB uses) or `=Xinanjiang`
+//! (X2.9), `surface_runoff_scheme=GIUH`, no root-zone AET, no soil-freeze-thaw coupling. Anything
+//! else is rejected rather than silently run with the wrong physics.
 
 use std::fmt;
 use std::path::Path;
@@ -55,7 +55,39 @@ pub struct CfeConfig {
     pub nash_storage_init: Vec<f64>,
     /// GIUH ordinates.
     pub giuh_ordinates: Vec<f64>,
+    /// `surface_water_partitioning_scheme`, with the Xinanjiang keys when it is Xinanjiang.
+    pub partitioning: Partitioning,
 }
+
+/// The surface water partitioning scheme (C `surface_water_partition_type`, cfe.h:132).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Partitioning {
+    Schaake,
+    /// `Xinanjiang_partitioning_scheme` (cfe.c:427). The four keys are required by C when the
+    /// scheme is Xinanjiang (bmi_cfe.c:1053) and are only read on lines *after* the scheme line
+    /// (bmi_cfe.c:877).
+    Xinanjiang {
+        /// `a_Xinanjiang_inflection_point_parameter`
+        a: f64,
+        /// `b_Xinanjiang_shape_parameter`
+        b: f64,
+        /// `x_Xinanjiang_shape_parameter`
+        x: f64,
+        /// `urban_decimal_fraction` (not settable through BMI in C; the .ini value is used)
+        urban_decimal_fraction: f64,
+    },
+}
+
+/// Template values for the three Xinanjiang shape parameters when a `.ini` has none (a Schaake
+/// `.ini`). C CFE has no defaults (it refuses a Xinanjiang `.ini` without them); these are the values
+/// of the X2.4 run 7 pilot `.ini` files (`basins/gage-*_xaj`, e.g. cat-2869189.ini), also used to
+/// turn a Schaake `.ini` into a Xinanjiang one (`scripts/experiments/X2.9/xaj.py`).
+pub const XAJ_DEFAULT_A: f64 = -0.2;
+pub const XAJ_DEFAULT_B: f64 = 0.2;
+pub const XAJ_DEFAULT_X: f64 = 0.2;
+/// `urban_decimal_fraction` default (the CFE example configs and the pilot use 0.0; the
+/// hydrofabric `.ini` has no urban fraction).
+pub const XAJ_DEFAULT_URBAN: f64 = 0.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConfigError {
@@ -178,6 +210,10 @@ impl CfeConfig {
         let mut nash_storage: Option<String> = None;
         let mut giuh: Option<String> = None;
         let mut scheme_set = false;
+        // C keeps the scheme in the model struct while reading, so the Xinanjiang keys count only on
+        // lines after a Xinanjiang scheme line (bmi_cfe.c:877)
+        let mut xinanjiang = false;
+        let (mut xa, mut xb, mut xx, mut xurban) = (None, None, None, None);
 
         for raw in text.split('\n') {
             let line = raw; // fgets + strsep(&p, "\n") keeps everything but the newline
@@ -231,13 +267,22 @@ impl CfeConfig {
                     }
                 }
                 "surface_water_partitioning_scheme" | "surface_partitioning_scheme" => {
-                    if !(value == "Schaake" || value == "schaake" || value == "1") {
+                    if value == "Schaake" || value == "schaake" || value == "1" {
+                        xinanjiang = false;
+                    } else if value == "Xinanjiang" || value == "xinanjiang" || value == "2" {
+                        xinanjiang = true;
+                    } else {
+                        // C leaves the scheme unset and exits at the first rainy step
                         return Err(ConfigError::Unsupported(format!(
                             "surface_water_partitioning_scheme={value}"
                         )));
                     }
                     scheme_set = true;
                 }
+                "a_Xinanjiang_inflection_point_parameter" if xinanjiang => xa = Some(strtod(value)),
+                "b_Xinanjiang_shape_parameter" if xinanjiang => xb = Some(strtod(value)),
+                "x_Xinanjiang_shape_parameter" if xinanjiang => xx = Some(strtod(value)),
+                "urban_decimal_fraction" if xinanjiang => xurban = Some(strtod(value)),
                 _ => {}
             }
         }
@@ -246,6 +291,17 @@ impl CfeConfig {
             return Err(ConfigError::Missing("surface_water_partitioning_scheme"));
         }
         let req = |v: Option<f64>, k: &'static str| v.ok_or(ConfigError::Missing(k));
+        // bmi_cfe.c:1053: all four are required with Xinanjiang
+        let partitioning = if xinanjiang {
+            Partitioning::Xinanjiang {
+                a: req(xa, "a_Xinanjiang_inflection_point_parameter")?,
+                b: req(xb, "b_Xinanjiang_shape_parameter")?,
+                x: req(xx, "x_Xinanjiang_shape_parameter")?,
+                urban_decimal_fraction: req(xurban, "urban_decimal_fraction")?,
+            }
+        } else {
+            Partitioning::Schaake
+        };
         let giuh = giuh.ok_or(ConfigError::Missing("giuh_ordinates"))?;
         let giuh_ordinates = parse_list(&giuh);
         if giuh_ordinates.is_empty() {
@@ -286,6 +342,7 @@ impl CfeConfig {
             refkdt,
             nash_storage_init,
             giuh_ordinates,
+            partitioning,
         })
     }
 }
@@ -303,5 +360,51 @@ mod tests {
         assert_eq!(strtod("-.5x"), -0.5);
         assert_eq!(strtod("abc"), 0.0);
         assert_eq!(strtod(""), 0.0);
+    }
+
+    const MIN: &str = "surface_runoff_scheme=GIUH
+soil_params.depth=2.0
+soil_params.b=4.0
+soil_params.satdk=1e-6
+soil_params.satpsi=0.03
+soil_params.slop=0.2
+soil_params.smcmax=0.4
+soil_params.wltsmc=0.05
+max_gw_storage=0.1
+Cgw=0.005
+expon=2.0
+gw_storage=0.05
+alpha_fc=0.33
+soil_storage=0.05
+K_nash_subsurface=0.03
+K_lf=0.01
+giuh_ordinates=0.5,0.5
+";
+
+    #[test]
+    fn xinanjiang_keys_after_scheme_line() {
+        let ok = format!(
+            "surface_water_partitioning_scheme=Xinanjiang\na_Xinanjiang_inflection_point_parameter=-0.1\n\
+             b_Xinanjiang_shape_parameter=0.3[]\nx_Xinanjiang_shape_parameter=0.4\nurban_decimal_fraction=0.05\n{MIN}"
+        );
+        let c = CfeConfig::parse(&ok).unwrap();
+        assert_eq!(c.partitioning, Partitioning::Xinanjiang { a: -0.1, b: 0.3, x: 0.4, urban_decimal_fraction: 0.05 });
+        // keys before the scheme line are ignored by C, which then refuses the config
+        let before = format!(
+            "a_Xinanjiang_inflection_point_parameter=-0.1\nb_Xinanjiang_shape_parameter=0.3\n\
+             x_Xinanjiang_shape_parameter=0.4\nurban_decimal_fraction=0.0\nsurface_water_partitioning_scheme=Xinanjiang\n{MIN}"
+        );
+        assert_eq!(CfeConfig::parse(&before), Err(ConfigError::Missing("a_Xinanjiang_inflection_point_parameter")));
+        // urban_decimal_fraction is required
+        let no_urban = format!(
+            "surface_water_partitioning_scheme=2\na_Xinanjiang_inflection_point_parameter=-0.1\n\
+             b_Xinanjiang_shape_parameter=0.3\nx_Xinanjiang_shape_parameter=0.4\n{MIN}"
+        );
+        assert_eq!(CfeConfig::parse(&no_urban), Err(ConfigError::Missing("urban_decimal_fraction")));
+        // Schaake ignores the keys
+        let sch = format!("surface_water_partitioning_scheme=Schaake\nb_Xinanjiang_shape_parameter=0.3\n{MIN}");
+        assert_eq!(CfeConfig::parse(&sch).unwrap().partitioning, Partitioning::Schaake);
+        let bad = format!("surface_water_partitioning_scheme=VIC\n{MIN}");
+        assert!(matches!(CfeConfig::parse(&bad), Err(ConfigError::Unsupported(_))));
     }
 }
