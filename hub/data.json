@@ -1,7 +1,7 @@
 {
  "built": "2026-12-04 23:09",
  "branch": "main",
- "commit": "c7f1010 + uncommitted docs",
+ "commit": "3b091ae + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -2737,7 +2737,8 @@
       "X0.4"
      ],
      "backrefs": [
-      "Q3.10"
+      "Q3.10",
+      "Q5.3"
      ]
     },
     {
@@ -3159,12 +3160,13 @@
      "id": "Q5.3",
      "thread": "Benchmark VM",
      "status": "done",
-     "next_step": "rebuilt 2026-12-03 (24 vCPU EPYC 7532, 119 GiB, 856 GB /data); CPU type `host` since 2026-12-04 (ngiab-prep needs AVX); reproduces the Mac (F5.8); next: VPU timing (X5.5)",
+     "next_step": "rebuilt 2026-12-03 (24 vCPU EPYC 7532, 119 GiB, 856 GB /data); CPU type `host` since 2026-12-04 (ngiab-prep needs AVX); reproduces the Mac (F5.8); down since 2026-12-04 ~20:30 UTC (waiting on it: VPU 06 / 09 on T2, CONUS target means, X3.16's runs, Jemez diagnosis); next: VPU timing (X5.5)",
      "links": "F5.8, X5.6",
      "layer": 5,
      "kind": "threads",
      "refs": [
       "F5.8",
+      "X3.16",
       "X5.5",
       "X5.6"
      ],

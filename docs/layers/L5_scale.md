@@ -18,7 +18,7 @@ the CLI design in [`cli_plan.md`](../cli_plan.md), and phase 4 notes in [`notes_
 |---|---|---|---|---|
 | Q5.1 | `ngencal vpu` (whole-VPU calibration) | done | merged (PR #6); still to add: stage 1, USGS and classify_v2 in VPU mode | F5.3, X5.2, X5.3 |
 | Q5.2 | Rust kernel phase 4 (bulk data prep, VPU driver) | running | student account, branch `cfe-rust` | F5.1 |
-| Q5.3 | Benchmark VM | done | rebuilt 2026-12-03 (24 vCPU EPYC 7532, 119 GiB, 856 GB /data); CPU type `host` since 2026-12-04 (ngiab-prep needs AVX); reproduces the Mac (F5.8); next: VPU timing (X5.5) | F5.8, X5.6 |
+| Q5.3 | Benchmark VM | done | rebuilt 2026-12-03 (24 vCPU EPYC 7532, 119 GiB, 856 GB /data); CPU type `host` since 2026-12-04 (ngiab-prep needs AVX); reproduces the Mac (F5.8); down since 2026-12-04 ~20:30 UTC (waiting on it: VPU 06 / 09 on T2, CONUS target means, X3.16's runs, Jemez diagnosis); next: VPU timing (X5.5) | F5.8, X5.6 |
 | Q5.4 | Forcing prep cost and reliability | open | VPU 09 prep took 2 h 11 m, 19.6 GB; ngiab-prep hangs, hence a watchdog | F5.4 |
 | Q5.5 | Run manifests and method versions (methodology §2) | done | merged (PR #13); the Mac runs from the clone `~/cal/ngencal-main` (checked 2026-12-02: tag and commit recorded) | D0.4 |
 | Q5.6 | QC map tool / OmniMap merge | decide | share it, and merge into Josh's OmniMap (D5.3) | X1.4 |
