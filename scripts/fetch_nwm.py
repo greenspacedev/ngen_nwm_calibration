@@ -151,6 +151,13 @@ def check_targets(nwm: xr.Dataset, xw: pd.DataFrame, gpkg: Path, low=1 / 3, high
     out["flag"] = (out.ratio_to_median < low) | (out.ratio_to_median > high) | out.target_m3s.isna()
     # giant (cross-border) divides are their own class (D1.5): calibrated, reported apart, not a donor
     out["giant"] = out.area_km2 > GIANT_KM2
+    # partial targets (Q1.7, decided 2026-12-04: option A): some of the catchment's NWM reaches aren't in
+    # the retrospective, so its target is low. "Unreliable" as in D1.8: calibrated to NWM as it is, QA-flagged
+    # (reported apart), never a donor. 244 of 828,288 CONUS catchments, mostly border VPUs.
+    miss = ~xw["nwm_feature_id"].isin(nwm["feature_id"].values)
+    out["missing_reaches"] = miss.groupby(xw["cat_id"]).sum().reindex(out.index).fillna(0).astype(int)
+    out["partial"] = (out.missing_reaches > 0) & (out.missing_reaches < out.nwm_reaches)
+    out["flag"] |= out.partial
     # physically impossible: more runoff than precipitation (AORC forcing, catchment mean)
     if forcings is not None and Path(forcings).exists():
         f = xr.open_dataset(forcings)
