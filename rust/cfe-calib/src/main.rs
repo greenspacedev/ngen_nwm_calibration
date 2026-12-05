@@ -91,6 +91,11 @@ enum Cmd {
         /// window, layout)
         #[arg(long)]
         catchment_series: Option<PathBuf>,
+        /// also write per-catchment model diagnostics from the start of the bundle to the window end
+        /// (CSV: cat_id, volin_m, global mass-balance residual [m] (negative = water created),
+        /// soil_infil_capped / soil_perc_deficit / gw_perc_capped / gw_flux_capped step counts)
+        #[arg(long)]
+        diag: Option<PathBuf>,
     },
     /// Re-score every row of a calibrate.py history.csv with the kernel and compare kge,
     /// flow_kge, et_ratio (and et_noah_mm) with the Python values.
@@ -348,6 +353,7 @@ fn score(
     cats: Option<PathBuf>,
     basin_series: Option<PathBuf>,
     catchment_series: Option<PathBuf>,
+    diag: Option<PathBuf>,
 ) -> Result<(), String> {
     let mut b = Bundle::load(&bundle)?;
     if let Some(p) = &cats {
@@ -368,7 +374,7 @@ fn score(
     }
     let opt = Options { fix_gw_init: fix };
     let keep_sim = basin_series.is_some() || catchment_series.is_some();
-    let rows: Vec<Result<(String, Vec<f64>), String>> = b
+    let rows: Vec<Result<(String, Vec<f64>, String), String>> = b
         .catchments
         .par_iter()
         .map(|c| {
@@ -399,6 +405,21 @@ fn score(
             // diagnostics: daily KGE, KGE of sqrt(flow) (hourly), simulated / NWM volume
             use cfe_calib::flowmetric as fm;
             let sim = scorer.simulate(c, &p, opt, &mut m2);
+            let diag_line = if diag.is_some() {
+                let k = m2.counters;
+                format!(
+                    "{},{},{},{},{},{},{}",
+                    c.id,
+                    cfe_calib::run::py_float(m2.massbal.volin),
+                    cfe_calib::run::py_float(m2.residuals()[0]),
+                    k.soil_infil_capped,
+                    k.soil_perc_deficit,
+                    k.gw_perc_capped,
+                    k.gw_flux_capped
+                )
+            } else {
+                String::new()
+            };
             let obs = &c.obs[scorer.k0..=scorer.k1];
             let kd = fm::metric(fm::Metric::Kge, &fm::aggregate(&sim, 24), &fm::aggregate(obs, 24), None);
             let ks = fm::metric(fm::Metric::Kge, &fm::transform(&sim, fm::Transform::Sqrt, 0.0), &fm::transform(obs, fm::Transform::Sqrt, 0.0), None);
@@ -416,7 +437,7 @@ fn score(
                 cfe_calib::run::py_float(ks),
                 cfe_calib::run::py_float(vr),
                 card_s.join(",")
-            ), if keep_sim { sim } else { Vec::new() }))
+            ), if keep_sim { sim } else { Vec::new() }, diag_line))
         })
         .collect();
     let mut csv = format!(
@@ -429,8 +450,11 @@ fn score(
     if catchment_series.is_some() {
         series_f32.reserve(b.catchments.len() * 2 * n * 4);
     }
+    let mut diag_csv = String::from("cat_id,volin_m,residual_global_m,soil_infil_capped,soil_perc_deficit,gw_perc_capped,gw_flux_capped\n");
     for (r, c) in rows.into_iter().zip(&b.catchments) {
-        let (line, sim) = r?;
+        let (line, sim, dl) = r?;
+        diag_csv.push_str(&dl);
+        diag_csv.push('\n');
         csv.push_str(&line);
         csv.push('\n');
         if catchment_series.is_some() {
@@ -459,6 +483,9 @@ fn score(
             }),
         );
         cfe_calib::series::write(d, &header, &series_f32)?;
+    }
+    if let Some(p) = &diag {
+        std::fs::write(p, &diag_csv).map_err(|e| format!("{}: {e}", p.display()))?;
     }
     if let Some(p) = &basin_series {
         let mut s = String::from("hour,nwm,sim\n");
@@ -489,8 +516,8 @@ fn main() {
                 config, bundle, name, out_root, repo, iterations, seed, resume, fix_gw_init, block, cats,
             })
         }
-        Cmd::Score { bundle, config, params, start, end, fix_gw_init, out, cats, basin_series, catchment_series } => {
-            score(bundle, config, params, &start, &end, fix_gw_init, out, cats, basin_series, catchment_series)
+        Cmd::Score { bundle, config, params, start, end, fix_gw_init, out, cats, basin_series, catchment_series, diag } => {
+            score(bundle, config, params, &start, &end, fix_gw_init, out, cats, basin_series, catchment_series, diag)
         }
         Cmd::Cluster { config, bundle, inputs, lambdas, member_lambdas, out, iterations, seed, heldout_start, heldout_end, repo, threads } => {
             pool(threads);

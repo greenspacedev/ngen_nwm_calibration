@@ -1,7 +1,7 @@
 //! The calibratable parameters, by their CFE BMI names (`set_value` names used in
 //! realization `model_params` and in calibrate.py's `[params.CFE]`).
 
-use crate::config::CfeConfig;
+use crate::config::{CfeConfig, Partitioning, XAJ_DEFAULT_A, XAJ_DEFAULT_B, XAJ_DEFAULT_X};
 use std::fmt;
 
 /// One calibratable parameter. `PetMultiplier` and `GiuhScale` are not in C CFE: the first scales
@@ -24,10 +24,16 @@ pub enum Param {
     AlphaFc,
     PetMultiplier,
     GiuhScale,
+    /// `a_Xinanjiang_inflection_point_parameter` (Xinanjiang only)
+    XajA,
+    /// `b_Xinanjiang_shape_parameter` (Xinanjiang only)
+    XajB,
+    /// `x_Xinanjiang_shape_parameter` (Xinanjiang only)
+    XajX,
 }
 
 impl Param {
-    pub const ALL: [Param; 15] = [
+    pub const ALL: [Param; 18] = [
         Param::B,
         Param::Satpsi,
         Param::Satdk,
@@ -43,6 +49,9 @@ impl Param {
         Param::AlphaFc,
         Param::PetMultiplier,
         Param::GiuhScale,
+        Param::XajA,
+        Param::XajB,
+        Param::XajX,
     ];
 
     /// The CFE BMI name (`pet_multiplier` and `giuh_scale` for the extra parameters).
@@ -63,6 +72,19 @@ impl Param {
             Param::AlphaFc => "alpha_fc",
             Param::PetMultiplier => "pet_multiplier",
             Param::GiuhScale => "giuh_scale",
+            Param::XajA => "a_Xinanjiang_inflection_point_parameter",
+            Param::XajB => "b_Xinanjiang_shape_parameter",
+            Param::XajX => "x_Xinanjiang_shape_parameter",
+        }
+    }
+
+    /// Whether the parameter changes the model under this partitioning scheme: `refkdt` is read
+    /// only by Schaake (bmi_cfe.c:1198), the three Xinanjiang shape parameters only by Xinanjiang.
+    pub fn used_by(self, scheme: &Partitioning) -> bool {
+        match self {
+            Param::Refkdt => matches!(scheme, Partitioning::Schaake),
+            Param::XajA | Param::XajB | Param::XajX => matches!(scheme, Partitioning::Xinanjiang { .. }),
+            _ => true,
         }
     }
 
@@ -105,10 +127,19 @@ pub struct Params {
     pub pet_multiplier: f64,
     /// GIUH time scale (1.0 = the .ini ordinates)
     pub giuh_scale: f64,
+    /// Xinanjiang shape parameters; from the `.ini` when it is Xinanjiang, otherwise the
+    /// `XAJ_DEFAULT_*` template values (unused by Schaake)
+    pub xaj_a: f64,
+    pub xaj_b: f64,
+    pub xaj_x: f64,
 }
 
 impl Params {
     pub fn from_config(c: &CfeConfig) -> Params {
+        let (xaj_a, xaj_b, xaj_x) = match c.partitioning {
+            Partitioning::Xinanjiang { a, b, x, .. } => (a, b, x),
+            Partitioning::Schaake => (XAJ_DEFAULT_A, XAJ_DEFAULT_B, XAJ_DEFAULT_X),
+        };
         Params {
             b: c.b,
             satpsi: c.satpsi,
@@ -125,6 +156,9 @@ impl Params {
             alpha_fc: c.alpha_fc,
             pet_multiplier: 1.0,
             giuh_scale: 1.0,
+            xaj_a,
+            xaj_b,
+            xaj_x,
         }
     }
 
@@ -145,6 +179,9 @@ impl Params {
             Param::AlphaFc => self.alpha_fc,
             Param::PetMultiplier => self.pet_multiplier,
             Param::GiuhScale => self.giuh_scale,
+            Param::XajA => self.xaj_a,
+            Param::XajB => self.xaj_b,
+            Param::XajX => self.xaj_x,
         }
     }
 
@@ -165,6 +202,9 @@ impl Params {
             Param::AlphaFc => &mut self.alpha_fc,
             Param::PetMultiplier => &mut self.pet_multiplier,
             Param::GiuhScale => &mut self.giuh_scale,
+            Param::XajA => &mut self.xaj_a,
+            Param::XajB => &mut self.xaj_b,
+            Param::XajX => &mut self.xaj_x,
         };
         *slot = v;
     }
