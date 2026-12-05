@@ -1,5 +1,6 @@
+import os
 import json, ast, numpy as np, pandas as pd
-X="/home/will/code/BYU Hydroinformatics/ngen_nwm_calibration/runs/x04_t2"
+X=os.environ.get("CAL_WORKSPACE", "<workspace>") + "/ngen_nwm_calibration/runs/x04_t2"
 pc=pd.read_csv("/tmp/claude-1000/s/631384370508/scratchpad/arid/x28_pc.csv",dtype={"gage":str})
 rows=[]
 for g in pc.gage.unique():

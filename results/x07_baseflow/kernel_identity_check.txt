@@ -2,11 +2,11 @@
 01052500 valid identical: 568e6e21863a00d2
 06344600 calib identical: fc323609a6fc801f
 06344600 valid identical: f65091d647467d9e
-error: /home/will/code/BYU Hydroinformatics/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
-error: /home/will/code/BYU Hydroinformatics/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
-error: /home/will/code/BYU Hydroinformatics/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
-cmp: /home/will/code/BYU Hydroinformatics/agents/runs/x07-baseflow-scorecard/scratch/identity/10154200-calib-old.csv: No such file or directory
-error: /home/will/code/BYU Hydroinformatics/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
-error: /home/will/code/BYU Hydroinformatics/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
-error: /home/will/code/BYU Hydroinformatics/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
-cmp: /home/will/code/BYU Hydroinformatics/agents/runs/x07-baseflow-scorecard/scratch/identity/10154200-valid-old.csv: No such file or directory
+error: <workspace>/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
+error: <workspace>/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
+error: <workspace>/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
+cmp: <workspace>/agents/runs/x07-baseflow-scorecard/scratch/identity/10154200-calib-old.csv: No such file or directory
+error: <workspace>/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
+error: <workspace>/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
+error: <workspace>/ngen_nwm_calibration/runs/x04_t2/t2m4-10154200/bundle: No such file or directory (os error 2)
+cmp: <workspace>/agents/runs/x07-baseflow-scorecard/scratch/identity/10154200-valid-old.csv: No such file or directory
