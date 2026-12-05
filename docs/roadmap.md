@@ -7,7 +7,7 @@ Gates from [`methodology.md`](methodology.md) §8. Update the status column and 
 | ID | Gate | Status | What it takes | Blocked by |
 |---|---|---|---|---|
 | G0 | Consolidate | done (2026-12-02) | layer docs and hub; PRs #6–#9, #11–#14 merged; stale branches removed (local and GitHub); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone | |
-| G1 | Freeze T2 + re-baseline | open | D1.4, D1.5 made (2026-12-02); decide D1.3, D1.6; rerun M2 on B-dev, B-confirm, VPU 06, VPU 09 (X0.4) | D1.3, D1.6 |
+| G1 | Freeze T2 + re-baseline | running | T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); `ngencal basin/vpu --t2`. X0.4 on B-dev + B-confirm queued on benchmac; VPU 06 / 09 need the VM | VM for the VPUs |
 | G2 | Skill-loss breakdown | open | ceiling study on B-dev (X2.8), gaps by class | G1 |
 | G3 | Method | open | optimizer, structure variants, ranges, aimed by G2; freeze M3; confirm on B-confirm | G2, X3.14, X3.15 |
 | G4 | Coverage | open | classify_v2 in ngencal, regionalization at VPU scale, B-gap basins | D4.1–D4.3 |

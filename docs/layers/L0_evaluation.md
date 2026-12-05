@@ -54,7 +54,7 @@ tools and reports that use them.
 | X0.5 | Scorecard v0 on the sweep: uncalibrated vs M1 vs M2, B-dev + B-confirm | done | 2026-12-02 | F0.7 |
 | X0.6 | Metric options on existing hourly basin series: KGE, NSE, RMSE, MAE, normalized, E1, sqrt, regime split, lag | done | 2026-12-04 | F0.8, F0.9, F0.10 |
 | X0.7 | Baseflow-period scorecard: nMAE / KGE on base-flow-dominant vs event hours, largest base-flow period per basin, M2 vs M4 | planned | | needs flags from Gus's group (Q0.10) or the filter fallback |
-| X0.4 | Re-baseline: M2 on B-dev, B-confirm, VPU 06, VPU 09 with T2 → the reference scorecard | planned | | gate G1, needs T2 |
+| X0.4 | Re-baseline on T2 (`ngencal --t2`, branch `t2-freeze`): B-dev + B-confirm on benchmac, arms T2·M4, T2·M2, T2+k2·M4 (X1.9 shadow), scorecard vs T1·M2 (12-02); `scripts/mac/t2_rebaseline.sh`. VPU 06 / 09 wait for the VM (VPU mode wired, not yet run) | running | 2026-12-04 | gate G1 |
 
 ## Decisions
 

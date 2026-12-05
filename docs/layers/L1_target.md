@@ -20,8 +20,8 @@ PR #9); QC map: private artifact https://claude.ai/artifact/6zCKb48hGbQkbmpP5Vb5
 | Q1.1 | k² map-area correction of flow targets | done | D1.3: keep NWM as is (A), confirm Mon 12-07; k² tracked as an unreported shadow arm (X1.9) | F1.8, X1.5, D1.3 |
 | Q1.2 | Orphan NWM reaches (in no NextGen flowpath) | done | absorb into the containing divide only (D1.4); `--orphans` does this; becomes the default when T2 is frozen | F1.5, F1.6, F1.13, D1.4 |
 | Q1.3 | Giant cross-border divides | done | own class `giant` (> 1,000 km²): calibrated to the absorbed target, reported apart, not a donor (D1.5) | F1.5, F1.13, D1.5 |
-| Q1.4 | Surface runoff piles onto larger channels | done | D1.6 = arm m (F1.14); wire `cluster` mode into ngencal for T2 | F1.4, F1.12, X1.3, X1.7, D1.6 |
-| Q1.5 | Lake reaches missing local inflow | built | `ngencal --lakes` (branch `lake-surplus`, basin mode); VPU mode still to wire, like `--orphans`; Fulldom only if lake catchments still fail | F1.7, F1.15, X1.10, D1.7 | F1.7, X1.6, D1.7 |
+| Q1.4 | Surface runoff piles onto larger channels | done | D1.6 = arm m (F1.14); in ngencal as `--surface m` (part of `--t2`), basin and VPU mode | F1.4, F1.12, X1.3, X1.7, D1.6 |
+| Q1.5 | Lake reaches missing local inflow | done | `ngencal --lakes` (part of `--t2`), basin and VPU mode (per block, with `--orphans`); Fulldom only if lake catchments still fail | F1.7, F1.15, X1.10, D1.7 | F1.7, X1.6, D1.7 |
 | Q1.6 | Per-catchment trust flag | done | combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column | F1.3, F1.4, F4.1, D1.8 |
 | Q1.7 | Catchments with only some reaches missing (VPU 09) | open | count them; their targets are partial (low) | X5.3 |
 | Q1.8 | Slivers and gauge-tag mismatches | done | `check_targets` flags slivers and runoff > P; gauge tags still checked by hand (Chehalis) | F1.9 |

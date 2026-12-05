@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 22:07",
+ "built": "2026-12-04 22:22",
  "branch": "main",
- "commit": "b86172b + uncommitted docs",
+ "commit": "f8ed85f + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -460,14 +460,15 @@
     },
     {
      "id": "X0.4",
-     "experiment": "Re-baseline: M2 on B-dev, B-confirm, VPU 06, VPU 09 with T2 → the reference scorecard",
-     "status": "planned",
-     "date": "",
-     "result": "gate G1, needs T2",
+     "experiment": "Re-baseline on T2 (`ngencal --t2`, branch `t2-freeze`): B-dev + B-confirm on benchmac, arms T2·M4, T2·M2, T2+k2·M4 (X1.9 shadow), scorecard vs T1·M2 (12-02); `scripts/mac/t2_rebaseline.sh`. VPU 06 / 09 wait for the VM (VPU mode wired, not yet run)",
+     "status": "running",
+     "date": "2026-12-04",
+     "result": "gate G1",
      "layer": 0,
      "kind": "experiments",
      "refs": [
-      "G1"
+      "G1",
+      "X1.9"
      ],
      "backrefs": []
     }
@@ -646,7 +647,7 @@
      "id": "Q1.4",
      "thread": "Surface runoff piles onto larger channels",
      "status": "done",
-     "next_step": "D1.6 = arm m (F1.14); wire `cluster` mode into ngencal for T2",
+     "next_step": "D1.6 = arm m (F1.14); in ngencal as `--surface m` (part of `--t2`), basin and VPU mode",
      "links": "F1.4, F1.12, X1.3, X1.7, D1.6",
      "layer": 1,
      "kind": "threads",
@@ -663,8 +664,8 @@
     {
      "id": "Q1.5",
      "thread": "Lake reaches missing local inflow",
-     "status": "built",
-     "next_step": "`ngencal --lakes` (branch `lake-surplus`, basin mode); VPU mode still to wire, like `--orphans`; Fulldom only if lake catchments still fail",
+     "status": "done",
+     "next_step": "`ngencal --lakes` (part of `--t2`), basin and VPU mode (per block, with `--orphans`); Fulldom only if lake catchments still fail",
      "links": "F1.7, F1.15, X1.10, D1.7",
      "layer": 1,
      "kind": "threads",
@@ -1069,7 +1070,8 @@
      ],
      "backrefs": [
       "D1.3",
-      "Q1.1"
+      "Q1.1",
+      "X0.4"
      ]
     },
     {
@@ -3332,9 +3334,9 @@
    {
     "id": "G1",
     "gate": "Freeze T2 + re-baseline",
-    "status": "open",
-    "what_it_takes": "D1.4, D1.5 made (2026-12-02); decide D1.3, D1.6; rerun M2 on B-dev, B-confirm, VPU 06, VPU 09 (X0.4)",
-    "blocked_by": "D1.3, D1.6"
+    "status": "running",
+    "what_it_takes": "T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); `ngencal basin/vpu --t2`. X0.4 on B-dev + B-confirm queued on benchmac; VPU 06 / 09 need the VM",
+    "blocked_by": "VM for the VPUs"
    },
    {
     "id": "G2",
