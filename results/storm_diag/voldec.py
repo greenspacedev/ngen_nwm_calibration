@@ -1,5 +1,5 @@
 import json, os, numpy as np, pandas as pd
-S="/home/will/code/BYU Hydroinformatics/agents/runs/x07-baseflow-scorecard/scratch"
+S=os.environ.get("CAL_WORKSPACE", "<workspace>") + "/agents/runs/x07-baseflow-scorecard/scratch"
 pc=pd.read_csv(f"{S}/bf44/per_catchment_baseflow.csv",dtype={"gage":str})
 meta=pc[(pc.arm=="t2m4")&(pc.window=="valid")].set_index(["gage","cat_id"])[["qa_ok","group"]]
 rows=[]

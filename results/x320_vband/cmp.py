@@ -1,9 +1,9 @@
 import json, os, ast, numpy as np, pandas as pd
-SC={"M4r":"/home/will/code/BYU Hydroinformatics/agents/runs/x317-pingpong/scratch/scored/M4r",
-    "M4rb":"/home/will/code/BYU Hydroinformatics/agents/runs/x317-pingpong/scratch/scored/M4rb",
+SC={"M4r":os.environ.get("CAL_WORKSPACE", "<workspace>") + "/agents/runs/x317-pingpong/scratch/scored/M4r",
+    "M4rb":os.environ.get("CAL_WORKSPACE", "<workspace>") + "/agents/runs/x317-pingpong/scratch/scored/M4rb",
     "V05":"/tmp/claude-1000/s/631384370508/scratchpad/vband/scored/V05",
     "V3":"/tmp/claude-1000/s/631384370508/scratchpad/vband/scored/V3"}
-MK="/home/will/code/BYU Hydroinformatics/agents/runs/x07-baseflow-scorecard/scratch/masks44/b080_t090"
+MK=os.environ.get("CAL_WORKSPACE", "<workspace>") + "/agents/runs/x07-baseflow-scorecard/scratch/masks44/b080_t090"
 gs=sorted(os.listdir(SC["V05"]))
 rows=[]
 for arm,root in SC.items():

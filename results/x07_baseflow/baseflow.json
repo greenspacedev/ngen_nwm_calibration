@@ -1,5 +1,5 @@
 {
- "masks": "/home/will/code/BYU Hydroinformatics/agents/runs/x07-baseflow-scorecard/scratch/masks44/b080_t090",
+ "masks": "<workspace>/agents/runs/x07-baseflow-scorecard/scratch/masks44/b080_t090",
  "basins": 44,
  "arms": [
   "t2m2",
