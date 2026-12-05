@@ -49,7 +49,8 @@ def evaluate(run: Run):
     _, area = C.load_template(w)
     cats = list(area.index)
     windows = {"calib": (p["calib_start"], p["calib_end"]), "valid": (p["valid_start"], p["valid_end"])}
-    full = pd.date_range(p["calib_start"], p["valid_end"], freq="h")
+    # both windows, in either order (the C1o oracle calibrates on the later years)
+    full = pd.date_range(min(p["calib_start"], p["valid_start"]), max(p["calib_end"], p["valid_end"]), freq="h")
     obs = pd.DataFrame(C.load_target(run.nwm_targets, cats, full), index=full, columns=cats)
     # scaled targets (--targets budget / k2): also score against plain NWM, for comparison with nwm runs
     raw = pd.DataFrame(C.load_target(run.nwm, cats, full), index=full, columns=cats) if run.nwm_targets != run.nwm else obs

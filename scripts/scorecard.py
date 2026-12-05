@@ -103,7 +103,7 @@ def score(a):
                 raise SystemExit(f"{name} {gage} {win}: {r.stderr.strip()[-400:]}")
         tc = Path(cfg["run"]["nwm_dir"]) / "target_check.csv"
         tcd = pd.read_csv(tc).set_index("divide_id") if tc.exists() else pd.DataFrame()
-        flags = tcd["flag"].astype(bool).to_dict() if "flag" in tcd else {}
+        flags = qa_flags(tcd)
         giant = tcd.index[tcd["area_km2"] > GIANT_KM2].tolist() if "area_km2" in tcd else []
         cls = json.loads((run / "classify.json").read_text()) if (run / "classify.json").exists() else {}
         man = src / "manifest.json"
@@ -118,6 +118,26 @@ def score(a):
 # ---------------------------------------------------------------- report
 GROUP_OVERRIDE = {"10329500": "arid-like"}
 GIANT_KM2 = 1000.0  # D1.5, same cut as scripts/fetch_nwm.py  # scripts/brief/collect.py
+LOW_YIELD_MM = 1.0  # D1.10, same floor as scripts/fetch_nwm.py
+
+
+def qa_flags(tcd: pd.DataFrame) -> dict:
+    """QA flag per catchment from a target_check table; the low-yield floor (D1.10) is applied here too,
+    so target checks cached before the low_yield column existed get it."""
+    fl = tcd["flag"].astype(bool) if "flag" in tcd else pd.Series(False, index=tcd.index)
+    if "runoff_mm_yr" in tcd:
+        fl = fl | (tcd["runoff_mm_yr"].fillna(0) < LOW_YIELD_MM)
+    return fl.to_dict()
+
+
+def qa_now(i: dict) -> dict:
+    """QA flags from the run's current target check (falls back to those stored at score time)."""
+    try:
+        cfg = tomllib.loads((Path(i["source"]) / "stage2.toml").read_text())
+        tc = Path(cfg["run"]["nwm_dir"]) / "target_check.csv"
+        return qa_flags(pd.read_csv(tc).set_index("divide_id"))
+    except (OSError, KeyError, ValueError):
+        return i["qa_flag"]
 
 
 def pegged(params: pd.DataFrame, ranges: dict) -> float:
@@ -152,6 +172,7 @@ def load(root: Path) -> tuple[pd.DataFrame, dict]:
         v["arm"], v["gage"], v["set"] = arm, gage, i["set"]
         v["group"] = GROUP_OVERRIDE.get(gage, i["class"])
         v["giant"] = v.index.isin(i.get("giant", []))
+        i["qa_flag"] = qa_now(i)
         v["qa_ok"] = np.array([not i["qa_flag"].get(c, True) for c in v.index]) & ~v["giant"].to_numpy()
         rows.append(v.reset_index())
         if not i["uncalibrated"]:
