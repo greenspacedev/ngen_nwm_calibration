@@ -61,9 +61,9 @@ def prep(a):
         assert 0 < k0 < k1 < n, (k0, k1, n)
         ser = np.fromfile(d / "bundle" / "series.f64", "<f8").reshape(len(cats), 3, n)
         for i, c in enumerate(cats):
-            c["et_obs_mm"] = float(ser[i, 1, k0 + 1:k1 + 1].sum())
+            c["et_obs_mm"] = repr(float(ser[i, 1, k0 + 1:k1 + 1].sum()))
             if "p_win_mm" in c:
-                c["p_win_mm"] = float(ser[i, 2, k0:k1 + 1].sum())
+                c["p_win_mm"] = repr(float(ser[i, 2, k0:k1 + 1].sum()))
         meta.update(score_start=s, score_end=e, k0=k0, k1=k1)
         mp.write_text(json.dumps(meta, indent=1))
         for cfg in d.glob(f"config_{ARM}_p*.toml"):
