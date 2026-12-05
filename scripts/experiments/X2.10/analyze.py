@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 
-def catchment_rows(scored: Path, masks: Path, arm: str) -> pd.DataFrame:
+def catchment_rows(scored: Path, masks: Path, arm: str, start: str | None = None) -> pd.DataFrame:
     rows = []
     for gd in sorted((scored / arm).iterdir()):
         g = gd.name
@@ -33,6 +33,12 @@ def catchment_rows(scored: Path, masks: Path, arm: str) -> pd.DataFrame:
         x = np.fromfile(sd / "series.f32", np.float32).reshape(len(cats), 2, n).astype(float)
         m = np.fromfile(masks / g / "baseflow_mask.u8", np.uint8).reshape(len(mh["catchments"]), mh["n_steps"])
         m = m[:, h["k0"]:h["k1"] + 1]
+        off = 0
+        if start:  # evaluate from `start` to the window end only (nMAE / KGE recomputed from the series)
+            t0 = pd.Timestamp(mh["bundle_start_time"])
+            off = int((pd.Timestamp(start) - t0) / pd.Timedelta("1h")) - h["k0"]
+            assert 0 < off < n, (start, off, n)
+            x, m = x[:, :, off:], m[:, off:]
         mi = {c: i for i, c in enumerate(mh["catchments"])}
         for i, c in enumerate(cats):
             if qa.get(c, False):
@@ -45,6 +51,13 @@ def catchment_rows(scored: Path, masks: Path, arm: str) -> pd.DataFrame:
             r = {"arm": arm, "gage": g, "cat_id": c, "group": info.get("class"),
                  "nmae": sv.loc[c, "nmae"], "kge": sv.loc[c, "kge"], "log_nse": sv.loc[c, "log_nse"],
                  "nmae_ev": np.abs(s - q)[ev].mean() / mu, "nmae_bf": np.abs(s - q)[bf].mean() / mu}
+            if start:
+                f = np.isfinite(q)
+                qq, ss = q[f], s[f]
+                r["nmae"] = np.abs(ss - qq).mean() / qq.mean()
+                rr = np.corrcoef(ss, qq)[0, 1]
+                r["kge"] = 1 - np.sqrt((rr - 1) ** 2 + (ss.std() / qq.std() - 1) ** 2 + (ss.mean() / qq.mean() - 1) ** 2)
+                r["log_nse"] = np.nan
             d_ev = ev[1:] & ev[:-1]
             r["flash"] = np.std(np.diff(s)[d_ev]) / max(np.std(np.diff(q)[d_ev]), 1e-12) if d_ev.sum() > 10 else np.nan
             e = np.flatnonzero(np.diff(np.r_[0, ev.astype(np.int8), 0]))
@@ -77,12 +90,13 @@ def main():
     ap.add_argument("--arms", required=True)
     ap.add_argument("--param", help="extra calibrated parameter to summarize (CFE.<name> in params.csv)")
     ap.add_argument("--out")
+    ap.add_argument("--from", dest="start", help="evaluate from this time to the end of the held-out window only")
     a = ap.parse_args()
     scored, masks = Path(a.scored), Path(a.masks)
     arms = [a.ref] + a.arms.split(",")
-    d = pd.concat([catchment_rows(scored, masks, arm) for arm in arms])
+    d = pd.concat([catchment_rows(scored, masks, arm, a.start) for arm in arms])
     cols = ["nmae", "kge", "log_nse", "nmae_ev", "nmae_bf", "flash", "big"]
-    L = [f"# held-out WY2020-21, QA-passing catchments, ref {a.ref}", "",
+    L = [f"# held-out {'from ' + a.start if a.start else 'WY2020-21'}, QA-passing catchments, ref {a.ref}", "",
          "## Medians", "", d.groupby("arm")[cols].median().round(3).to_markdown(), ""]
     d["nonarid"] = ~d.group.str.startswith("arid")
     L += ["## Medians by class", "", d.groupby(["group", "arm"])[cols].median().round(3).to_markdown(), ""]
