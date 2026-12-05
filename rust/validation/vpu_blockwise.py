@@ -70,21 +70,46 @@ def main():
                 fn(s, work, b, a)
                 V.log(f"{b} {st}: {time.time() - t:.0f} s")
         bundle = work / "bundles" / b
-        per = []
+        m_form = s.get("surface") == "m"
+        sin = bd / "surface"
+        if m_form and not (sin / "member_m.csv").exists():
+            # D1.6 form m inputs for this block: components, clusters, flag (vs the block's median)
+            bd.mkdir(parents=True, exist_ok=True)
+            V.run([sys.executable, V.REPO / "scripts" / "surface_groups.py", bundle, sin, "--nwm",
+                   V.nwm_dir(s, work, b), "--basin", V.REPO / s["basin"], "--member-lambdas"], lg)
+        per, obj = [], {}
         for sd in range(1, a.seeds + 1):
             name = f"seed{sd}"
             if not (bd / name / "best_params.csv").exists():
                 t = time.time()
-                cmd = [V.CFE_CALIB, "calibrate", V.REPO / s["config"], "--bundle", bundle, "--name", name,
-                       "--out-root", bd, "--seed", sd, "--threads", a.threads]
-                if (bd / name / "checkpoint").exists():
-                    cmd.append("--resume")
                 bd.mkdir(parents=True, exist_ok=True)
+                if m_form:
+                    cmd = [V.CFE_CALIB, "cluster", V.REPO / s["config"], "--bundle", bundle, "--inputs", sin,
+                           "--lambdas", sin / "lambda_none.csv", "--member-lambdas", sin / "member_m.csv",
+                           "--out", bd / name, "--seed", sd, "--threads", a.threads, "--repo", V.REPO]
+                else:
+                    cmd = [V.CFE_CALIB, "calibrate", V.REPO / s["config"], "--bundle", bundle, "--name", name,
+                           "--out-root", bd, "--seed", sd, "--threads", a.threads]
+                    if (bd / name / "checkpoint").exists():
+                        cmd.append("--resume")
                 V.run(cmd, lg)
                 V.log(f"{b} {name}: {time.time() - t:.0f} s")
             per.append(pd.read_csv(bd / name / "best_params.csv", dtype={"cat_id": str}).assign(seed=sd))
-        best = (pd.concat(per).sort_values("kge", ascending=False).groupby("cat_id", sort=False).head(1)
-                .sort_values("cat_id"))
+            if m_form:
+                obj[sd] = pd.read_csv(bd / name / "cluster_objective.csv", dtype={"group": str}).set_index("group")
+        stack = pd.concat(per)
+        best = stack.sort_values("kge", ascending=False).groupby("cat_id", sort=False).head(1).set_index("cat_id")
+        if m_form:
+            # a cluster with flagged members keeps one seed for all of them (best cluster objective)
+            g = pd.read_csv(sin / "groups.csv", dtype={"cat_id": str, "group": str}).set_index("cat_id")
+            o = pd.DataFrame({sd: d.objective for sd, d in obj.items()})
+            lam = obj[1].lambda_mean
+            st = stack.set_index("cat_id")
+            for grp, sd in o.loc[lam[lam > 0].index].idxmax(axis=1).items():
+                mem = g.index[g.group == grp].intersection(best.index)
+                rows = st[st.seed == sd].loc[mem]
+                best.loc[mem, rows.columns] = rows
+        best = best.reset_index().sort_values("cat_id")
         best[["cat_id", "seed"]].to_csv(bd / "best_seed.csv", index=False)
         best.drop(columns="seed").to_csv(bd / "best_params.csv", index=False)
         base = bd / "baseline_params.csv"

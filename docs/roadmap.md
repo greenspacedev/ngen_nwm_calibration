@@ -6,9 +6,9 @@ Gates from [`methodology.md`](methodology.md) §8. Update the status column and 
 
 | ID | Gate | Status | What it takes | Blocked by |
 |---|---|---|---|---|
-| G0 | Consolidate | done (2026-12-02) | layer docs and hub; PRs #6–#9, #11–#14 merged; local stale branches removed (merged GitHub branches: Will deletes); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone | |
-| G1 | Freeze T2 + re-baseline | open | D1.4, D1.5 made (2026-12-02); decide D1.3, D1.6; rerun M2 on B-dev, B-confirm, VPU 06, VPU 09 (X0.4) | D1.3, D1.6 |
-| G2 | Skill-loss breakdown | open | ceiling study on B-dev (X2.8), gaps by class | G1 |
+| G0 | Consolidate | done (2026-12-02) | layer docs and hub; PRs #6–#9, #11–#14 merged; stale branches removed (local and GitHub); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone | |
+| G1 | Freeze T2 + re-baseline | running | T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 running on benchmac (B-dev + B-confirm, T2·M4 / T2·M2 / T2+k2·M4); VPU 06 / 09 and the CONUS trust flag need the VM | VM for the VPUs and CONUS means |
+| G2 | Skill-loss breakdown | open | ceiling card defined (L2 Detail); X2.8 (C1 ceiling + C1o oracle, B-dev, ~10 h) queued on benchmac after X0.4 | G1 (X0.4's t2m4 arm) |
 | G3 | Method | open | optimizer, structure variants, ranges, aimed by G2; freeze M3; confirm on B-confirm | G2, X3.14, X3.15 |
 | G4 | Coverage | open | classify_v2 in ngencal, regionalization at VPU scale, B-gap basins | D4.1–D4.3 |
 | G5 | Regional | open | 3–4 diverse VPUs, including the locked VPU, on the VM | Q5.3 (VM), D0.3 |
@@ -16,7 +16,21 @@ Gates from [`methodology.md`](methodology.md) §8. Update the status column and 
 
 Layer 5 tooling (Rust phase 4, VM, data prep) and reporting run alongside every gate.
 
-## This week (2026-12-02 → lab review Fri 2026-12-05)
+## This week (from 2026-12-05)
+
+Order = priority.
+
+| Day | Work | IDs |
+|---|---|---|
+| Sat (Claude) | X0.4 results: scorecard T2·M4 vs T2·M2 vs T1·M2; decide M4 (Q3.10); X1.9 shadow read | X0.4, Q3.10, X1.9 |
+| Sat–Sun (benchmac) | X2.8 ceiling (`scripts/mac/x28_ceiling.sh`, ~10 h), then the ceiling card | G2, Q2.1 |
+| Mon (Will) | Confirm D1.3 (plain NWM flow). Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance | D1.3, D0.5, D0.6, D2.2, D4.3 |
+| Mon (Will) | Ask Gus's group for base-flow-dominant flags for the 44 sweep basins; ask James for Ayman Nassar's DDS screenshots | Q0.10, Q3.11 |
+| when the VM is up | VPU 06 / 09 on T2 (first end-to-end VPU run with `--t2`); CONUS 5-year target means for the trust flag; Jemez diagnosis | X0.4, Q1.6, Q2.10 |
+| after G2 | Base-flow scorecard, then ping-pong calibration on B-dev humid basins; optimizer bake-off under M4, aimed by the card | X0.7, X3.17, X3.18 |
+| any | Physical checks on calibrated params; median-normalized column; share metric definitions with Jared (TEEHR) and Aubrey; Iman's snow track is his, after January | Q3.13, Q0.9, Q0.12, D0.8, Q2.11 |
+
+## Past week (2026-12-02 → 12-04)
 
 | Day | Work | IDs |
 |---|---|---|
@@ -29,8 +43,9 @@ Layer 5 tooling (Rust phase 4, VM, data prep) and reporting run alongside every 
 | Thu (Will) | decide D1.8 and the locked VPU (D0.3); D1.3 / D1.6 go to Friday | G1 |
 | Thu | meeting prep: Will presents from the paper; Claude makes a reading copy with more detail (scorecard F0.7, F3.14–F3.19), plus the six Friday questions | Q0.8 |
 | Thu night | re-baseline on B-dev + B-confirm with T1 and T1 + k² as paired arms, from `~/cal/ngencal-main`, scored with `scripts/scorecard.py` (VPUs wait for the VM) | X0.4 |
-| Fri | lab review; record answers as decisions; freeze T2 | Q0.8, G1 |
+| Fri 12-04 | review held (Gus Williams): metric, optimizer, base flow, snow. Target questions not reached; T2 not frozen | Q0.8, G1 |
+| Fri 12-04 (Will + Claude) | target layer settled: D1.3 (A, confirm Mon), D1.6 (form m, X1.7), D1.7 (lake inflow), D1.8, D1.9, D1.10; T2 frozen as `--t2`; X0.4 launched on benchmac | G1 |
 
 ## Merge order (2026-12-02)
 
-All merged: #6–#9, #11–#14. New work: short branches, one PR each.
+Merged: #6–#9, #11–#16. Open: #17 (2026-12-04), one PR for the layer docs plus the T2 code (branches `mae-objective`, `x17-clusters`, `lake-surplus`, `t2-freeze`, `structure-runner`). New work: short branches, one PR each.

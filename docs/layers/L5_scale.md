@@ -18,7 +18,7 @@ the CLI design in [`cli_plan.md`](../cli_plan.md), and phase 4 notes in [`notes_
 |---|---|---|---|---|
 | Q5.1 | `ngencal vpu` (whole-VPU calibration) | done | merged (PR #6); still to add: stage 1, USGS and classify_v2 in VPU mode | F5.3, X5.2, X5.3 |
 | Q5.2 | Rust kernel phase 4 (bulk data prep, VPU driver) | running | student account, branch `cfe-rust` | F5.1 |
-| Q5.3 | Benchmark VM | open | rebuild on the new Proxmox VM (old one destroyed 2026-11-24); README step by step | |
+| Q5.3 | Benchmark VM | done | rebuilt 2026-12-03 (24 vCPU EPYC 7532, 119 GiB, 856 GB /data); CPU type `host` since 2026-12-04 (ngiab-prep needs AVX); reproduces the Mac (F5.8); down since 2026-12-04 ~20:30 UTC (waiting on it: VPU 06 / 09 on T2, CONUS target means, Jemez diagnosis); next: VPU timing (X5.5) | F5.8, X5.6 |
 | Q5.4 | Forcing prep cost and reliability | open | VPU 09 prep took 2 h 11 m, 19.6 GB; ngiab-prep hangs, hence a watchdog | F5.4 |
 | Q5.5 | Run manifests and method versions (methodology §2) | done | merged (PR #13); the Mac runs from the clone `~/cal/ngencal-main` (checked 2026-12-02: tag and commit recorded) | D0.4 |
 | Q5.6 | QC map tool / OmniMap merge | decide | share it, and merge into Josh's OmniMap (D5.3) | X1.4 |
@@ -36,6 +36,7 @@ the CLI design in [`cli_plan.md`](../cli_plan.md), and phase 4 notes in [`notes_
 | F5.5 | With `enable_cache: false` (the NGIAB default), ngen reads the wrong catchment's forcing rows whenever a process holds a subset of the file (all MPI runs). Came in with CIROH-UA/ngen PR #40. | E | | `docs/ngen-netcdf-forcing-bug.txt` | current |
 | F5.6 | The native engine is bit-identical to Docker on Linux. macOS is not bit-identical (median KGE diff ~5e-5) and needs `-ffp-contract=off` on Noah and CFE. | E | | `engine/build_native.sh`; PR #1, #4 | current |
 | F5.7 | Stage 1 dominates a basin's compute: Noah ~27 ms per catchment-year plus ~0.14 s per launch. Noah-only runs with f64 output take 0.39 → 0.31 s per iteration, same search path. | E | Black R VT | strategy history 2026-11-30 | current |
+| F5.8 | The VM reproduces the Mac: Greenbrier 03180500 (T1 · M2 · B-dev, 4c9afbe) gives held-out 0.031 → 0.563 vs 0.566 on benchmac. Calibration years (0.704), ET/NWM (1.292), outlet vs USGS (0.74) and seeds (0.44–0.47) are identical. 5m48 end to end on 24 threads: prep 2m15, targets 1m07, snow 2m03, calibrate 11 s. ngiab-prep needs AVX: it dies with SIGILL on the generic QEMU CPU. | E | Greenbrier | `runs/m2rb-03180500` (VM and benchmac); `vm-setup/README.md` | current |
 
 ## Experiments
 
@@ -45,7 +46,8 @@ the CLI design in [`cli_plan.md`](../cli_plan.md), and phase 4 notes in [`notes_
 | X5.2 | VPU 06 full region (blockwise kernel, benchmac) | done | 2026-11-30 | F5.3 |
 | X5.3 | VPU 09 through `ngencal vpu` (first end-to-end CLI run) | done | 2026-12-01 | F5.3, F1.10 |
 | X5.4 | Rust kernel phases 0–3 and parity test | done | 2026-11-26 | F5.1 |
-| X5.5 | VM timing of a VPU (sets the budget, D3.3) | planned | | waits on Q5.3 |
+| X5.5 | VM timing of a VPU (sets the budget, D3.3) | planned | | VM ready (Q5.3) |
+| X5.6 | VM repro: Greenbrier 03180500 M2 at 4c9afbe vs benchmac | done | 2026-12-04 | F5.8 |
 
 ## Decisions
 

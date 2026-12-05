@@ -1,7 +1,7 @@
 {
- "built": "2026-12-02 20:27",
+ "built": "2026-12-04 23:09",
  "branch": "main",
- "commit": "4c9afbe + uncommitted docs",
+ "commit": "f5cab39 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -108,16 +108,105 @@
     },
     {
      "id": "Q0.8",
-     "thread": "Lab review, Friday 2026-12-05",
-     "status": "running",
-     "next_step": "Will presents from the paper; Thursday: a detailed reading copy of the paper; six questions in the hub",
-     "links": "D0.4",
+     "thread": "Lab review (\"Statistics for calibration\", Gus Williams, Fri 2026-12-04)",
+     "status": "done",
+     "next_step": "held 12-04 with James, Gus, Iman Maghami, Aubrey; transcript in Will's bundle `CalibrationAndEvaluation.zip`. It covered metric, optimizer, base flow, snow. The six target/scope questions (D1.3, D1.6, D0.5, D0.6, D2.2, D4.3) were NOT discussed: take them to James",
+     "links": "D0.4, Q0.10–Q0.13",
      "layer": 0,
      "kind": "threads",
      "refs": [
-      "D0.4"
+      "D0.4",
+      "D0.5",
+      "D0.6",
+      "D1.3",
+      "D1.6",
+      "D2.2",
+      "D4.3",
+      "Q0.10",
+      "Q0.13"
      ],
      "backrefs": []
+    },
+    {
+     "id": "Q0.9",
+     "thread": "Error metric vs KGE (professor, 12-04 review): measure plain distance from NWM",
+     "status": "done",
+     "next_step": "nMAE is the headline, KGE second (D0.7); scorecard, evaluate and report lead with nMAE (PR #17); the objective itself is Q3.10. Gus (12-04) asked for RMSE normalized by mean **or median** flow so the Jemez and the Snake compare: add a median-normalized column",
+     "links": "X0.6, F0.8, F0.9, F0.10, D0.7",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.7",
+      "F0.10",
+      "F0.8",
+      "F0.9",
+      "Q3.10",
+      "X0.6"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.10",
+     "thread": "Baseflow-period scoring (Gus): score the largest base-flow period, not only the largest peak; split error by base-flow-dominant vs event hours",
+     "status": "open",
+     "next_step": "Gus's group offers 0/1 base-flow-dominant flags for all NWM reaches and gauges: Will to request them for the 44 sweep basins; fallback a digital filter (Eckhardt) on the NWM target",
+     "links": "X0.7, F2.10, Q3.12",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "F2.10",
+      "Q3.12",
+      "X0.7"
+     ],
+     "backrefs": [
+      "Q0.8",
+      "Q3.12",
+      "X0.7",
+      "X3.17"
+     ]
+    },
+    {
+     "id": "Q0.11",
+     "thread": "Timing / shape metrics: spectral angle (timing without magnitude), Fourier peakiness",
+     "status": "open",
+     "next_step": "diagnostic only, low priority: best-lag test already finds no time shift (F0.10)",
+     "links": "F0.10",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "F0.10"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.12",
+     "thread": "Shared statistics with the routing-only work (Aubrey) and Jared Johnson's TEEHR fit statistics for CFE-NOM",
+     "status": "decide",
+     "next_step": "send Jared and Aubrey the D0.7 metric definitions and `scripts/scorecard.py`, so both projects report the same error metrics (Gus: routing-only should also use an error, not a skill score)",
+     "links": "D0.7, D0.8",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "D0.7",
+      "D0.8"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q0.13",
+     "thread": "\"KGE 0.9 vs 0.3 with near-zero visible offsets\" and \"no NWM line after April 2020\" (meeting plots)",
+     "status": "running",
+     "next_step": "B-dev targets have no gaps (F0.11), so the missing orange line is most likely the blue line drawn over it; still check the B-confirm basins in the figure, and plot base-flow-dominant periods where KGE collapses",
+     "links": "F0.11, F0.8",
+     "layer": 0,
+     "kind": "threads",
+     "refs": [
+      "F0.11",
+      "F0.8"
+     ],
+     "backrefs": [
+      "Q0.8"
+     ]
     }
    ],
    "findings": [
@@ -191,7 +280,9 @@
      "layer": 0,
      "kind": "findings",
      "refs": [],
-     "backrefs": []
+     "backrefs": [
+      "F3.24"
+     ]
     },
     {
      "id": "F0.6",
@@ -219,6 +310,68 @@
       "Q0.1",
       "Q0.3",
       "X0.5"
+     ]
+    },
+    {
+     "id": "F0.8",
+     "finding": "KGE and absolute error rank basins differently (Spearman 0.77; KGE vs NSE 0.94). Sipsey Fk: KGE 0.92 (#1 of 44) but hourly MAE 45% of mean flow (#21). Diamond R: KGE 0.44 (#31) but MAE 23% (#5); NWM barely varies there (CV 0.33), so α 1.52 sinks KGE and NSE.",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44, basin sums",
+     "evidence": "`brief_build/metric_options/summary.md` (outside the repo)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.13",
+      "Q0.9",
+      "X0.6"
+     ]
+    },
+    {
+     "id": "F0.9",
+     "finding": "Normalized RMSE mostly tracks flashiness (Spearman with NWM CV 0.71 humid), and in flashy arid basins the top 1% of hours carry 70–96% of squared error. MAE ÷ mean flow (nMAE) is steadier (0.36) and reads directly as \"typically off by X% of mean flow\". M2 beats M1 under every metric (37–43 of 44 basins).",
+     "label": "E",
+     "tags": "T1 · M1/M2 · sweep-44",
+     "evidence": "same",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "D0.7",
+      "Q0.9",
+      "X0.6"
+     ]
+    },
+    {
+     "id": "F0.10",
+     "finding": "Recessions carry the most error: humid median nMAE 0.42 splits rising 0.13 / recession 0.17 / low 0.08 (arid 0.37 / 0.51 / 0.17). The error is not a time shift: best lag within ±48 h is 0 in most basins and removes almost nothing.",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44",
+     "evidence": "same",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.11",
+      "Q0.9",
+      "X0.6"
+     ]
+    },
+    {
+     "id": "F0.11",
+     "finding": "Held-out NWM targets on B-dev are complete: 24 basins × 17,544 hours (WY2020–21), no missing and no zero hours. The \"no NWM line after April 2020\" seen in the meeting figure is not a target gap in B-dev.",
+     "label": "E",
+     "tags": "T1 · B-dev",
+     "evidence": "`brief_build/x_mae_local/series/*.M2.csv`; check 2026-12-04",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q0.13"
      ]
     }
    ],
@@ -276,17 +429,57 @@
      "backrefs": []
     },
     {
-     "id": "X0.4",
-     "experiment": "Re-baseline: M2 on B-dev, B-confirm, VPU 06, VPU 09 with T2 → the reference scorecard",
-     "status": "planned",
-     "date": "",
-     "result": "gate G1, needs T2",
+     "id": "X0.6",
+     "experiment": "Metric options on existing hourly basin series: KGE, NSE, RMSE, MAE, normalized, E1, sqrt, regime split, lag",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F0.8, F0.9, F0.10",
      "layer": 0,
      "kind": "experiments",
      "refs": [
-      "G1"
+      "F0.10",
+      "F0.8",
+      "F0.9"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q0.9"
+     ]
+    },
+    {
+     "id": "X0.7",
+     "experiment": "Baseflow-period scorecard: nMAE / KGE on base-flow-dominant vs event hours, largest base-flow period per basin, M2 vs M4",
+     "status": "planned",
+     "date": "",
+     "result": "needs flags from Gus's group (Q0.10) or the filter fallback",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "Q0.10"
+     ],
+     "backrefs": [
+      "Q0.10"
+     ]
+    },
+    {
+     "id": "X0.4",
+     "experiment": "Re-baseline on T2 (`ngencal --t2`, PR #17): B-dev + B-confirm on benchmac, arms T2·M4, T2·M2, T2+k2·M4 (X1.9 shadow), scorecard vs T1·M2 (12-02); `scripts/mac/t2_rebaseline.sh`. VPU 06 / 09 wait for the VM (VPU mode wired, not yet run). First basins found a kernel bug: a zero-target member froze its whole cluster's search (cfe-calib cluster, fixed in ec42c40; only 09447800 hit it, rerun in a retry pass)",
+     "status": "running",
+     "date": "2026-12-04",
+     "result": "gate G1",
+     "layer": 0,
+     "kind": "experiments",
+     "refs": [
+      "G1",
+      "X1.9"
+     ],
+     "backrefs": [
+      "F1.18",
+      "Q1.10",
+      "Q2.1",
+      "Q3.10",
+      "X1.9",
+      "X3.16"
+     ]
     }
    ],
    "decisions": [
@@ -313,6 +506,7 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "D0.7",
       "Q0.1"
      ]
     },
@@ -353,7 +547,8 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
-      "Q0.2"
+      "Q0.2",
+      "Q0.8"
      ]
     },
     {
@@ -365,7 +560,41 @@
      "layer": 0,
      "kind": "decisions",
      "refs": [],
-     "backrefs": []
+     "backrefs": [
+      "Q0.8",
+      "Q3.13"
+     ]
+    },
+    {
+     "id": "D0.7",
+     "decision": "Primary metric: held-out hourly nMAE vs the NWM target (mean abs error / mean NWM flow), KGE kept as the second column; nRMSE kept as a flashiness / peak-error flag (F0.9). Replaces D0.2's headline.",
+     "status": "made",
+     "who": "Will (after the professor's 12-04 review)",
+     "date": "2026-12-04",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [
+      "D0.2",
+      "F0.9"
+     ],
+     "backrefs": [
+      "Q0.12",
+      "Q0.9",
+      "Q3.10"
+     ]
+    },
+    {
+     "id": "D0.8",
+     "decision": "Share the metric definitions and scorecard with Jared Johnson (TEEHR) and Aubrey (routing-only)",
+     "status": "pending",
+     "who": "Will + James",
+     "date": "",
+     "layer": 0,
+     "kind": "decisions",
+     "refs": [],
+     "backrefs": [
+      "Q0.12"
+     ]
     }
    ]
   },
@@ -379,15 +608,16 @@
     {
      "id": "Q1.1",
      "thread": "k² map-area correction of flow targets",
-     "status": "decide",
-     "next_step": "adopt or not (D1.3); `--targets k2` is available in ngencal (PR #9), default stays `nwm`",
+     "status": "done",
+     "next_step": "D1.3: keep NWM as is (A), confirm Mon 12-07; k² tracked as an unreported shadow arm (X1.9)",
      "links": "F1.8, X1.5, D1.3",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.3",
       "F1.8",
-      "X1.5"
+      "X1.5",
+      "X1.9"
      ],
      "backrefs": []
     },
@@ -425,14 +655,15 @@
     {
      "id": "Q1.4",
      "thread": "Surface runoff piles onto larger channels",
-     "status": "decide",
-     "next_step": "clusters (a) vs area redistribution (b) vs fallback (c) (D1.6)",
+     "status": "done",
+     "next_step": "D1.6 = arm m (F1.14); in ngencal as `--surface m` (part of `--t2`), basin and VPU mode",
      "links": "F1.4, F1.12, X1.3, X1.7, D1.6",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.6",
       "F1.12",
+      "F1.14",
       "F1.4",
       "X1.3",
       "X1.7"
@@ -442,22 +673,23 @@
     {
      "id": "Q1.5",
      "thread": "Lake reaches missing local inflow",
-     "status": "open",
-     "next_step": "test with Fulldom_hires (D1.7)",
-     "links": "F1.7, X1.6, D1.7",
+     "status": "done",
+     "next_step": "`ngencal --lakes` (part of `--t2`), basin and VPU mode (per block, with `--orphans`); Fulldom only if lake catchments still fail",
+     "links": "F1.7, F1.15, X1.10, D1.7",
      "layer": 1,
      "kind": "threads",
      "refs": [
       "D1.7",
+      "F1.15",
       "F1.7",
-      "X1.6"
+      "X1.10"
      ],
      "backrefs": []
     },
     {
      "id": "Q1.6",
      "thread": "Per-catchment trust flag",
-     "status": "built",
+     "status": "done",
      "next_step": "combine Budyko band (classify_v2), bucket/grid ratio and runoff checks into one QA column",
      "links": "F1.3, F1.4, F4.1, D1.8",
      "layer": 1,
@@ -473,15 +705,19 @@
     {
      "id": "Q1.7",
      "thread": "Catchments with only some reaches missing (VPU 09)",
-     "status": "open",
-     "next_step": "count them; their targets are partial (low)",
-     "links": "X5.3",
+     "status": "done",
+     "next_step": "D1.9: QA-flagged \"unreliable\" (`check_targets` column `partial`)",
+     "links": "F1.16, X5.3",
      "layer": 1,
      "kind": "threads",
      "refs": [
+      "D1.9",
+      "F1.16",
       "X5.3"
      ],
-     "backrefs": []
+     "backrefs": [
+      "D1.9"
+     ]
     },
     {
      "id": "Q1.8",
@@ -495,6 +731,37 @@
       "F1.9"
      ],
      "backrefs": []
+    },
+    {
+     "id": "Q1.9",
+     "thread": "Lakes that lose water (outflow < inflow): D1.7 adds nothing, so flowpaths below them run high vs NWM (VPU 09: 85 of 320 lakes, 60 of 985 below-lake flowpaths > 1.1)",
+     "status": "open",
+     "next_step": "left as is for now; decide once a basin with such a lake can be calibrated and checked",
+     "links": "F1.15",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.7",
+      "F1.15"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q1.10",
+     "thread": "Near-zero targets: nMAE's normalizer is ~0, so scores run to the hundreds or thousands whatever the fit (found on 09447800 in X0.4)",
+     "status": "done",
+     "next_step": "D1.10: below 1 mm/yr QA-flagged \"unreliable\" (`check_targets` column `low_yield`; the scorecard applies the floor to older target checks too)",
+     "links": "F1.18",
+     "layer": 1,
+     "kind": "threads",
+     "refs": [
+      "D1.10",
+      "F1.18",
+      "X0.4"
+     ],
+     "backrefs": [
+      "D1.10"
+     ]
     }
    ],
    "findings": [
@@ -693,6 +960,89 @@
       "Q1.3",
       "X1.8"
      ]
+    },
+    {
+     "id": "F1.14",
+     "finding": "Clustering only the flagged catchments (X1.7 arm m) keeps parity and fixes the physics. Against per-catchment calibration (c), median nMAE vs NWM: catchment 0.573 vs 0.568, cluster 0.397 vs 0.395, basin sum 0.337 vs 0.339. Basin volume 0.839 → 0.872; ET 1.169 → 1.120 (Greenbrier 1.365 → 1.185; flagged 1.18 → 0.90); params at bounds in starved catchments 25% → 13% (normal level). Cost: the flagged catchments' own fit (median nMAE 0.80 → 0.98; Greenbrier 0.90 → 4.7, normalized by near-zero targets; invisible at cluster and basin scale). Whole clusters (a+c) also cost the unflagged neighbours (Greenbrier 0.61 → 0.74); clusters everywhere (a) cost 23% catchment nMAE; the 50/50 mix (w) keeps parity but leaves ET and bounds as in c.",
+     "label": "E",
+     "tags": "T1 · M4 · run-3 basins × 3 seeds, held-out WY2020-21",
+     "evidence": "`results/x17/summary.md` (PR #17); `runs/x17/`",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [
+      "X1.7"
+     ],
+     "backrefs": [
+      "D1.6",
+      "F1.17",
+      "Q1.4",
+      "X1.7"
+     ]
+    },
+    {
+     "id": "F1.15",
+     "finding": "Adding each lake's missing inflow (outflow − inflow − lake-reach inflow, ≥ 0) to the catchments holding its reaches closes most of VPU 09's lake gap: 235 of 320 lakes add 46.4 m³/s; flowpaths (Q > 1 m³/s) outside 0.9–1.1 of NWM streamflow 592 → 267 of 1,636; below lakes, in band 546 → 833 of 985. New overshoots (> 1.1: 18 → 60 below lakes) sit below lakes that lose water, which the rule doesn't subtract.",
+     "label": "E",
+     "tags": "T1+orphans · VPU 09 means",
+     "evidence": "`results/target_qc/vpu09/lake_surplus/check.md` (PR #17)",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.5",
+      "Q1.9",
+      "X1.10"
+     ]
+    },
+    {
+     "id": "F1.16",
+     "finding": "Partial targets are rare: 244 of 828,288 CONUS catchments (0.03%) have some, not all, of their NWM reaches missing from the retrospective (median missing share of reach length 1/3); 335 more have all reaches missing (no target). Mostly border and coastal VPUs: 13 (63), 04 (50), 01 (45), 15 (27); VPU 09 has 17. None in B-dev / B-confirm. List: `results/target_qc/conus/partial_catchments.csv`",
+     "label": "E",
+     "tags": "hydrofabric v2.2 crosswalk vs retrospective reach list · CONUS",
+     "evidence": "`results/target_qc/conus/partial_catchments.csv` (PR #17)",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q1.7",
+      "X1.12"
+     ]
+    },
+    {
+     "id": "F1.17",
+     "finding": "The form-m flag cutoff doesn't change the outcome. Over the 7 X1.7 basins (3 seeds, held-out), cutoffs 0.05×/10×, 0.1×/5× (adopted) and 0.2×/3× give the same cluster nMAE (0.389) and basin-sum nMAE (0.338). Tighter cutoffs flag more and move volume (0.881 → 0.883 → 0.890) and ET (1.144 → 1.120 → 1.068) toward NWM; catchment nMAE is mixed (0.571, 0.573, 0.556: Greenbrier worse, Vermont, Chehalis and Susie Ck better). Keep 0.1×/5×. Also: Sipsey and Provo were rerun with their bundles' template CFE values, which the first X1.7 pass skipped; F1.14's conclusions hold (catchment nMAE c 0.568 / m 0.573; flagged 0.804 / 0.982; basin volume 0.850 / 0.883)",
+     "label": "E",
+     "tags": "T1 · M4 · run-3 basins × 3 seeds, held-out WY2020-21",
+     "evidence": "`results/x17/summary.md` (PR #17); `runs/x17/`",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [
+      "F1.14",
+      "X1.7"
+     ],
+     "backrefs": [
+      "X1.11"
+     ]
+    },
+    {
+     "id": "F1.18",
+     "finding": "Near-zero targets are a few percent of catchments: in B-dev + B-confirm, 1 of 1,955 has a zero 5-year NWM target and 66 more (3.4%) are under 1 mm/yr. A zero target over the calibration window alone also occurs (09447800: 6 catchments), which froze `cfe-calib cluster` until fixed (X0.4)",
+     "label": "E",
+     "tags": "T2 · B-dev + B-confirm target checks",
+     "evidence": "X0.4 logs, benchmac `~/cal/t2run`",
+     "status": "current",
+     "layer": 1,
+     "kind": "findings",
+     "refs": [
+      "X0.4"
+     ],
+     "backrefs": [
+      "Q1.10"
+     ]
     }
    ],
    "experiments": [
@@ -781,24 +1131,88 @@
      "refs": [
       "D1.7"
      ],
+     "backrefs": []
+    },
+    {
+     "id": "X1.7",
+     "experiment": "Grouped calibration of the surface part, 7 run-3 basins × 3 seeds, M4 (nMAE + ET band), held-out years, laptop (`cfe-calib cluster`, PR #17). Arms: c (per catchment, baseline), a (clusters everywhere), a+c (clusters only around flagged catchments: surface depth < 0.1× or > 5× basin median), w (flagged: 50/50 catchment and cluster terms), m (added: only the flagged members get bucket + cluster-surface terms; neighbours stay per catchment). Measures parity (nMAE/KGE vs NWM per catchment, per cluster, outlet) and physics (ET ratio, share of params at bounds in starved catchments). Prediction: a loses catchment parity in Greenbrier/VT, gains ET and bounds; a+c keeps most parity",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F1.14",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.14"
+     ],
+     "backrefs": [
+      "D1.6",
+      "D1.7",
+      "F1.14",
+      "F1.17",
+      "Q1.4",
+      "X1.11"
+     ]
+    },
+    {
+     "id": "X1.9",
+     "experiment": "k² shadow arm: T1 + k² run next to T1 in each re-baseline; tracked, not reported, to judge whether k² gives a more trustworthy target. First run: arm t2k2m4 in X0.4 (benchmac, 2026-12-04 night)",
+     "status": "running",
+     "date": "",
+     "result": "D1.3",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "D1.3",
+      "X0.4"
+     ],
+     "backrefs": [
+      "D1.3",
+      "Q1.1",
+      "X0.4"
+     ]
+    },
+    {
+     "id": "X1.10",
+     "experiment": "Lake inflow rule (D1.7), VPU 09 accumulation check before/after, plus an hourly end-to-end test on three lakes",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F1.15",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "D1.7",
+      "F1.15"
+     ],
      "backrefs": [
       "Q1.5"
      ]
     },
     {
-     "id": "X1.7",
-     "experiment": "True grouped (cluster) calibration of the surface part",
-     "status": "planned",
-     "date": "",
-     "result": "needs D1.6",
+     "id": "X1.11",
+     "experiment": "Form-m flag cutoff sensitivity: arm m at 0.05×/10× and 0.2×/3× on the X1.7 basins",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F1.17",
      "layer": 1,
      "kind": "experiments",
      "refs": [
-      "D1.6"
+      "F1.17",
+      "X1.7"
      ],
-     "backrefs": [
-      "Q1.4"
-     ]
+     "backrefs": []
+    },
+    {
+     "id": "X1.12",
+     "experiment": "CONUS count of partial-target catchments (hydrofabric v2.2 crosswalk vs the retrospective's reach list)",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F1.16",
+     "layer": 1,
+     "kind": "experiments",
+     "refs": [
+      "F1.16"
+     ],
+     "backrefs": []
     },
     {
      "id": "X1.8",
@@ -839,15 +1253,20 @@
     },
     {
      "id": "D1.3",
-     "decision": "Adopt the k² correction (land-consistent targets) or keep NWM flow as is. Same question as \"pure NWM vs NWM corrected for known artifacts\"",
-     "status": "pending",
-     "who": "Will + advisor (Friday Q1)",
-     "date": "",
+     "decision": "Keep NWM flow as is (A), not k²: the goal is parity with NWM. Provisional; Will confirms Mon 2026-12-07. k² kept as a shadow arm (X1.9)",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "X1.9"
+     ],
      "backrefs": [
-      "Q1.1"
+      "D1.9",
+      "Q0.8",
+      "Q1.1",
+      "X1.9"
      ]
     },
     {
@@ -881,43 +1300,87 @@
     },
     {
      "id": "D1.6",
-     "decision": "Surface part: (a) clusters, (b) area redistribution, (c) keep NWM + fallback. Working hypothesis: (a)",
-     "status": "pending",
-     "who": "advisor",
-     "date": "",
+     "decision": "Surface part, form m (X1.7, F1.14): flagged catchments (surface depth < 0.1× or > 5× basin median) are calibrated to their bucket flow plus their cluster's summed surface flow; every other catchment per catchment as before. Settled; revisit only on convincing new evidence",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
-     "refs": [],
-     "backrefs": [
-      "Q1.4",
+     "refs": [
+      "F1.14",
       "X1.7"
+     ],
+     "backrefs": [
+      "Q0.8",
+      "Q1.4"
      ]
     },
     {
      "id": "D1.7",
-     "decision": "Download Fulldom_hires (large) to test the 250 m / lake hypotheses",
-     "status": "pending",
+     "decision": "No Fulldom_hires download now. Lake catchments flagged from RouteLink; each lake's surplus (outflow − inflow) goes to its catchments in T2. Download only if X1.7 or the lake catchments still fail",
+     "status": "made",
      "who": "Will",
-     "date": "",
+     "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "X1.7"
+     ],
      "backrefs": [
       "Q1.5",
+      "Q1.9",
+      "X1.10",
       "X1.6"
      ]
     },
     {
      "id": "D1.8",
-     "decision": "Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band gates \"target-unreliable\"",
-     "status": "pending",
+     "decision": "Budget check is a diagnostic, not an exclusion rule (it fails healthy humid catchments); the Budyko band marks \"target-unreliable\". Defined for parity: unreliable catchments are still calibrated to NWM as is, reported apart, never a donor (like `giant`)",
+     "status": "made",
      "who": "Will",
-     "date": "",
+     "date": "2026-12-04",
      "layer": 1,
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "D1.10",
+      "D1.9",
+      "D4.4",
       "Q1.6"
+     ]
+    },
+    {
+     "id": "D1.9",
+     "decision": "Partial targets (Q1.7) are \"unreliable\" as in D1.8: calibrated to NWM as it is, reported apart, never a donor. Not rescaled (that would break D1.3's parity) and not excluded",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-04",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [
+      "D1.3",
+      "D1.8",
+      "Q1.7"
+     ],
+     "backrefs": [
+      "Q1.7"
+     ]
+    },
+    {
+     "id": "D1.10",
+     "decision": "Near-zero targets (Q1.10): mean target runoff below 1 mm/yr is \"unreliable\" as in D1.8 (calibrated, reported apart, never a donor)",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-04",
+     "layer": 1,
+     "kind": "decisions",
+     "refs": [
+      "D1.8",
+      "Q1.10"
+     ],
+     "backrefs": [
+      "D4.4",
+      "Q1.10"
      ]
     }
    ]
@@ -932,13 +1395,13 @@
     {
      "id": "Q2.1",
      "thread": "Ceiling per class (skill-loss breakdown)",
-     "status": "open",
-     "next_step": "write the ceiling card; run on B-dev once T2 is frozen (gate G2)",
+     "status": "built",
+     "next_step": "card defined (Detail, below); X2.8 queued on benchmac after X0.4",
      "links": "X2.8",
      "layer": 2,
      "kind": "threads",
      "refs": [
-      "G2",
+      "X0.4",
       "X2.8"
      ],
      "backrefs": []
@@ -1031,7 +1494,9 @@
      "refs": [
       "F2.2"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q2.11"
+     ]
     },
     {
      "id": "Q2.8",
@@ -1062,6 +1527,39 @@
       "F2.7"
      ],
      "backrefs": []
+    },
+    {
+     "id": "Q2.10",
+     "thread": "Spikiness: CFE turns intense rain into short spikes NWM doesn't make. Jemez (arid) is the clearest case; humid summers too (Potts Ck, Little Tennessee, Little Withlacoochee). James (12-04): same rain, why is WRF-Hydro smooth, with no smoothing bucket he knows of? Gus: below the Jemez gauge it's a real river",
+     "status": "running",
+     "next_step": "Jemez diagnosis (VM run jemez-diag-08324000, `brief_build/jemez_spiky/`, no summary yet): split target and sim into surface vs bucket per event; check where NWM's infiltration-excess goes (Noah-MP runoff + terrain-routing re-infiltration) vs CFE's Schaake",
+     "links": "F2.4, F2.11, F3.21",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "F2.11",
+      "F2.4",
+      "F3.21"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q2.11",
+     "thread": "Snow elevation bands (Snow-17 \"snow levels\", usually 3): staggered melt timing",
+     "status": "planned",
+     "next_step": "Iman's track after his January ET paper: snow-basin subset, ping-pong NOM-CFE, then SAC-SMA + Snow-17 made equivalent, then bands on. Fits our low snowmelt humps (Mammoth, Pecos, F3.21) and Vermont melt timing (Q2.7). Could also be added to NOM",
+     "links": "F2.2, F3.21, D2.2",
+     "layer": 2,
+     "kind": "threads",
+     "refs": [
+      "D2.2",
+      "F2.2",
+      "F3.21",
+      "Q2.7"
+     ],
+     "backrefs": [
+      "D2.2"
+     ]
     }
    ],
    "findings": [
@@ -1091,6 +1589,7 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "Q2.11",
       "Q2.7",
       "X2.1"
      ]
@@ -1124,6 +1623,7 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "Q2.10",
       "Q2.3",
       "Q2.8",
       "X2.4"
@@ -1200,6 +1700,37 @@
      "backrefs": [
       "X2.7",
       "X3.5"
+     ]
+    },
+    {
+     "id": "F2.10",
+     "finding": "Calibrated CFE (M2) drains too fast after peaks in humid basins: daily recession rate (days 2–8) CFE/NWM median 1.48, faster in 20 of 30 humid basins and slower in 1; peak timing matches (t50 diff 0 d). Points at the lateral/groundwater drainage (Kn, Klf, Cgw, expon): mostly the objective: the nMAE objective brings it to 0.93 (M3) / 0.89 (M4) on B-dev (F3.21). Hourly recessions are not usable: NWM unrouted inflow halves within 1 h (surface pulse).",
+     "label": "E",
+     "tags": "T1 · M2 · sweep-44, basin sums",
+     "evidence": "`brief_build/recession/summary.md` (outside the repo)",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [
+      "F3.21"
+     ],
+     "backrefs": [
+      "Q0.10",
+      "Q3.12"
+     ]
+    },
+    {
+     "id": "F2.11",
+     "finding": "The M2 humid hourly figure shows CFE spikes in summer storms where the NWM target has little or no response (Potts Ck Jul–Aug 2021, Little Tennessee Jul–Aug 2020), while winter peaks match in timing and fall short in size. Spikes are not only an arid problem.",
+     "label": "E",
+     "tags": "T1 · M2 · 5 humid basins",
+     "evidence": "`~/Desktop/hourly_nwm_vs_nextgen/hourly_humid.png`",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q2.10"
      ]
     }
    ],
@@ -1333,14 +1864,18 @@
     },
     {
      "id": "D2.2",
-     "decision": "Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM",
+     "decision": "Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM. 12-04: James proposed Iman try SAC-SMA + Snow-17 on snow basins (Q2.11); ask James whether that covers it or Will also runs SAC-SMA on arid basins",
      "status": "pending",
-     "who": "advisor (Friday Q2)",
+     "who": "James",
      "date": "",
      "layer": 2,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "Q2.11"
+     ],
      "backrefs": [
+      "Q0.8",
+      "Q2.11",
       "Q2.2",
       "Q2.8"
      ]
@@ -1414,12 +1949,14 @@
     {
      "id": "Q3.3",
      "thread": "Structure variants 3–4 (Noah vs flow with CFE coupled; joint search)",
-     "status": "running",
-     "next_step": "runner on branch `structure-runner` (scripts/experiments/X3.15/); 12 stage-1 B-dev basins, seeds 1–2, on the Mac",
-     "links": "X3.15",
+     "status": "done",
+     "next_step": "v4 dropped (worse, 5× the cost); v3's small gain is within seed noise and has no budget control: re-test only if G2 shows a snow-class search gap (F3.24)",
+     "links": "X3.15, F3.24",
      "layer": 3,
      "kind": "threads",
      "refs": [
+      "F3.24",
+      "G2",
       "X3.15"
      ],
      "backrefs": []
@@ -1463,13 +2000,15 @@
      "id": "Q3.6",
      "thread": "Pegged parameters / range widths",
      "status": "open",
-     "next_step": "partly a DDS artifact (F3.10); test ranges only after the optimizer is chosen",
-     "links": "F3.8, F3.10",
+     "next_step": "the objective switch doesn't change pegging (F3.22): it's ranges or search. Raised again 12-04 (Gus, James). Next: widen refkdt, Kn, max_gw_storage on B-dev under M4 where physically defensible (Q3.13)",
+     "links": "F3.8, F3.10, F3.22",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "F3.10",
-      "F3.8"
+      "F3.22",
+      "F3.8",
+      "Q3.13"
      ],
      "backrefs": []
     },
@@ -1515,6 +2054,77 @@
       "X3.15"
      ],
      "backrefs": []
+    },
+    {
+     "id": "Q3.10",
+     "thread": "Objective flow term: nMAE instead of KGE (M3), plus a ±10% volume band (M4)",
+     "status": "decide",
+     "next_step": "kernel-only B-dev favors M4 (F3.20, F3.21); X0.4's T2·M4 vs T2·M2 arms (benchmac, 12-04 night) are the full-model comparison on B-dev and B-confirm, so the VM rerun (X3.16) is no longer needed; adopt or not from that",
+     "links": "X3.16, X0.4, F3.20, D0.7",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D0.7",
+      "F3.20",
+      "F3.21",
+      "X0.4",
+      "X3.16"
+     ],
+     "backrefs": [
+      "D3.5",
+      "Q0.9"
+     ]
+    },
+    {
+     "id": "Q3.11",
+     "thread": "Search that escapes local minima (Gus 12-04: genetic algorithms, simulated annealing; Ayman Nassar: DDS flat-lines while other algorithms keep improving)",
+     "status": "open",
+     "next_step": "NSGA-II, a genetic algorithm, already tested: +0.002 over DDS (F3.15). Untested: simulated annealing, DDS restarts from the incumbent. Rerun the bake-off at 1,503 evaluations under M4 (X3.18). James to share Ayman's screenshots",
+     "links": "F3.15, F3.23, X3.18, D3.4",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D3.4",
+      "F3.15",
+      "F3.23",
+      "X3.18"
+     ],
+     "backrefs": []
+    },
+    {
+     "id": "Q3.12",
+     "thread": "\"Ping-pong\" calibration (Gus 12-04): calibrate base flow, then floods, then back; lock the base-flow parameters, then release all",
+     "status": "open",
+     "next_step": "card X3.17. Prediction [H]: small gain in humid basins, since M4 already brings the recession ratio to 0.89 (F3.21); worth it where recessions are still wrong (Greenbrier)",
+     "links": "X3.17, Q0.10, F2.10, F3.21",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "F2.10",
+      "F3.21",
+      "Q0.10",
+      "X3.17"
+     ],
+     "backrefs": [
+      "Q0.10"
+     ]
+    },
+    {
+     "id": "Q3.13",
+     "thread": "Physical checks on calibrated parameters (Gus: \"Not yet\")",
+     "status": "open",
+     "next_step": "compare calibrated values to the hydrofabric's a priori soil values (maxsmc, satdk, b, wltsmc); flag impossible combinations; report per catchment as part of provenance (D0.6). As a diagnostic, not a prior: priors cost skill (F3.7)",
+     "links": "F3.7, F3.13, D0.6",
+     "layer": 3,
+     "kind": "threads",
+     "refs": [
+      "D0.6",
+      "F3.13",
+      "F3.7"
+     ],
+     "backrefs": [
+      "Q3.6"
+     ]
     }
    ],
    "findings": [
@@ -1622,6 +2232,7 @@
      "refs": [],
      "backrefs": [
       "Q2.4",
+      "Q3.13",
       "Q3.7",
       "X3.10"
      ]
@@ -1716,6 +2327,7 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
+      "Q3.13",
       "X3.9"
      ]
     },
@@ -1753,6 +2365,7 @@
      "backrefs": [
       "D3.4",
       "Q3.1",
+      "Q3.11",
       "X3.14"
      ]
     },
@@ -1816,6 +2429,85 @@
      "backrefs": [
       "Q3.2",
       "Q3.9",
+      "X3.15"
+     ]
+    },
+    {
+     "id": "F3.20",
+     "finding": "nMAE objective (M3) vs KGE (M2), B-dev, kernel only: held-out nMAE 0.76 → 0.53, better in 24/24 basins (+0.14 [+0.09, +0.26]); KGE unchanged (0.45 → 0.45, −0.03 [−0.11, +0.10]); NSE 0.11 → 0.37, log NSE −1.56 → 0.25. Cost: damped variability (α 1.14 → 0.79), volume −13% (β 0.87), high flows −32%: absolute error pulls the fit toward the median flow.",
+     "label": "E",
+     "tags": "T1 · M2 vs M3 · B-dev (875 cats)",
+     "evidence": "`brief_build/x_mae_local/summary.md` (outside the repo)",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.10",
+      "X3.16"
+     ]
+    },
+    {
+     "id": "F3.21",
+     "finding": "nMAE + ±10% volume band (M4, vol_weight 1) keeps M3's gain and fixes most of its bias: held-out nMAE 0.54 (M2 0.76, M3 0.53), KGE 0.51 (M2 0.45), α 0.89, β 0.90, log NSE 0.19. Weight 3 costs nMAE (0.57) for no KGE gain. Humid recession rate CFE/NWM: M2 1.57 → M3 0.93 → M4 0.89 (16 basins with events); recession-day nMAE 0.35 → 0.24. Left: snowmelt humps still low (Mammoth, Pecos), summer storm spikes NWM lacks (Little Withlacoochee, both arms).",
+     "label": "E",
+     "tags": "T1 · M2/M3/M4 · B-dev, kernel only",
+     "evidence": "`brief_build/x_mae_local/`; figures `~/Desktop/hourly_nwm_vs_nextgen/m4_*`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "F2.10",
+      "Q2.10",
+      "Q2.11",
+      "Q3.10",
+      "Q3.12"
+     ]
+    },
+    {
+     "id": "F3.22",
+     "finding": "Switching the objective doesn't change pegging. Within 1% of a bound (B-dev, best seed): M2 11.0%, M3 11.5%, M4 11.8%. Most pegged: refkdt (17 → 23%), Kn (22%), max_gw_storage (12 → 19% under nMAE).",
+     "label": "E",
+     "tags": "T1 · M2/M3/M4 · B-dev, kernel only",
+     "evidence": "check 2026-12-04 on `brief_build/x_mae_local/arms/*/best_params.csv`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.6"
+     ]
+    },
+    {
+     "id": "F3.23",
+     "finding": "DDS gets most of its gain early but hasn't stopped at 500 iterations. Median catchment × seed: 93–97% of the total gain by iteration 100, 99% by 250, last improvement near iteration 475. 39% (M2) / 45% (M3) / 47% (M4) still gain > 0.01 in objective after iteration 250. Under nMAE there's a bit more to gain from a larger budget.",
+     "label": "E",
+     "tags": "T1 · M2/M3/M4 · B-dev (3,033 catchment-seeds)",
+     "evidence": "same, `seed*/history.csv`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q3.11"
+     ]
+    },
+    {
+     "id": "F3.24",
+     "finding": "Coupling Noah's snow parameters to flow doesn't pay. 12 stage-1 B-dev basins, held-out basin-median KGE vs NWM: v0 (stage 1, then CFE) 0.573; v3 (plus a coupled Noah-vs-flow round, then CFE again) 0.579 / 0.593 (seeds 1 / 2; per basin +0.011 median, 4 better and 2 worse by > 0.02), within the ±0.02 seed noise (F0.5) and with ~50% more budget; v4 (joint Noah 4 + CFE 13, 1,503 iterations) 0.510 / 0.518 (−0.005 median per basin, 5 of 12 worse by > 0.02) at ~5× v3's time. The two arid basins move most (10172700 v4 seed 1 −0.41 → 0.23, seed 2 −0.38: search luck, not structure)",
+     "label": "E",
+     "tags": "T1 · M2 · B-dev (stage-1 basins) · 2 seeds",
+     "evidence": "benchmac `~/cal/structure/x315_queue.out`; `scripts/experiments/X3.15/structure_runner.py` (PR #17)",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [
+      "F0.5",
+      "X3.15"
+     ],
+     "backrefs": [
+      "Q3.3",
       "X3.15"
      ]
     }
@@ -2015,19 +2707,65 @@
     {
      "id": "X3.15",
      "experiment": "Pipeline-structure variants 0–4 on B-dev (plan below)",
-     "status": "running",
-     "date": "2026-12-02",
-     "result": "v0–v2 done: F3.18, F3.19. v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code. Budgets: v0 = stage 1 201 + CFE 3 × 501; v3 = v0 + 301 coupled + CFE 3 × 501; v4 = 1,503 joint. Budget control for v3: v0 + a second CFE round (seeds 4–6, best of 6)",
+     "status": "done",
+     "date": "2026-12-03",
+     "result": "v0–v2: F3.18, F3.19; v3–v4: F3.24 (benchmac `~/cal/structure/x315_queue.out`, finished 12-03 01:56; the budget control was not run). v3 (Noah 4 snow params vs flow + ET, CFE fixed, 300 its, then CFE 3 × 500) and v4 (joint Noah 4 + CFE 13, 1,503 its) running; v0 rescored on the same code. Budgets: v0 = stage 1 201 + CFE 3 × 501; v3 = v0 + 301 coupled + CFE 3 × 501; v4 = 1,503 joint. Budget control for v3: v0 + a second CFE round (seeds 4–6, best of 6)",
      "layer": 3,
      "kind": "experiments",
      "refs": [
       "F3.18",
-      "F3.19"
+      "F3.19",
+      "F3.24"
      ],
      "backrefs": [
+      "F3.24",
       "Q3.2",
       "Q3.3",
       "Q3.9"
+     ]
+    },
+    {
+     "id": "X3.16",
+     "experiment": "M2 vs M3 (nMAE flow term) on B-dev, same commit 4e8d8bc (PR #17). Kernel-only on the laptop (sweep bundles) done; full-model VM rerun replaced by X0.4 (T2·M4 vs T2·M2 on B-dev + B-confirm)",
+     "status": "superseded",
+     "date": "2026-12-04",
+     "result": "F3.20; VM `/data/runs/x_mae/`; 100-iteration smoke test on 16 catchments: held-out nMAE 0.80 → 0.59, KGE 0.45 → 0.44",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.20",
+      "X0.4"
+     ],
+     "backrefs": [
+      "Q3.10"
+     ]
+    },
+    {
+     "id": "X3.17",
+     "experiment": "Ping-pong: (1) M4 objective on base-flow-dominant hours with groundwater params free (Cgw, expon, max_gw_storage, Klf), rest fixed; (2) event hours with surface params free (satdk, refkdt, b, maxsmc, Kn…), GW locked; (3) all 13 jointly from there. Same total budget as M4. Decision rule: adopt if held-out nMAE improves beyond the seed noise and recession-day nMAE doesn't get worse",
+     "status": "planned",
+     "date": "",
+     "result": "B-dev humid basins; needs Q0.10 flags or the filter fallback",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "Q0.10"
+     ],
+     "backrefs": [
+      "Q3.12"
+     ]
+    },
+    {
+     "id": "X3.18",
+     "experiment": "Optimizer bake-off under M4: DDS vs NSGA-II vs simulated annealing vs DDS with restarts, 1,503 evaluations, B-dev. Decision rule: replace DDS only if better than +0.01 held-out nMAE basin diff with a CI above 0",
+     "status": "planned",
+     "date": "",
+     "result": "kernel only, laptop or VM",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [],
+     "backrefs": [
+      "Q3.11"
      ]
     }
    ],
@@ -2087,6 +2825,7 @@
      ],
      "backrefs": [
       "Q3.1",
+      "Q3.11",
       "Q3.5"
      ]
     },
@@ -2094,11 +2833,13 @@
      "id": "D3.5",
      "decision": "Keep hourly KGE + ET band; no priors, no objective blends",
      "status": "pending",
-     "who": "Will (research recommends)",
+     "who": "Will (research recommends). 12-04: the KGE half is likely superseded by Q3.10 (nMAE + volume band, M4); the \"no priors, no blends\" half stands",
      "date": "",
      "layer": 3,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "Q3.10"
+     ],
      "backrefs": []
     }
    ]
@@ -2359,18 +3100,22 @@
      "kind": "decisions",
      "refs": [],
      "backrefs": [
+      "Q0.8",
       "Q4.5"
      ]
     },
     {
      "id": "D4.4",
-     "decision": "Catchments that fail target QA or acceptance get regionalized params, tagged transferred or unverified",
+     "decision": "Catchments that fail acceptance get regionalized params, tagged transferred or unverified. 12-04: catchments failing target QA are settled by D1.8–D1.10 (calibrated to NWM as is, reported apart, never a donor), so D4.4 is left with acceptance failures",
      "status": "pending",
      "who": "Will",
      "date": "",
      "layer": 4,
      "kind": "decisions",
-     "refs": [],
+     "refs": [
+      "D1.10",
+      "D1.8"
+     ],
      "backrefs": []
     }
    ]
@@ -2413,12 +3158,16 @@
     {
      "id": "Q5.3",
      "thread": "Benchmark VM",
-     "status": "open",
-     "next_step": "rebuild on the new Proxmox VM (old one destroyed 2026-11-24); README step by step",
-     "links": "",
+     "status": "done",
+     "next_step": "rebuilt 2026-12-03 (24 vCPU EPYC 7532, 119 GiB, 856 GB /data); CPU type `host` since 2026-12-04 (ngiab-prep needs AVX); reproduces the Mac (F5.8); down since 2026-12-04 ~20:30 UTC (waiting on it: VPU 06 / 09 on T2, CONUS target means, Jemez diagnosis); next: VPU timing (X5.5)",
+     "links": "F5.8, X5.6",
      "layer": 5,
      "kind": "threads",
-     "refs": [],
+     "refs": [
+      "F5.8",
+      "X5.5",
+      "X5.6"
+     ],
      "backrefs": [
       "X5.5"
      ]
@@ -2593,6 +3342,21 @@
      "backrefs": [
       "X3.13"
      ]
+    },
+    {
+     "id": "F5.8",
+     "finding": "The VM reproduces the Mac: Greenbrier 03180500 (T1 · M2 · B-dev, 4c9afbe) gives held-out 0.031 → 0.563 vs 0.566 on benchmac. Calibration years (0.704), ET/NWM (1.292), outlet vs USGS (0.74) and seeds (0.44–0.47) are identical. 5m48 end to end on 24 threads: prep 2m15, targets 1m07, snow 2m03, calibrate 11 s. ngiab-prep needs AVX: it dies with SIGILL on the generic QEMU CPU.",
+     "label": "E",
+     "tags": "Greenbrier",
+     "evidence": "`runs/m2rb-03180500` (VM and benchmac); `vm-setup/README.md`",
+     "status": "current",
+     "layer": 5,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "Q5.3",
+      "X5.6"
+     ]
     }
    ],
    "experiments": [
@@ -2659,14 +3423,31 @@
      "experiment": "VM timing of a VPU (sets the budget, D3.3)",
      "status": "planned",
      "date": "",
-     "result": "waits on Q5.3",
+     "result": "VM ready (Q5.3)",
      "layer": 5,
      "kind": "experiments",
      "refs": [
       "D3.3",
       "Q5.3"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q5.3"
+     ]
+    },
+    {
+     "id": "X5.6",
+     "experiment": "VM repro: Greenbrier 03180500 M2 at 4c9afbe vs benchmac",
+     "status": "done",
+     "date": "2026-12-04",
+     "result": "F5.8",
+     "layer": 5,
+     "kind": "experiments",
+     "refs": [
+      "F5.8"
+     ],
+     "backrefs": [
+      "Q5.3"
+     ]
     }
    ],
    "decisions": [
@@ -2740,22 +3521,22 @@
     "id": "G0",
     "gate": "Consolidate",
     "status": "done (2026-12-02)",
-    "what_it_takes": "layer docs and hub; PRs #6–#9, #11–#14 merged; local stale branches removed (merged GitHub branches: Will deletes); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone",
+    "what_it_takes": "layer docs and hub; PRs #6–#9, #11–#14 merged; stale branches removed (local and GitHub); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone",
     "blocked_by": ""
    },
    {
     "id": "G1",
     "gate": "Freeze T2 + re-baseline",
-    "status": "open",
-    "what_it_takes": "D1.4, D1.5 made (2026-12-02); decide D1.3, D1.6; rerun M2 on B-dev, B-confirm, VPU 06, VPU 09 (X0.4)",
-    "blocked_by": "D1.3, D1.6"
+    "status": "running",
+    "what_it_takes": "T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 running on benchmac (B-dev + B-confirm, T2·M4 / T2·M2 / T2+k2·M4); VPU 06 / 09 and the CONUS trust flag need the VM",
+    "blocked_by": "VM for the VPUs and CONUS means"
    },
    {
     "id": "G2",
     "gate": "Skill-loss breakdown",
     "status": "open",
-    "what_it_takes": "ceiling study on B-dev (X2.8), gaps by class",
-    "blocked_by": "G1"
+    "what_it_takes": "ceiling card defined (L2 Detail); X2.8 (C1 ceiling + C1o oracle, B-dev, ~10 h) queued on benchmac after X0.4",
+    "blocked_by": "G1 (X0.4's t2m4 arm)"
    },
    {
     "id": "G3",
@@ -2788,57 +3569,42 @@
   ],
   "week": [
    {
-    "day": "Wed (done)",
-    "work": "layer docs + hub; PRs #6–#9, #11, #12; merge order set",
-    "ids": "G0"
+    "day": "Sat (Claude)",
+    "work": "X0.4 results: scorecard T2·M4 vs T2·M2 vs T1·M2; decide M4 (Q3.10); X1.9 shadow read",
+    "ids": "X0.4, Q3.10, X1.9"
    },
    {
-    "day": "Wed (Will)",
-    "work": "merged #6, #7, #8, #9 (done; #9's default is back to `nwm`; stale branches deleted, kept as local `archive/*` tags)",
-    "ids": "G0"
+    "day": "Sat–Sun (benchmac)",
+    "work": "X2.8 ceiling (`scripts/mac/x28_ceiling.sh`, ~10 h), then the ceiling card",
+    "ids": "G2, Q2.1"
    },
    {
-    "day": "Wed (Claude)",
-    "work": "done: PR #13 (run manifest, `ngencal/methods/M1.toml` / `M2.toml`, `ngencal/benchmarks/sets.toml`)",
-    "ids": "G0, Q5.5, D0.3"
+    "day": "Mon (Will)",
+    "work": "Confirm D1.3 (plain NWM flow). Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance",
+    "ids": "D1.3, D0.5, D0.6, D2.2, D4.3"
    },
    {
-    "day": "Wed 15:30",
-    "work": "done: optimizer 10k results (F3.14–F3.16) → #11 merged, DDS kept (D3.4); structure v0–v2 done: keep stage 1 and its gate (F3.18, F3.19)",
-    "ids": "X3.14, X3.15"
+    "day": "Mon (Will)",
+    "work": "Ask Gus's group for base-flow-dominant flags for the 44 sweep basins; ask James for Ayman Nassar's DDS screenshots",
+    "ids": "Q0.10, Q3.11"
    },
    {
-    "day": "Wed (Claude)",
-    "work": "done: scorecard v0 (PR #14, merged), first table F0.7; #12 merged; Mac clone `~/cal/ngencal-main` for runs; G0 done",
-    "ids": "G0, Q0.1, Q5.5"
+    "day": "when the VM is up",
+    "work": "VPU 06 / 09 on T2 (first end-to-end VPU run with `--t2`); CONUS 5-year target means for the trust flag; Jemez diagnosis",
+    "ids": "X0.4, Q1.6, Q2.10"
    },
    {
-    "day": "Wed (Will + Claude)",
-    "work": "done: orphan coverage check (F1.13); D1.4 adopted (inside homes only), D1.5 giant class built",
-    "ids": "G1"
+    "day": "after G2",
+    "work": "Base-flow scorecard, then ping-pong calibration on B-dev humid basins; optimizer bake-off under M4, aimed by the card",
+    "ids": "X0.7, X3.17, X3.18"
    },
    {
-    "day": "Thu (Will)",
-    "work": "decide D1.8 and the locked VPU (D0.3); D1.3 / D1.6 go to Friday",
-    "ids": "G1"
-   },
-   {
-    "day": "Thu",
-    "work": "meeting prep: Will presents from the paper; Claude makes a reading copy with more detail (scorecard F0.7, F3.14–F3.19), plus the six Friday questions",
-    "ids": "Q0.8"
-   },
-   {
-    "day": "Thu night",
-    "work": "re-baseline on B-dev + B-confirm with T1 and T1 + k² as paired arms, from `~/cal/ngencal-main`, scored with `scripts/scorecard.py` (VPUs wait for the VM)",
-    "ids": "X0.4"
-   },
-   {
-    "day": "Fri",
-    "work": "lab review; record answers as decisions; freeze T2",
-    "ids": "Q0.8, G1"
+    "day": "any",
+    "work": "Physical checks on calibrated params; median-normalized column; share metric definitions with Jared (TEEHR) and Aubrey; Iman's snow track is his, after January",
+    "ids": "Q3.13, Q0.9, Q0.12, D0.8, Q2.11"
    }
   ],
-  "merge_order": "All merged: #6–#9, #11–#14. New work: short branches, one PR each.",
-  "week_title": "This week (2026-12-02 → lab review Fri 2026-12-05)"
+  "merge_order": "Merged: #6–#9, #11–#16. Open: #17 (2026-12-04), one PR for the layer docs plus the T2 code (branches `mae-objective`, `x17-clusters`, `lake-surplus`, `t2-freeze`, `structure-runner`). New work: short branches, one PR each.",
+  "week_title": "This week (from 2026-12-05)"
  }
 }

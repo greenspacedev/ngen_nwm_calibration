@@ -67,16 +67,27 @@ def targets(run: Run):
         ok = fetch_usgs_daily(run.gid, p["start"], p["end"], usgs)
         did.append("USGS" if ok else "USGS unavailable")
     info = {}
+    orph = n.with_name(f"{n.name}_orph")
     if run.orphans:
-        if not (run.nwm / "target_check.csv").exists():
+        if not (orph / "target_check.csv").exists():
             sh(python() + [SCRIPTS / "orphan_targets.py", n, run.basin, p["start"], p["end"]],
                logs / "orphan_targets.log", progress_prefix="orphan reaches")
             did.append("orphan reaches")
-        xw = pd.read_csv(run.nwm / "crosswalk.csv")
+        xw = pd.read_csv(orph / "crosswalk.csv")
         info["orphan_reaches"] = int(xw.orphan.sum())
-    reaches = len(pd.read_csv(run.nwm / "crosswalk.csv"))
+    if run.lakes:
+        src = orph if run.orphans else n
+        if not (run.nwm / "target_check.csv").exists():
+            sh(python() + [SCRIPTS / "lake_targets.py", src, run.basin, p["start"], p["end"]],
+               logs / "lake_targets.log", progress_prefix="lake inflow")
+            did.append("lake inflow")
+        fl = run.nwm / "lake_flags.csv"
+        info["lake_catchments"] = int((pd.read_csv(fl).get("added_m3s", pd.Series(dtype=float)) > 0).sum()) if fl.exists() else 0
+    xw_all = pd.read_csv(run.nwm / "crosswalk.csv")
+    reaches = int((~xw_all["lake"].astype(bool)).sum()) if "lake" in xw_all else len(xw_all)
     what = ("fetched " + ", ".join(did)) if did else "reused"
     orph = f" ({info['orphan_reaches']} orphans added)" if run.orphans else ""
+    orph += f" (lake inflow added to {info['lake_catchments']} catchments)" if run.lakes else ""
     return "done", f"{what}; {reaches} NWM reaches{orph}", {"nwm_reaches": reaches} | info
 
 

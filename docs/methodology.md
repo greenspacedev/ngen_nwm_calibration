@@ -30,7 +30,7 @@ Every number is a function of five inputs. Every run records them, and every quo
 
 | Input | Versions |
 |---|---|
-| **T** target | **T1**: NWM `qSfcLatRunoff + qBucket` summed by COMID, split reaches shared by length, `check_targets` flags (all results to date). **T2**: T1 + the target-QC fixes adopted in L1: orphans absorbed into their containing divide (D1.4), giant divides as class `giant` (D1.5); k², surface handling and the trust flag still open. |
+| **T** target | **T1**: NWM `qSfcLatRunoff + qBucket` summed by COMID, split reaches shared by length, `check_targets` flags (all results to date). **T2** (frozen 2026-12-04, `ngencal --t2`): T1 + orphans absorbed into their containing divide (D1.4), giant divides as class `giant` (D1.5), lake inflow for lake reaches (D1.7), surface form m for flagged catchments (D1.6); plain NWM flow, no k² (D1.3); trust flag = D1.8–D1.10. **T2+k2**: the X1.9 shadow arm |
 | **M** method | **M1**: sweep default (Morris-screened 13 CFE params, 500 DDS its, 1 seed, `kge_et` ±10% ET band, stage 1 where gated). **M2**: as M1 but all 13 params, best of 3 seeds × 500 (brief, VPU 06, VPU 09). One `ngencal/methods/M*.toml` per version. |
 | **C** code | git commit + dirty flag. Runs only from a pushed commit; no hand-patched copies on the Mac or VM. |
 | **B** benchmark set | **B-dev** (24 sweep basins) · **B-confirm** (20) · **B-region** (VPU 06, VPU 09) · **B-gap** (new basins for untested classes) · **locked VPU** (chosen once, not looked at until the method is frozen). Older sets: six basins (11-23), sweep-44/45. |
@@ -45,14 +45,17 @@ benchmark sets are `ngencal/benchmarks/sets.toml`. See L5 Q5.5.
 
 For every catchment with a trusted target, on the same metric (KGE vs the NWM target):
 
-- **ceiling**: best calibration-period fit from a generous search (all 13 params, wide ranges, ~2000 × 5 seeds)
-- **achieved**: calibration-period fit with the production recipe
-- **held-out**: WY2020–21 fit
+- **oracle** (C1o): the ceiling search calibrated on the held-out years themselves, scored there
+- **ceiling** (C1): generous search (all 13 params, widened ranges, 2000 × 5 seeds) on the calibration years, scored held-out
+- **achieved**: the production recipe (M4), scored held-out
 
-These give three gaps: **structure** (1 − ceiling → layer 2), **search** (ceiling − achieved → layer 3)
-and **transfer** (achieved − held-out → layer 3 objective/windows, or nonstationarity). Summed by class,
-they decide which work can pay off. Caveats: the ceiling is a lower bound, and the gaps are descriptive,
-not additive. Card: X2.8 (gate G2).
+Per catchment, held-out nMAE splits into three gaps that add up to the achieved score: **structure**
+(the oracle's error → layer 2), **transfer** (ceiling − oracle → layer 3 objective/windows, or
+nonstationarity) and **search** (achieved − ceiling → layer 3). The calibration-window search gap (M4 vs
+ceiling on the same years) is reported beside it. Summed by class, they decide which work can pay off.
+Caveat: the oracle is itself a search, so the structure gap is an upper bound (the card reports the share
+of parameters at a bound). Card: X2.8 (gate G2); definition in L2 Detail (2026-12-04, replaces the
+calibration-window version).
 
 ## 4. Experiment cards
 

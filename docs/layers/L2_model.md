@@ -14,7 +14,7 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q2.1 | Ceiling per class (skill-loss breakdown) | open | write the ceiling card; run on B-dev once T2 is frozen (gate G2) | X2.8 |
+| Q2.1 | Ceiling per class (skill-loss breakdown) | built | card defined (Detail, below); X2.8 queued on benchmac after X0.4 | X2.8 | Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (~10 h on benchmac) | queued | | gate G2 |
 | Q2.2 | Rain-fed low-yield: CFE runoff too linear | open | ceiling test; small SAC-SMA pilot if the structure gap dominates | F2.5, F2.6, F2.8, X2.5, D2.2 |
 | Q2.3 | Snowmelt-arid: no bucket memory | open | ceiling test; all 13 params already rescue some (Jemez, Big Ck) | F2.4, F3.12, X2.4, X2.6 |
 | Q2.4 | Low flows (log NSE 0.19 in rain basins) | open | measure the low-flow structure gap in the ceiling run | F0.3, F3.7 |
@@ -23,6 +23,8 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | Q2.7 | Snow timing: Vermont melts out ~10 days early after stage 1 | open | forcing or Noah structure; low priority | F2.2 |
 | Q2.8 | Alternative runoff structures (Xinanjiang, SAC-SMA) | built | Xinanjiang in Python CFE only (not the Rust kernel); scope is D2.2 | F2.4, X2.4, X2.6, D2.2 |
 | Q2.9 | Known model quirks | done | documented; HVT ≥ HVB enforced; GW-init quirk replicated with a fix flag | F2.7, D2.3 |
+| Q2.10 | Spikiness: CFE turns intense rain into short spikes NWM doesn't make. Jemez (arid) is the clearest case; humid summers too (Potts Ck, Little Tennessee, Little Withlacoochee). James (12-04): same rain, why is WRF-Hydro smooth, with no smoothing bucket he knows of? Gus: below the Jemez gauge it's a real river | running | Jemez diagnosis (VM run jemez-diag-08324000, `brief_build/jemez_spiky/`, no summary yet): split target and sim into surface vs bucket per event; check where NWM's infiltration-excess goes (Noah-MP runoff + terrain-routing re-infiltration) vs CFE's Schaake | F2.4, F2.11, F3.21 |
+| Q2.11 | Snow elevation bands (Snow-17 "snow levels", usually 3): staggered melt timing | planned | Iman's track after his January ET paper: snow-basin subset, ping-pong NOM-CFE, then SAC-SMA + Snow-17 made equivalent, then bands on. Fits our low snowmelt humps (Mammoth, Pecos, F3.21) and Vermont melt timing (Q2.7). Could also be added to NOM | F2.2, F3.21, D2.2 |
 
 ## Findings
 
@@ -37,6 +39,8 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | F2.7 | Model quirks: HVT < HVB grows perpetual snow (2 of 225 catchments); Noah TBOT is hard-coded to 263 K under OPT_TBOT=2; `set_value("max_gw_storage")` doesn't rescale initial GW storage. Noah's BMI ACSNOM is melt per step. | E | | `results/noah_swe/summary.md`; recap 2026-11-23 | current |
 | F2.8 | Held-out skill tracks wetness: held-out KGE vs log(NWM runoff ratio) r = 0.82 across the sweep, within classes too. | E | T1 · M1 · sweep-36 | `improvement_2026-11-30/README.md` | current |
 | F2.9 | Susie Ck (arid) fails the standard approach: held-out catchment KGE −0.36. Neither a 10-yr record (−1.49) nor any objective tried gives positive held-out KGE. | E | T1 · Susie | `results/basins/10321590.json`, `results/arid_objectives/`, `results/long_record/` | current |
+| F2.10 | Calibrated CFE (M2) drains too fast after peaks in humid basins: daily recession rate (days 2–8) CFE/NWM median 1.48, faster in 20 of 30 humid basins and slower in 1; peak timing matches (t50 diff 0 d). Points at the lateral/groundwater drainage (Kn, Klf, Cgw, expon): mostly the objective: the nMAE objective brings it to 0.93 (M3) / 0.89 (M4) on B-dev (F3.21). Hourly recessions are not usable: NWM unrouted inflow halves within 1 h (surface pulse). | E | T1 · M2 · sweep-44, basin sums | `brief_build/recession/summary.md` (outside the repo) | current |
+| F2.11 | The M2 humid hourly figure shows CFE spikes in summer storms where the NWM target has little or no response (Potts Ck Jul–Aug 2021, Little Tennessee Jul–Aug 2020), while winter peaks match in timing and fall short in size. Spikes are not only an arid problem. | E | T1 · M2 · 5 humid basins | `~/Desktop/hourly_nwm_vs_nextgen/hourly_humid.png` | current |
 
 ## Experiments
 
@@ -56,11 +60,37 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | ID | Decision | Status | Who | Date |
 |---|---|---|---|---|
 | D2.1 | Production runs Noah in PET mode (NGIAB default), or with options closer to NWM's Noah-MP | pending | team | |
-| D2.2 | Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM | pending | advisor (Friday Q2) | |
+| D2.2 | Alternative runoff structure (SAC-SMA, Xinanjiang) in scope where CFE can't match NWM. 12-04: James proposed Iman try SAC-SMA + Snow-17 on snow basins (Q2.11); ask James whether that covers it or Will also runs SAC-SMA on arid basins | pending | James | |
 | D2.3 | Constrain HVT ≥ HVB in stage 1 (`above_table = "HVB"`) | made | Will | 2026-11-24 |
 | D2.4 | Arid strategy (old open question 8): document the limit, change structure, or fallback/regionalize | pending | advisor | |
 
 ## Detail
+
+### Ceiling card (Q2.1, X2.8)
+
+Question: of the held-out error M4 leaves against the T2 target, how much is the model, how much is
+changing years, and how much is our search? Per catchment, held-out (WY2020-21) nMAE splits into three
+gaps that add up to M4's score:
+
+| Gap | Measured as | Reading |
+|---|---|---|
+| structure | oracle (C1o, calibrated on WY2020-21) scored on WY2020-21 | CFE + Noah can't do better even with the answer in hand: model structure, or forcing vs target |
+| transfer | ceiling (C1, calibrated on WY2018-19) on WY2020-21, minus structure | best-found parameters don't carry to other years (overfit, or non-stationary behaviour) |
+| search | M4 on WY2020-21 minus ceiling | lighter search and narrower ranges leave skill behind (L3's job) |
+
+- Arms: C1 = M4's objective (nMAE + ±10% volume band + ±10% ET band) with 2000 iterations × 5 seeds and
+  widened ranges (b to 20, maxsmc to 0.8, refkdt 0.05-10, max_gw_storage to 1, expon to 10, Cgw 1e-7-0.1,
+  wltsmc 0.005-0.15, alpha_fc 0.05-0.95, satdk 1e-8-1e-3), T2 targets, form m. C1o is C1 with the windows
+  swapped. M4 is X0.4's t2m4 arm. Methods `ngencal/methods/C1.toml`, `C1o.toml`.
+- Reported by basin class (rain, snow, mixed, arid, ...): median of each gap and each gap's share of the
+  summed total; the same split for 1 - KGE; low flows as log NSE for M4 / ceiling / oracle (Q2.4); the
+  share of ceiling parameters at a C1 bound (if high, the ranges still bind and the structure gap is an
+  upper bound).
+- QA-flagged catchments (D1.8-D1.10) and giant divides are left out, as in the scorecard.
+- Readings that drive the next step: a large structure gap in a class points to Q2.2 / Q2.3 / D2.2
+  (structure); a large transfer gap to regularisation or longer calibration windows (L3); a large search gap
+  to L3's optimizer work (G3). A negative search gap (M4 beats the ceiling held-out) means the ceiling overfits
+  WY2018-19; the card counts these.
 
 ### Arid strategy: what has been tried (old open question 8)
 
