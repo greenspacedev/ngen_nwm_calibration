@@ -1,7 +1,7 @@
 {
- "built": "2026-12-04 23:20",
+ "built": "2026-12-05 10:04",
  "branch": "main",
- "commit": "afe5fc5 + uncommitted docs",
+ "commit": "2798082 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -131,16 +131,16 @@
      "id": "Q0.9",
      "thread": "Error metric vs KGE (professor, 12-04 review): measure plain distance from NWM",
      "status": "done",
-     "next_step": "nMAE is the headline, KGE second (D0.7); scorecard, evaluate and report lead with nMAE (PR #17); the objective itself is Q3.10. Gus (12-04) asked for RMSE normalized by mean **or median** flow so the Jemez and the Snake compare: add a median-normalized column",
-     "links": "X0.6, F0.8, F0.9, F0.10, D0.7",
+     "next_step": "nMAE is the headline, KGE second (D0.7); scorecard, evaluate and report lead with nMAE (PR #17). Gus's median-normalized columns added as diagnostics: `nmae_med`, `nrmse_med` in `cfe-calib score` and the scorecard, NaN where the median target is under 1% of its mean (F0.12)",
+     "links": "X0.6, F0.8, F0.9, F0.10, F0.12, D0.7",
      "layer": 0,
      "kind": "threads",
      "refs": [
       "D0.7",
       "F0.10",
+      "F0.12",
       "F0.8",
       "F0.9",
-      "Q3.10",
       "X0.6"
      ],
      "backrefs": []
@@ -373,6 +373,36 @@
      "backrefs": [
       "Q0.13"
      ]
+    },
+    {
+     "id": "F0.12",
+     "finding": "Median-normalized error is nMAE × (mean / median of the target), so it measures the target's skew as much as the fit. Uncalibrated, held-out: Sipsey (humid) nMAE 0.62 → nMAE/med 1.94, Susie Ck (arid) 6.21 → 16.6; larger in 97 of 98 catchments. Skew follows flashiness, not aridity: the arid Susie Ck target is less skewed (mean/median 2.2) than humid Sipsey (3.2); over 9 laptop basins (373 catchments) Spearman(flashiness, skew) 0.55. No catchment has a zero median (the bucket term keeps NWM positive); 1 falls under the 1% floor and 25 sit at 1–5%, where nMAE/med is 20–100× nMAE. Within a basin it reorders catchments (Spearman vs nMAE 0.51 / 0.63). Diagnostic only; nMAE stays the headline (D0.7)",
+     "label": "E",
+     "tags": "T1 · uncalibrated · 2 basins (+ 9-basin skew survey)",
+     "evidence": "`results/q09_median_norm/summary.md` (student run q09-median-norm, verified: tests, mean/median identity to 2e-15)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [
+      "D0.7"
+     ],
+     "backrefs": [
+      "Q0.9"
+     ]
+    },
+    {
+     "id": "F0.13",
+     "finding": "T2 re-baseline, 44 basins (1651 QA-passing catchments, 254 QA-excluded), held-out WY2020–21 median vs NWM: T2·M4 nMAE 0.54 / KGE 0.49 / log NSE 0.23; T2·M2 0.72 / 0.50 / −1.29; T2+k2·M4 0.54 / 0.48 / 0.24; uncalibrated T2 1.37 / −1.42. T1·M2 KGE 0.52 (no nMAE column then). M4 cuts nMAE by a quarter and fixes low flows (log NSE −1.3 → +0.2) for −0.01 to −0.03 KGE; the k2 shadow target changes nothing. Arid classes stay near nMAE 0.9–1.0 (held-out KGE ≈ 0)",
+     "label": "E",
+     "tags": "T2 · M2/M4 · B-dev + B-confirm",
+     "evidence": "`results/x04_t2_rebaseline/summary.md` (benchmac `~/cal/t2run/report/`)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X0.4"
+     ]
     }
    ],
    "experiments": [
@@ -462,20 +492,19 @@
     },
     {
      "id": "X0.4",
-     "experiment": "Re-baseline on T2 (`ngencal --t2`, PR #17): B-dev + B-confirm on benchmac, arms T2·M4, T2·M2, T2+k2·M4 (X1.9 shadow), scorecard vs T1·M2 (12-02); `scripts/mac/t2_rebaseline.sh`. VPU 06 / 09 wait for the VM (VPU mode wired, not yet run). First basins found a kernel bug: a zero-target member froze its whole cluster's search (cfe-calib cluster, fixed in ec42c40; only 09447800 hit it, rerun in a retry pass)",
-     "status": "running",
-     "date": "2026-12-04",
-     "result": "gate G1",
+     "experiment": "Re-baseline on T2 (`ngencal --t2`, PR #17): B-dev + B-confirm on benchmac, arms T2·M4, T2·M2, T2+k2·M4 (X1.9 shadow), scorecard vs T1·M2 (12-02); `scripts/mac/t2_rebaseline.sh`. First basins found a kernel bug: a zero-target member froze its whole cluster's search (fixed in ec42c40; only 09447800 hit it, rerun in the retry pass; no frozen cluster objectives in any arm afterwards). VPU 06 / 09 still wait for the VM",
+     "status": "done",
+     "date": "2026-12-05",
+     "result": "F0.13; `results/x04_t2_rebaseline/summary.md`",
      "layer": 0,
      "kind": "experiments",
      "refs": [
-      "G1",
+      "F0.13",
       "X1.9"
      ],
      "backrefs": [
       "F1.18",
       "Q1.10",
-      "Q2.1",
       "Q3.10",
       "X1.9",
       "X3.16"
@@ -578,6 +607,7 @@
       "F0.9"
      ],
      "backrefs": [
+      "F0.12",
       "Q0.12",
       "Q0.9",
       "Q3.10"
@@ -1152,8 +1182,10 @@
       "D1.7",
       "F1.14",
       "F1.17",
+      "F3.25",
       "Q1.4",
-      "X1.11"
+      "X1.11",
+      "X3.19"
      ]
     },
     {
@@ -1398,13 +1430,16 @@
     {
      "id": "Q2.1",
      "thread": "Ceiling per class (skill-loss breakdown)",
-     "status": "built",
-     "next_step": "card defined (Detail, below); X2.8 queued on benchmac after X0.4",
-     "links": "X2.8",
+     "status": "done",
+     "next_step": "X2.8 card in (F2.12): structure dominates (68% of the held-out nMAE gap), transfer 25% (≈31% arid), search 7%. Next: aim G3 at structure (Q2.10 spikes, F2.10 recessions) and at transfer in arid basins, not at the optimizer",
+     "links": "X2.8, F2.12",
      "layer": 2,
      "kind": "threads",
      "refs": [
-      "X0.4",
+      "F2.10",
+      "F2.12",
+      "G3",
+      "Q2.10",
       "X2.8"
      ],
      "backrefs": []
@@ -1544,7 +1579,9 @@
       "F2.4",
       "F3.21"
      ],
-     "backrefs": []
+     "backrefs": [
+      "Q2.1"
+     ]
     },
     {
      "id": "Q2.11",
@@ -1719,6 +1756,7 @@
      ],
      "backrefs": [
       "Q0.10",
+      "Q2.1",
       "Q3.12"
      ]
     },
@@ -1734,6 +1772,24 @@
      "refs": [],
      "backrefs": [
       "Q2.10"
+     ]
+    },
+    {
+     "id": "F2.12",
+     "finding": "Ceiling split (X2.8), held-out WY2020–21 nMAE vs T2, median over 858 QA-passing B-dev catchments (24 basins): M4 0.543 = structure 0.458 (oracle C1o on its own years; 68% of the summed gaps) + transfer 0.077 (C1 ceiling − oracle; 25%) + search 0.019 (M4 − ceiling; 7%). By class, structure: rain 0.49, arid rain-fed 0.63, arid snowmelt 0.81, snow 0.28, mixed 0.28; transfer share is largest in arid (31%) and smallest in rain (15%). Log NSE M4 / ceiling / oracle 0.17 / 0.29 / 0.52. M4 beats the ceiling held-out by > 0.02 in 21% of catchments (ceiling overfits WY2018–19). Caveats: C1o refits Noah snow (stage 1) on WY2020–21 too, so snow-basin structure and transfer include the snow refit; the oracle's objective has volume/ET bands, so negative transfer gaps are possible (not yet counted)",
+     "label": "E",
+     "tags": "T2 · M4/C1/C1o · B-dev",
+     "evidence": "`results/x28_ceiling/card.md`, `card.csv`, `per_catchment.csv` (benchmac `~/cal/x28/`, commit 41f35ea)",
+     "status": "current",
+     "layer": 2,
+     "kind": "findings",
+     "refs": [
+      "X2.8"
+     ],
+     "backrefs": [
+      "Q2.1",
+      "Q3.6",
+      "X2.8"
      ]
     }
    ],
@@ -1837,17 +1893,20 @@
     },
     {
      "id": "X2.8",
-     "experiment": "Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (~10 h on benchmac)",
-     "status": "queued",
-     "date": "",
-     "result": "gate G2",
+     "experiment": "Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (2.4 h on benchmac, not the ~10 h estimated). Card fixes from the student review (review-x28) shipped before the run",
+     "status": "done",
+     "date": "2026-12-05",
+     "result": "F2.12; gate G2",
      "layer": 2,
      "kind": "experiments",
      "refs": [
+      "F2.12",
       "G2"
      ],
      "backrefs": [
-      "Q2.1"
+      "F2.12",
+      "Q2.1",
+      "Q3.6"
      ]
     }
    ],
@@ -2003,15 +2062,17 @@
      "id": "Q3.6",
      "thread": "Pegged parameters / range widths",
      "status": "open",
-     "next_step": "the objective switch doesn't change pegging (F3.22): it's ranges or search. Raised again 12-04 (Gus, James). Next: widen refkdt, Kn, max_gw_storage on B-dev under M4 where physically defensible (Q3.13)",
-     "links": "F3.8, F3.10, F3.22",
+     "next_step": "the objective switch doesn't change pegging (F3.22): it's ranges or search. Raised again 12-04 (Gus, James). Next: widen on B-dev under M4 where physically defensible (F3.25): max_gw_storage high, b high to ~19, Cgw low. Not defensible: satdk high (already 4× sand Ksat), maxsmc high (0.70 > any porosity; consider ~0.6), alpha_fc high. refkdt high has no physical anchor, so widening it is a skill question. X2.8 says search is only 7% of the gap (F2.12), so expect small gains",
+     "links": "F3.8, F3.10, F3.22, F3.25, F2.12",
      "layer": 3,
      "kind": "threads",
      "refs": [
+      "F2.12",
       "F3.10",
       "F3.22",
+      "F3.25",
       "F3.8",
-      "Q3.13"
+      "X2.8"
      ],
      "backrefs": []
     },
@@ -2074,8 +2135,7 @@
       "X3.16"
      ],
      "backrefs": [
-      "D3.5",
-      "Q0.9"
+      "D3.5"
      ]
     },
     {
@@ -2115,19 +2175,19 @@
     {
      "id": "Q3.13",
      "thread": "Physical checks on calibrated parameters (Gus: \"Not yet\")",
-     "status": "open",
-     "next_step": "compare calibrated values to the hydrofabric's a priori soil values (maxsmc, satdk, b, wltsmc); flag impossible combinations; report per catchment as part of provenance (D0.6). As a diagnostic, not a prior: priors cost skill (F3.7)",
-     "links": "F3.7, F3.13, D0.6",
+     "status": "decide",
+     "next_step": "first pass done (X3.19, F3.25, `scripts/param_checks.py`). Decide: is CFE's maxsmc judged as porosity, or a storage knob? If a knob, drop it from the texture rule and the implausible rate falls sharply. Then add the per-catchment flags (any_impossible, any_implausible, pegged, texture_nearest) to provenance (D0.6). As a diagnostic, not a prior: priors cost skill (F3.7)",
+     "links": "F3.7, F3.13, F3.25, X3.19, D0.6",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "D0.6",
       "F3.13",
-      "F3.7"
+      "F3.25",
+      "F3.7",
+      "X3.19"
      ],
-     "backrefs": [
-      "Q3.6"
-     ]
+     "backrefs": []
     }
    ],
    "findings": [
@@ -2513,6 +2573,24 @@
       "Q3.3",
       "X3.15"
      ]
+    },
+    {
+     "id": "F3.25",
+     "finding": "Physical checks on X1.7 sets (`scripts/param_checks.py`): 0 of 6132 sets impossible, but the ranges guarantee that. 70% of arm-c sets fit no Clapp-Hornberger texture class (a priori 1.7%), mostly because calibrated maxsmc falls below any soil's porosity (38% < 0.274; maxsmc drives 77% of texture flags). Calibration turns clay-like a priori soils sandy (satdk +2.1 decades, b 7.8 → 5.8) and moves water off the Schaake surface path (satdk, slope, refkdt up). The NGIAB default Cgw 0.005 empties the GW store within an hour in 53% of a priori sets; calibration cuts Cgw 2.5 decades (half-drain ~500 h). Form m: implausible share in flagged catchments 85% → 60%, unflagged unchanged. Kn ≈ 0 with Klf > 0.05 in 11% of sets (>100 h lateral residence), not flagged",
+     "label": "E",
+     "tags": "T1 · M4 · X1.7 basins × 3 seeds",
+     "evidence": "`results/q313_param_checks/summary.md` (student run q313-param-checks, spot-checked: maxsmc / b medians, selftest)",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [
+      "X1.7"
+     ],
+     "backrefs": [
+      "Q3.13",
+      "Q3.6",
+      "X3.19"
+     ]
     }
    ],
    "experiments": [
@@ -2769,6 +2847,22 @@
      "refs": [],
      "backrefs": [
       "Q3.11"
+     ]
+    },
+    {
+     "id": "X3.19",
+     "experiment": "Physical parameter checks on the X1.7 runs (147 run folders, arms c and m): impossible / implausible / pegged flags vs each catchment's .ini a priori values",
+     "status": "done",
+     "date": "2026-12-05",
+     "result": "F3.25; `results/q313_param_checks/`",
+     "layer": 3,
+     "kind": "experiments",
+     "refs": [
+      "F3.25",
+      "X1.7"
+     ],
+     "backrefs": [
+      "Q3.13"
      ]
     }
    ],
@@ -3531,14 +3625,14 @@
     "id": "G1",
     "gate": "Freeze T2 + re-baseline",
     "status": "running",
-    "what_it_takes": "T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 running on benchmac (B-dev + B-confirm, T2·M4 / T2·M2 / T2+k2·M4); VPU 06 / 09 and the CONUS trust flag need the VM",
+    "what_it_takes": "T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 done 12-05 on B-dev + B-confirm (F0.13: T2·M4 held-out nMAE 0.54, KGE 0.49). Left: VPU 06 / 09 and the CONUS trust flag, which need the VM",
     "blocked_by": "VM for the VPUs and CONUS means"
    },
    {
     "id": "G2",
     "gate": "Skill-loss breakdown",
-    "status": "open",
-    "what_it_takes": "ceiling card defined (L2 Detail); X2.8 (C1 ceiling + C1o oracle, B-dev, ~10 h) queued on benchmac after X0.4",
+    "status": "decide",
+    "what_it_takes": "X2.8 done 12-05 (F2.12): structure 68% of the held-out nMAE gap, transfer 25% (arid ≈31%), search 7%. Will to sign off, then G3 aims at structure and arid transfer rather than the optimizer",
     "blocked_by": "G1 (X0.4's t2m4 arm)"
    },
    {
