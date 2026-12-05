@@ -68,18 +68,25 @@ def main():
 
     ranges = tomllib.loads(Path(a.ranges).read_text())["calibrate"]["params"]["CFE"]
     peg = {}
-    for (_, g), i in ce_info.items():
+    for (arm_name, g), i in ce_info.items():
+        # SC.load reads every arm in the folder (the oracle too): only the ceiling's own basins
+        if arm_name != Path(a.ceil).name:
+            continue
         p = pd.read_csv(Path(a.ceil) / g / "params.csv")
         peg[g] = SC.pegged(p, ranges)
 
     def card(sel: pd.DataFrame) -> dict:
         r = {"catchments": len(sel), "basins": sel.index.get_level_values(0).nunique()}
         for name in ("nmae", "1-kge"):
-            t = sel[f"{name}_m4"]
+            # catchments with all three parts finite, so the parts and the total cover the same catchments
+            parts = [f"{name}_{part}" for part in ("structure", "transfer", "search")]
+            s = sel[np.isfinite(sel[parts + [f"{name}_m4"]]).all(axis=1)]
+            t = s[f"{name}_m4"]
+            r[f"{name} catchments"] = len(s)
             for part in ("structure", "transfer", "search"):
-                r[f"{name} {part}"] = sel[f"{name}_{part}"].median()
+                r[f"{name} {part}"] = s[f"{name}_{part}"].median()
                 # share of the total gap, from the summed gaps (medians of parts don't add up)
-                r[f"{name} {part} share"] = sel[f"{name}_{part}"].sum() / t.sum() if t.sum() else np.nan
+                r[f"{name} {part} share"] = s[f"{name}_{part}"].sum() / t.sum() if t.sum() else np.nan
             r[f"{name} total (M4)"] = t.median()
         r["nmae calib window: M4 / ceiling"] = f"{sel.nmae_cw_m4.median():.3f} / {sel.nmae_cw_ceil.median():.3f}"
         r["log NSE M4 / ceiling / oracle"] = (f"{sel.log_nse_m4.median():.2f} / {sel.log_nse_ceil.median():.2f} / "
@@ -92,7 +99,7 @@ def main():
     t = pd.DataFrame(rows).T
     t.to_csv(out / "card.csv")
     fmt = lambda v: f"{v:.3f}" if isinstance(v, (float, np.floating)) else str(v)
-    cols = ["catchments", "basins", "nmae total (M4)", "nmae structure", "nmae transfer", "nmae search",
+    cols = ["catchments", "nmae catchments", "basins", "nmae total (M4)", "nmae structure", "nmae transfer", "nmae search",
             "nmae structure share", "nmae transfer share", "nmae search share", "nmae calib window: M4 / ceiling",
             "log NSE M4 / ceiling / oracle", "params at C1 bounds"]
     md = ["# X2.8 ceiling card (T2, B-dev)", "",
@@ -102,7 +109,7 @@ def main():
           "| class | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
     for k, r in t.iterrows():
         md.append(f"| {k} | " + " | ".join(fmt(r[c]) for c in cols) + " |")
-    neg = (d.nmae_search < -0.02).mean()
+    neg = (d.nmae_search.dropna() < -0.02).mean()
     md += ["", f"Search gap below -0.02 (M4 beats the ceiling held-out; ceiling overfits WY2018-19) in {neg:.0%} of "
                "catchments."]
     (out / "card.md").write_text("\n".join(md) + "\n")
