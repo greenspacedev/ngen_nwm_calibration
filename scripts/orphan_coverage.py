@@ -1,4 +1,4 @@
-"""Coverage check of the CONUS orphan homes table (D1.4, docs/layers/L1_target.md).
+"""Coverage check of the CONUS orphan homes table (D1.4, methodology L1).
 
 For every orphan NWM reach (results/target_qc/conus/qc_orphans.csv) checks that ngencal's homes table
 (ngencal/data/orphan_homes.csv.gz, from scripts/absorb_orphans.py homes) gives it a real NextGen catchment,

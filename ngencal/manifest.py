@@ -1,4 +1,4 @@
-"""Run manifest: runs/<name>/manifest.json records what produced a run (docs/methodology.md §2):
+"""Run manifest: runs/<name>/manifest.json records what produced a run (methodology §2):
 code (git commit, uncommitted changes), method version (M1, M2, ... or custom), target version (T1, ...),
 the benchmark sets the gage or VPU belongs to, the period, and the machine. Each invocation of the same
 run is appended, so a run resumed on different code says so ("mixed_code")."""
@@ -67,7 +67,7 @@ def method_version(method: dict, kind: str) -> str:
 
 
 def target_version(targets: str, orphans: bool = False, lakes: bool = False, surface: str = "catchment") -> str:
-    """T1 = NWM qSfcLatRunoff + qBucket by COMID (docs/layers/L1_target.md); variants are named by what
+    """T1 = NWM qSfcLatRunoff + qBucket by COMID (methodology L1); variants are named by what
     they add. T2 = T1 + orphans (D1.4) + lakes (D1.7) + surface form m (D1.6); D1.3 keeps plain NWM flow."""
     t = {"nwm": "T1", "k2": "T1+k2", "budget": "T1-budget-scaled", "clusters": "T1-clusters"}.get(targets, targets)
     if orphans and lakes and surface == "m" and t in ("T1", "T1+k2"):

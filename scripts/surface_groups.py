@@ -1,4 +1,4 @@
-"""X1.7 / D1.6 form m inputs (docs/layers/L1_target.md): NWM target split into its surface and bucket parts per
+"""X1.7 / D1.6 form m inputs (methodology L1): NWM target split into its surface and bucket parts per
 catchment, upstream clusters, and the surface pile-up flag. Run from the repo root.
 
     python scripts/surface_groups.py <stage2 bundle> <out dir> [--cluster-size 5]

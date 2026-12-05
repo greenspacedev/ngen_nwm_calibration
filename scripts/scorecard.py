@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scorecard (docs/methodology.md §5; thread Q0.1): one table for every run, scored the same way.
+"""Scorecard (methodology §5; thread Q0.1): one table for every run, scored the same way.
 
 Two steps, so the slow one runs where the bundles are (the Mac or the VM) and the report runs anywhere:
 

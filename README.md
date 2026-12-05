@@ -69,7 +69,7 @@ screening (every parameter in the method is calibrated) and the USGS comparison.
 | `rust/` | Rust CFE calibration kernel (`cfe-calib`): bit-for-bit with C CFE, ~100x faster than the Python loop |
 | `config/` | configs of past experiments (runs 1-7) |
 | `results/` | summaries of past experiments worth keeping in git |
-| `docs/` | `calibration_strategy.md` (living plan and findings), `cli_plan.md` (ngencal design), `cfe_rust_plan.md`, bug write-ups |
+| `docs/` | `cli_plan.md` (ngencal design), `cfe_rust_plan.md`, bug write-ups. The research methodology (layers, decisions, roadmap) is kept privately; experiment results and their scripts are in `results/` and `scripts/experiments/` |
 | `engine/`, `profiling/` | Dockerfiles for the bmi-driver engine and the speed experiments |
 | `workspace/` | ngencal's default data and runs folder (not in git) |
 

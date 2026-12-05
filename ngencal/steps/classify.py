@@ -1,4 +1,4 @@
-"""Basin class from cheap diagnostics, before any calibration (docs/calibration_strategy.md §2).
+"""Basin class from cheap diagnostics, before any calibration (the methodology's calibration strategy §2).
 
 Rules (thresholds in the method's [classify]; first guesses, not tuned):
     arid     NWM runoff / precipitation < arid_runoff_ratio, or NWM ET / precipitation > arid_et_ratio
