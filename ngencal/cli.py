@@ -124,6 +124,10 @@ def vpu(
     iterations: Annotated[Optional[int], typer.Option(help="DDS iterations per catchment", rich_help_panel=G_METHOD)] = None,
     seeds: Annotated[Optional[int], typer.Option(help="independent calibrations; per catchment the best is kept", rich_help_panel=G_METHOD)] = None,
     params: Annotated[Optional[str], typer.Option(help="calibrate only these CFE parameters (comma list) [default: all in the method]", rich_help_panel=G_METHOD)] = None,
+    orphans: Annotated[bool, typer.Option("--orphans/--no-orphans", help="add orphan NWM reaches to each block's targets (D1.4)", rich_help_panel=G_METHOD)] = False,
+    lakes: Annotated[bool, typer.Option("--lakes/--no-lakes", help="add NWM lakes' missing local inflow to each block's targets (D1.7)", rich_help_panel=G_METHOD)] = False,
+    surface: Annotated[str, typer.Option(help="catchment or m (D1.6; blocks keep upstream clusters whole)", rich_help_panel=G_METHOD)] = "catchment",
+    t2: Annotated[bool, typer.Option("--t2", help="target version T2: --orphans --lakes --surface m", rich_help_panel=G_METHOD)] = False,
     steps: Annotated[Optional[str], typer.Option(help=f"only these steps (comma list of {','.join(VPU_STEPS)})", rich_help_panel=G_STEPS)] = None,
     from_step: Annotated[Optional[str], typer.Option("--from", help="start at this step (earlier steps must be done)", rich_help_panel=G_STEPS)] = None,
     force: Annotated[Optional[str], typer.Option(help="redo these steps even if done (comma list)", rich_help_panel=G_STEPS)] = None,
@@ -140,8 +144,11 @@ def vpu(
     m, _ = _method(method, iterations, seeds, params)
     ws = Workspace.resolve(workspace)
     eng = find_engine(engine, m["engine"]["bmi_driver_image"])
+    if surface not in ("catchment", "m"):
+        raise SystemExit("--surface must be catchment or m")
     run = V.VpuRun(gid=vpu_id, name=name or f"vpu-{vpu_id}", ws=ws, method=m, engine=eng,
-                   threads=threads or os.cpu_count() or 4)
+                   threads=threads or os.cpu_count() or 4, orphans=orphans or t2, lakes=lakes or t2,
+                   surface="m" if t2 else surface)
     run.max_gb, run.block, run.prep_timeout, run.piece_months = max_gb, block, prep_timeout, piece_months
     run.load_state(force_new_method=False)
     run.state["kind"] = "vpu"
