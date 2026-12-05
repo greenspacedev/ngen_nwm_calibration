@@ -1,4 +1,4 @@
-//! `cfe-calib calibrate`: per-catchment DDS (or `[run].optimizer`: nsga2, nsga2_mo, padds; see optim.rs) over a bundle, driven by a calibrate.py TOML config,
+//! `cfe-calib calibrate`: per-catchment DDS (or `[run].optimizer`: nsga2, nsga2_mo, padds, sa, dds_r; see optim.rs) over a bundle, driven by a calibrate.py TOML config,
 //! writing calibrate.py's run files so evaluate.py and the summary scripts work unchanged.
 //!
 //! runs/<name>/
@@ -7,7 +7,10 @@
 //!     best_params.csv        best values per catchment (+ the fixed_params columns, like calibrate.py)
 //!     best_realization.json  realization with every catchment's best parameters
 //!     run.log                settings, warnings, per-block timing, summary
-//!     checkpoint/            finished catchment blocks (binary); --resume skips them
+//!     checkpoint/            finished catchment blocks (binary); --resume skips them (not written
+//!                            with --no-checkpoint)
+//!     (best_realization.json is skipped with --no-realization, e.g. when the basin folder is elsewhere)
+//!     sa_stats.csv           optimizer = "sa" only: T0, moves, accepted worse / better moves per catchment
 //!
 //! Differences from calibrate.py, on purpose:
 //! - each catchment runs its own DDS loop to completion (no lockstep); same algorithm, different
@@ -42,6 +45,10 @@ pub struct RunArgs {
     pub block: usize,
     /// only these catchments of the bundle (CSV with cat_id, or one id per line)
     pub cats: Option<PathBuf>,
+    /// write checkpoint blocks (false: no resume, no disk copy of the history rows)
+    pub checkpoint: bool,
+    /// write best_realization.json (needs the basin's template realization)
+    pub realization: bool,
 }
 
 /// Python `repr`-like float text (round-trips exactly; pandas reads it back to the same value);
@@ -73,6 +80,8 @@ struct CatResult {
     rows: Vec<f64>,
     /// multi-objective runs: the final front, (flow KGE, ET ratio, scalar score, values)
     front: Vec<(f64, f64, f64, Vec<f64>)>,
+    /// simulated annealing runs: what the walk did
+    sa: Option<optim::SaStats>,
 }
 
 fn read_csv(path: &Path) -> Result<(Vec<String>, Vec<Vec<String>>), String> {
@@ -132,8 +141,30 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
         "nsga2" => Optimizer::Nsga2 { pop, multi: false },
         "nsga2_mo" => Optimizer::Nsga2 { pop, multi: true },
         "padds" => Optimizer::Padds,
-        o => return Err(format!("optimizer must be dds, nsga2, nsga2_mo or padds, not {o:?}")),
+        "sa" => {
+            let d = optim::SaSettings::default();
+            let set = optim::SaSettings {
+                n_init: x("sa_init").map(|v| v as usize).unwrap_or(d.n_init),
+                t_ratio: x("sa_t_ratio").unwrap_or(d.t_ratio),
+                step: x("sa_step").unwrap_or(d.step),
+            };
+            if !(set.n_init >= 2 && set.t_ratio > 0.0 && set.t_ratio <= 1.0 && set.step > 0.0) {
+                return Err(format!("sa settings {set:?}: need sa_init >= 2, 0 < sa_t_ratio <= 1, sa_step > 0"));
+            }
+            Optimizer::Sa(set)
+        }
+        "dds_r" => {
+            let restarts = x("dds_restarts").unwrap_or(3.0);
+            if !(restarts >= 1.0 && restarts.fract() == 0.0) {
+                return Err(format!("dds_restarts {restarts} must be a positive integer"));
+            }
+            Optimizer::DdsR { restarts: restarts as usize }
+        }
+        o => return Err(format!("optimizer must be dds, nsga2, nsga2_mo, padds, sa or dds_r, not {o:?}")),
     };
+    if !a.checkpoint && (a.resume || optimizer.multi_objective()) {
+        return Err("--no-checkpoint can't be used with --resume or a multi-objective optimizer (pareto.csv comes from the checkpoint)".into());
+    }
     if optimizer.multi_objective() && !matches!(objective, Objective::KgeEt { .. }) {
         return Err("nsga2_mo / padds need objective = \"kge_et\" (objectives: flow KGE and |ET ratio - 1|)".into());
     }
@@ -172,7 +203,7 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
         if run_dir.exists() {
             return Err(format!("{} exists; use --resume or another --name", run_dir.display()));
         }
-        fs::create_dir_all(&ck).map_err(|e| e.to_string())?;
+        fs::create_dir_all(if a.checkpoint { &ck } else { &run_dir }).map_err(|e| e.to_string())?;
         fs::copy(&a.config, run_dir.join("config.toml")).map_err(|e| e.to_string())?;
     }
     let mut log = fs::OpenOptions::new().create(true).append(true).open(run_dir.join("run.log")).map_err(|e| e.to_string())?;
@@ -197,6 +228,7 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     let mut prior_u: Vec<Vec<f64>> = Vec::with_capacity(n_cat);
     let mut gw_warn = 0;
     for c in &b.catchments {
+        space.check_scheme(&c.id, &c.cfg.partitioning)?;
         let mut p = Params::from_config(&c.cfg);
         for (k, v) in &b.template_cfe_params {
             p.set_param(param_for_key(k)?, *v);
@@ -355,6 +387,7 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
                         vec![fin(sc.score)]
                     }
                 };
+                let mut sa_stats = None;
                 let front = match optimizer {
                     Optimizer::Dds => {
                         let mut cand_u = vec![0.0; dim];
@@ -373,6 +406,15 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
                     }
                     Optimizer::Nsga2 { pop, .. } => optim::nsga2(&start_u, n_iter + 1, pop, &mut rng, |u| objs(eval(u))),
                     Optimizer::Padds => optim::padds(&start_u, n_iter + 1, dds_r, &mut rng, |u| objs(eval(u))),
+                    Optimizer::Sa(set) => {
+                        sa_stats = Some(optim::sa(&start_u, n_iter + 1, &set, &mut rng, |u| fin(eval(u).score)));
+                        vec![]
+                    }
+                    Optimizer::DdsR { restarts } => {
+                        // raw scores, compared as in the DDS loop above
+                        optim::dds_restarts(&start_u, n_iter + 1, dds_r, restarts, &mut rng, |u| eval(u).score);
+                        vec![]
+                    }
                 };
                 drop(eval);
                 // the final front, re-scored for its output columns (not counted in the budget)
@@ -387,10 +429,12 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
                         front_rows.push((sc.flow_kge, sc.et_ratio, sc.score, v));
                     }
                 }
-                (i, CatResult { best_v, best_f, rows, front: front_rows })
+                (i, CatResult { best_v, best_f, rows, front: front_rows, sa: sa_stats })
             })
             .collect();
-        save_block(&ck, &b, &done)?;
+        if a.checkpoint {
+            save_block(&ck, &b, &done)?;
+        }
         let n_done = done.len();
         for (i, r) in done {
             results[i] = Some(r);
@@ -466,9 +510,22 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
         fs::write(run_dir.join("pareto.csv"), s).map_err(|e| e.to_string())?;
     }
 
+    // ---- sa_stats.csv: what each annealing walk did (catchments of this session only)
+    if matches!(optimizer, Optimizer::Sa(_)) {
+        let mut s = String::from("cat_id,t0,moves,accepted_worse,accepted_better\n");
+        for (i, r) in results.iter().enumerate() {
+            if let Some(st) = r.sa {
+                writeln!(s, "{},{},{},{},{}", b.catchments[i].id, py_float(st.t0), st.moves, st.accepted_worse, st.accepted_better).unwrap();
+            }
+        }
+        fs::write(run_dir.join("sa_stats.csv"), s).map_err(|e| e.to_string())?;
+    }
+
     // ---- best_realization.json
     let best: Vec<Vec<f64>> = results.iter().map(|r| r.best_v.clone()).collect();
-    crate::realization::write_best(&a.repo, &cfg, &b, &space, &best, &fixed, &objective, &run_dir.join("best_realization.json"))?;
+    if a.realization {
+        crate::realization::write_best(&a.repo, &cfg, &b, &space, &best, &fixed, &objective, &run_dir.join("best_realization.json"))?;
+    }
 
     let mut bf: Vec<f64> = results.iter().map(|r| r.best_f).collect();
     bf.sort_by(|a, b| a.total_cmp(b));
@@ -533,7 +590,7 @@ fn load_block(path: &Path, b: &Bundle, n_iter: usize, row_len: usize, dim: usize
         if b.catchments.get(i).map(|c| c.id.as_str()) != Some(ids[k]) {
             return Err(format!("{}: catchment {} doesn't match the bundle", path.display(), ids[k]));
         }
-        out[i] = Some(CatResult { best_f: chunk[1], best_v: chunk[2..2 + dim].to_vec(), rows: chunk[2 + dim..].to_vec(), front: vec![] });
+        out[i] = Some(CatResult { best_f: chunk[1], best_v: chunk[2..2 + dim].to_vec(), rows: chunk[2 + dim..].to_vec(), front: vec![], sa: None });
     }
     Ok(ids.len())
 }

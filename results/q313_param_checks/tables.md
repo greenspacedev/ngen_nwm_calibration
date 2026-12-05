@@ -17,11 +17,11 @@ By arm and surface flag (flagged = surface target < 0.1x or > 5x the basin media
 | impossible: outside kernel domain | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 | impossible: wltsmc >= maxsmc | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 | impossible: field capacity >= saturation | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| implausible: fits no CH78 texture class | 63.2% | 79.2% | 64.5% | 62.6% | 54.2% | 61.9% |
+| implausible: fits no CH78 texture class | 28.7% | 25.0% | 28.4% | 27.0% | 15.3% | 26.0% |
 | implausible: field capacity <= wilting point | 2.7% | 12.5% | 3.5% | 2.4% | 8.3% | 2.9% |
 | implausible: GW store can empty in one step | 15.7% | 6.9% | 15.0% | 15.4% | 0.0% | 14.2% |
 | any impossible | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
-| any implausible | 70.0% | 84.7% | 71.2% | 69.5% | 59.7% | 68.7% |
+| any implausible | 44.4% | 43.1% | 44.3% | 42.0% | 23.6% | 40.5% |
 
 | pegging | c, unflagged | c, flagged | m, unflagged | m, flagged |
 |---|---|---|---|---|
@@ -32,10 +32,10 @@ By surface class (starved < 0.1x, piled > 5x basin median surface depth):
 
 | rule | c, normal (n=804) | c, starved (n=57) | c, piled (n=15) | m, normal (n=804) | m, starved (n=57) | m, piled (n=15) |
 |---|---|---|---|---|---|---|
-| implausible: fits no CH78 texture class | 63.2% | 84.2% | 60.0% | 62.6% | 47.4% | 80.0% |
+| implausible: fits no CH78 texture class | 28.7% | 24.6% | 26.7% | 27.0% | 14.0% | 20.0% |
 | implausible: field capacity <= wilting point | 2.7% | 12.3% | 13.3% | 2.4% | 8.8% | 6.7% |
 | implausible: GW store can empty in one step | 15.7% | 0.0% | 33.3% | 15.4% | 0.0% | 0.0% |
-| any implausible | 70.0% | 84.2% | 86.7% | 69.5% | 52.6% | 86.7% |
+| any implausible | 44.4% | 36.8% | 66.7% | 42.0% | 22.8% | 26.7% |
 | any impossible | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% |
 | params pegged | 8.8% | 13.6% | 10.3% | 8.8% | 9.2% | 12.3% |
 
@@ -43,23 +43,22 @@ By basin:
 
 | basin | any implausible c | any implausible m | texture c | texture m | gw_fast c | gw_fast m | texture a priori |
 |---|---|---|---|---|---|---|---|
-| Chehalis WA | 43.9% | 43.9% | 40.4% | 40.4% | 5.3% | 5.3% | 0.0% |
-| Greenbrier WV | 63.2% | 59.2% | 58.0% | 51.1% | 12.6% | 14.9% | 0.0% |
-| Illinois | 76.5% | 76.5% | 57.8% | 57.8% | 45.1% | 45.1% | 0.0% |
-| Provo UT | 73.6% | 64.8% | 73.6% | 64.8% | 0.0% | 0.0% | 1.9% |
-| Sipsey AL | 87.1% | 84.9% | 87.1% | 84.9% | 2.2% | 4.3% | 0.0% |
-| Susie Ck NV | 69.7% | 70.6% | 64.7% | 67.7% | 11.4% | 8.5% | 6.0% |
-| Vermont | 81.1% | 80.0% | 60.0% | 58.9% | 38.9% | 31.1% | 0.0% |
+| Chehalis WA | 14.0% | 14.0% | 8.8% | 8.8% | 5.3% | 5.3% | 0.0% |
+| Greenbrier WV | 35.6% | 35.1% | 13.8% | 15.5% | 12.6% | 14.9% | 0.0% |
+| Illinois | 48.0% | 48.0% | 3.9% | 3.9% | 45.1% | 45.1% | 0.0% |
+| Provo UT | 40.9% | 34.6% | 40.9% | 34.6% | 0.0% | 0.0% | 1.9% |
+| Sipsey AL | 60.2% | 60.2% | 59.1% | 58.1% | 2.2% | 4.3% | 0.0% |
+| Susie Ck NV | 48.3% | 39.8% | 39.8% | 32.8% | 11.4% | 8.5% | 6.0% |
+| Vermont | 56.7% | 51.1% | 17.8% | 18.9% | 38.9% | 31.1% | 0.0% |
 
-Texture flags broken down (1107 flagged sets, arms c+m): share where each parameter lies outside every CH78 class's limits on its own (a set can have several), and share where every parameter fits some class but no one class fits all four:
+Texture flags broken down (477 flagged sets, arms c+m): share where each parameter lies outside every CH78 class's limits on its own (a set can have several), and share where every parameter fits some class but no one class fits all of them together:
 
 | cause | share of texture-flagged sets |
 |---|---|
-| maxsmc | 77.0% |
 | satdk | 0.0% |
 | b | 0.0% |
 | satpsi | 0.0% |
-| no single parameter (combination only) | 23.0% |
+| no single parameter (combination only) | 100.0% |
 
 Calibrated maxsmc below 0.274 (loamy sand mean − 2 SD, the lowest CH78 limit): 38.4% of arm c+m sets (a priori: 0.0%).
 
@@ -67,20 +66,20 @@ Seed spread of 'any implausible' (share per seed, seeds 1/2/3):
 
 | group | c | m |
 |---|---|---|
-| unflagged | 72.4%/70.9%/66.8% | 71.6%/67.9%/69.0% |
-| flagged | 91.7%/91.7%/70.8% | 58.3%/58.3%/62.5% |
+| unflagged | 45.9%/45.5%/41.8% | 44.4%/39.6%/42.2% |
+| flagged | 54.2%/45.8%/29.2% | 20.8%/29.2%/20.8% |
 
 All X1.7 arms (for context; arms defined in L1 X1.7):
 
 | arm | any impossible | any implausible | texture | fc <= wilt | gw fast | pegged values | implausible, flagged |
 |---|---|---|---|---|---|---|---|
-| c | 0.0% | 71.2% | 64.5% | 3.5% | 15.0% | 9.2% | 84.7% |
-| m | 0.0% | 68.7% | 61.9% | 2.9% | 14.2% | 8.9% | 59.7% |
-| ml | 0.0% | 69.1% | 63.1% | 2.7% | 14.2% | 9.0% | 61.1% |
-| mt | 0.0% | 69.9% | 62.8% | 2.9% | 13.5% | 8.9% | 54.2% |
-| ac | 0.0% | 65.6% | 60.3% | 3.8% | 9.9% | 9.3% | 48.6% |
-| w | 0.0% | 67.4% | 62.0% | 3.9% | 10.0% | 9.3% | 68.1% |
-| a | 0.0% | 61.4% | 59.8% | 3.2% | 0.6% | 8.7% | 48.6% |
+| c | 0.0% | 44.3% | 28.4% | 3.5% | 15.0% | 9.2% | 43.1% |
+| m | 0.0% | 40.5% | 26.0% | 2.9% | 14.2% | 8.9% | 23.6% |
+| ml | 0.0% | 40.5% | 25.8% | 2.7% | 14.2% | 9.0% | 27.8% |
+| mt | 0.0% | 40.0% | 25.9% | 2.9% | 13.5% | 8.9% | 20.8% |
+| ac | 0.0% | 36.9% | 25.3% | 3.8% | 9.9% | 9.3% | 23.6% |
+| w | 0.0% | 37.3% | 25.6% | 3.9% | 10.0% | 9.3% | 29.2% |
+| a | 0.0% | 23.1% | 20.5% | 3.2% | 0.6% | 8.7% | 23.6% |
 
 ## 3. How far calibration moved each parameter from its a priori value
 
