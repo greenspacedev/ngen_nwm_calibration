@@ -8,7 +8,7 @@ Gates from [`methodology.md`](methodology.md) §8. Update the status column and 
 |---|---|---|---|---|
 | G0 | Consolidate | done (2026-12-02) | layer docs and hub; PRs #6–#9, #11–#14 merged; stale branches removed (local and GitHub); run manifests, method and benchmark-set files; scorecard v0; Mac runs from a git clone | |
 | G1 | Freeze T2 + re-baseline | running | T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 running on benchmac (B-dev + B-confirm, T2·M4 / T2·M2 / T2+k2·M4); VPU 06 / 09 and the CONUS trust flag need the VM | VM for the VPUs and CONUS means |
-| G2 | Skill-loss breakdown | ready | ceiling card defined (L2 Detail); X2.8 (C1 ceiling + C1o oracle, B-dev, ~10 h) queued on benchmac after X0.4 | G1 (X0.4's t2m4 arm) |
+| G2 | Skill-loss breakdown | open | ceiling card defined (L2 Detail); X2.8 (C1 ceiling + C1o oracle, B-dev, ~10 h) queued on benchmac after X0.4 | G1 (X0.4's t2m4 arm) |
 | G3 | Method | open | optimizer, structure variants, ranges, aimed by G2; freeze M3; confirm on B-confirm | G2, X3.14, X3.15 |
 | G4 | Coverage | open | classify_v2 in ngencal, regionalization at VPU scale, B-gap basins | D4.1–D4.3 |
 | G5 | Regional | open | 3–4 diverse VPUs, including the locked VPU, on the VM | Q5.3 (VM), D0.3 |

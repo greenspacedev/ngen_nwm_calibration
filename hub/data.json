@@ -1,7 +1,7 @@
 {
  "built": "2026-12-04 23:09",
  "branch": "main",
- "commit": "ec73a5c + uncommitted docs",
+ "commit": "c7f1010 + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -1395,7 +1395,7 @@
     {
      "id": "Q2.1",
      "thread": "Ceiling per class (skill-loss breakdown)",
-     "status": "ready",
+     "status": "built",
      "next_step": "card defined (Detail, below); X2.8 queued on benchmac after X0.4",
      "links": "X2.8",
      "layer": 2,
@@ -3534,7 +3534,7 @@
    {
     "id": "G2",
     "gate": "Skill-loss breakdown",
-    "status": "ready",
+    "status": "open",
     "what_it_takes": "ceiling card defined (L2 Detail); X2.8 (C1 ceiling + C1o oracle, B-dev, ~10 h) queued on benchmac after X0.4",
     "blocked_by": "G1 (X0.4's t2m4 arm)"
    },

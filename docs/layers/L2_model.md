@@ -14,7 +14,7 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q2.1 | Ceiling per class (skill-loss breakdown) | ready | card defined (Detail, below); X2.8 queued on benchmac after X0.4 | X2.8 | Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (~10 h on benchmac) | ready | | gate G2 |
+| Q2.1 | Ceiling per class (skill-loss breakdown) | built | card defined (Detail, below); X2.8 queued on benchmac after X0.4 | X2.8 | Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (~10 h on benchmac) | queued | | gate G2 |
 | Q2.2 | Rain-fed low-yield: CFE runoff too linear | open | ceiling test; small SAC-SMA pilot if the structure gap dominates | F2.5, F2.6, F2.8, X2.5, D2.2 |
 | Q2.3 | Snowmelt-arid: no bucket memory | open | ceiling test; all 13 params already rescue some (Jemez, Big Ck) | F2.4, F3.12, X2.4, X2.6 |
 | Q2.4 | Low flows (log NSE 0.19 in rain basins) | open | measure the low-flow structure gap in the ceiling run | F0.3, F3.7 |
