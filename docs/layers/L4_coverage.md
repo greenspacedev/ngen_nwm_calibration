@@ -46,7 +46,7 @@ and transfer (what failed, flagged or untested catchments get).
 | D4.1 | Adopt classify_v2 in ngencal (with its fixes for the misses) | pending | Will | |
 | D4.2 | Exclude starved / piled-up catchments as donors for transfer and parameter maps (giant divides are already excluded by D1.5) | pending | Will | |
 | D4.3 | Acceptance thresholds: class-specific or one CONUS number, and who sets them (old open questions 6, 9) | pending | advisor (Friday Q3) | |
-| D4.4 | Catchments that fail target QA or acceptance get regionalized params, tagged transferred or unverified | pending | Will | |
+| D4.4 | Catchments that fail acceptance get regionalized params, tagged transferred or unverified. 12-04: catchments failing target QA are settled by D1.8–D1.10 (calibrated to NWM as is, reported apart, never a donor), so D4.4 is left with acceptance failures | pending | Will | |
 
 ## Detail
 

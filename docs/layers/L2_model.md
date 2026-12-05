@@ -14,7 +14,7 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 
 | ID | Thread | Status | Next step | Links |
 |---|---|---|---|---|
-| Q2.1 | Ceiling per class (skill-loss breakdown) | open | write the ceiling card; run on B-dev once T2 is frozen (gate G2) | X2.8 |
+| Q2.1 | Ceiling per class (skill-loss breakdown) | ready | card defined (Detail, below); X2.8 queued on benchmac after X0.4 | X2.8 | Ceiling study on B-dev with T2: C1 (M4's objective, 2000 iterations × 5 seeds, widened ranges) and C1o (the same, calibrated on WY2020-21); card from `scripts/ceiling_card.py`. `scripts/mac/x28_ceiling.sh` (~10 h on benchmac) | ready | | gate G2 |
 | Q2.2 | Rain-fed low-yield: CFE runoff too linear | open | ceiling test; small SAC-SMA pilot if the structure gap dominates | F2.5, F2.6, F2.8, X2.5, D2.2 |
 | Q2.3 | Snowmelt-arid: no bucket memory | open | ceiling test; all 13 params already rescue some (Jemez, Big Ck) | F2.4, F3.12, X2.4, X2.6 |
 | Q2.4 | Low flows (log NSE 0.19 in rain basins) | open | measure the low-flow structure gap in the ceiling run | F0.3, F3.7 |
@@ -65,6 +65,32 @@ then t-route. This layer separates "the model can't" from "the calibration didn'
 | D2.4 | Arid strategy (old open question 8): document the limit, change structure, or fallback/regionalize | pending | advisor | |
 
 ## Detail
+
+### Ceiling card (Q2.1, X2.8)
+
+Question: of the held-out error M4 leaves against the T2 target, how much is the model, how much is
+changing years, and how much is our search? Per catchment, held-out (WY2020-21) nMAE splits into three
+gaps that add up to M4's score:
+
+| Gap | Measured as | Reading |
+|---|---|---|
+| structure | oracle (C1o, calibrated on WY2020-21) scored on WY2020-21 | CFE + Noah can't do better even with the answer in hand: model structure, or forcing vs target |
+| transfer | ceiling (C1, calibrated on WY2018-19) on WY2020-21, minus structure | best-found parameters don't carry to other years (overfit, or non-stationary behaviour) |
+| search | M4 on WY2020-21 minus ceiling | lighter search and narrower ranges leave skill behind (L3's job) |
+
+- Arms: C1 = M4's objective (nMAE + ±10% volume band + ±10% ET band) with 2000 iterations × 5 seeds and
+  widened ranges (b to 20, maxsmc to 0.8, refkdt 0.05-10, max_gw_storage to 1, expon to 10, Cgw 1e-7-0.1,
+  wltsmc 0.005-0.15, alpha_fc 0.05-0.95, satdk 1e-8-1e-3), T2 targets, form m. C1o is C1 with the windows
+  swapped. M4 is X0.4's t2m4 arm. Methods `ngencal/methods/C1.toml`, `C1o.toml`.
+- Reported by basin class (rain, snow, mixed, arid, ...): median of each gap and each gap's share of the
+  summed total; the same split for 1 - KGE; low flows as log NSE for M4 / ceiling / oracle (Q2.4); the
+  share of ceiling parameters at a C1 bound (if high, the ranges still bind and the structure gap is an
+  upper bound).
+- QA-flagged catchments (D1.8-D1.10) and giant divides are left out, as in the scorecard.
+- Readings that drive the next step: a large structure gap in a class points to Q2.2 / Q2.3 / D2.2
+  (structure); a large transfer gap to regularisation or longer calibration windows (L3); a large search gap
+  to L3's optimizer work (G3). A negative search gap (M4 beats the ceiling held-out) means the ceiling overfits
+  WY2018-19; the card counts these.
 
 ### Arid strategy: what has been tried (old open question 8)
 
