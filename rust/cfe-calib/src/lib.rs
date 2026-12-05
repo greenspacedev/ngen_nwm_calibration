@@ -9,6 +9,7 @@ pub mod objective;
 pub mod optim;
 pub mod realization;
 pub mod run;
+pub mod series;
 pub mod space;
 
 use objective::{EtScope, Objective};
