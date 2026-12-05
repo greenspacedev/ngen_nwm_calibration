@@ -1,7 +1,7 @@
 {
- "built": "2026-12-05 10:04",
+ "built": "2026-12-05 12:30",
  "branch": "main",
- "commit": "2798082 + uncommitted docs",
+ "commit": "45479ff + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -148,7 +148,7 @@
     {
      "id": "Q0.10",
      "thread": "Baseflow-period scoring (Gus): score the largest base-flow period, not only the largest peak; split error by base-flow-dominant vs event hours",
-     "status": "open",
+     "status": "running",
      "next_step": "Gus's group offers 0/1 base-flow-dominant flags for all NWM reaches and gauges: Will to request them for the 44 sweep basins; fallback a digital filter (Eckhardt) on the NWM target",
      "links": "X0.7, F2.10, Q3.12",
      "layer": 0,
@@ -401,7 +401,24 @@
      "kind": "findings",
      "refs": [],
      "backrefs": [
-      "X0.4"
+      "D1.3",
+      "Q3.10",
+      "X0.4",
+      "X1.9"
+     ]
+    },
+    {
+     "id": "F0.14",
+     "finding": "Base-flow vs event scoring, T2, 44 basins (1,651 QA-passing catchments), held-out WY2020–21, Eckhardt mask (56% of hours base-flow dominant). M2 → M4 median: nMAE on base-flow hours 0.41 → 0.25, on event hours 1.10 → 0.96 (whole-window mean as denominator); over each basin's longest base-flow period 0.98 → 0.52 (M4 better in 37 of 44; M2 delivers ~60% of recession volume). M4's gain is ~50% base-flow / 50% event hours (27–68% across mask variants), but −39% vs −13% of each subset's M2 error. Event hours: KGE 0.49 → 0.45, storm volume bias −0.02 → −0.11. Humid (rain + mixed) recession error exceeds snow under M2 (0.99 vs 0.57) and the gap mostly closes under M4 (0.44 vs 0.36, CI spans 0)",
+     "label": "E",
+     "tags": "T2 · M2/M4 · B-dev + B-confirm",
+     "evidence": "`results/x07_baseflow/summary.md`; masked nMAE recomputed independently from series + mask (3 basins × 2 arms, ≤ 1e-16)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X0.7"
      ]
     }
    ],
@@ -478,15 +495,18 @@
     {
      "id": "X0.7",
      "experiment": "Baseflow-period scorecard: nMAE / KGE on base-flow-dominant vs event hours, largest base-flow period per basin, M2 vs M4",
-     "status": "planned",
-     "date": "",
-     "result": "needs flags from Gus's group (Q0.10) or the filter fallback",
+     "status": "done",
+     "date": "2026-12-05, F0.14 (student run x07-baseflow-scorecard, verified). Mask: Eckhardt filter on the NWM target (BFImax 0.8, ratio ≥ 0.9, recession constant per catchment), file format baseflow-mask-1 (`scripts/baseflow_flags.py`; Gus's flags import into it). Exact split would need NWM qBucket in the bundle (not stored)",
+     "result": "Q0.10, X3.17, F0.14",
      "layer": 0,
      "kind": "experiments",
      "refs": [
-      "Q0.10"
+      "F0.14",
+      "Q0.10",
+      "X3.17"
      ],
      "backrefs": [
+      "D3.6",
       "Q0.10"
      ]
     },
@@ -1183,6 +1203,7 @@
       "F1.14",
       "F1.17",
       "F3.25",
+      "F3.26",
       "Q1.4",
       "X1.11",
       "X3.19"
@@ -1191,13 +1212,14 @@
     {
      "id": "X1.9",
      "experiment": "k² shadow arm: T1 + k² run next to T1 in each re-baseline; tracked, not reported, to judge whether k² gives a more trustworthy target. First run: arm t2k2m4 in X0.4 (benchmac, 2026-12-04 night)",
-     "status": "running",
-     "date": "",
-     "result": "D1.3",
+     "status": "done",
+     "date": "closed 2026-12-05: T2+k2·M4 matches T2·M4 (nMAE 0.54 / 0.54, KGE 0.48 / 0.49, F0.13); no reason to switch; D1.3 confirmed",
+     "result": "D1.3, F0.13",
      "layer": 1,
      "kind": "experiments",
      "refs": [
       "D1.3",
+      "F0.13",
       "X0.4"
      ],
      "backrefs": [
@@ -1288,13 +1310,14 @@
     },
     {
      "id": "D1.3",
-     "decision": "Keep NWM flow as is (A), not k²: the goal is parity with NWM. Provisional; Will confirms Mon 2026-12-07. k² kept as a shadow arm (X1.9)",
+     "decision": "Keep NWM flow as is (A), not k²: the goal is parity with NWM. Confirmed 2026-12-05 after the k² shadow arm changed nothing (X1.9, F0.13)",
      "status": "made",
      "who": "Will",
-     "date": "2026-12-04",
+     "date": "2026-12-04, confirmed 2026-12-05",
      "layer": 1,
      "kind": "decisions",
      "refs": [
+      "F0.13",
       "X1.9"
      ],
      "backrefs": [
@@ -2122,15 +2145,16 @@
     {
      "id": "Q3.10",
      "thread": "Objective flow term: nMAE instead of KGE (M3), plus a ±10% volume band (M4)",
-     "status": "decide",
-     "next_step": "kernel-only B-dev favors M4 (F3.20, F3.21); X0.4's T2·M4 vs T2·M2 arms (benchmac, 12-04 night) are the full-model comparison on B-dev and B-confirm, so the VM rerun (X3.16) is no longer needed; adopt or not from that",
-     "links": "X3.16, X0.4, F3.20, D0.7",
+     "status": "done",
+     "next_step": "decided D3.6 (2026-12-05): adopt M4 for now, from X0.4 (F0.13: held-out nMAE 0.72 → 0.54, log NSE −1.29 → +0.23, KGE −0.01)",
+     "links": "X3.16, X0.4, F3.20, F0.13, D0.7, D3.6",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "D0.7",
+      "D3.6",
+      "F0.13",
       "F3.20",
-      "F3.21",
       "X0.4",
       "X3.16"
      ],
@@ -2175,19 +2199,23 @@
     {
      "id": "Q3.13",
      "thread": "Physical checks on calibrated parameters (Gus: \"Not yet\")",
-     "status": "decide",
-     "next_step": "first pass done (X3.19, F3.25, `scripts/param_checks.py`). Decide: is CFE's maxsmc judged as porosity, or a storage knob? If a knob, drop it from the texture rule and the implausible rate falls sharply. Then add the per-catchment flags (any_impossible, any_implausible, pegged, texture_nearest) to provenance (D0.6). As a diagnostic, not a prior: priors cost skill (F3.7)",
-     "links": "F3.7, F3.13, F3.25, X3.19, D0.6",
+     "status": "done",
+     "next_step": "decided D3.8 (2026-12-05): maxsmc is a storage knob, out of the texture rule (F3.26). Next: add the per-catchment flags (any_impossible, any_implausible, pegged, texture_nearest, soil_storage_mm) to provenance (D0.6); upper bound 0.70 → ~0.6 left open. A diagnostic, not a prior: priors cost skill (F3.7)",
+     "links": "F3.7, F3.13, F3.25, F3.26, X3.19, D0.6, D3.8",
      "layer": 3,
      "kind": "threads",
      "refs": [
       "D0.6",
+      "D3.8",
       "F3.13",
       "F3.25",
+      "F3.26",
       "F3.7",
       "X3.19"
      ],
-     "backrefs": []
+     "backrefs": [
+      "F3.26"
+     ]
     }
    ],
    "findings": [
@@ -2524,7 +2552,6 @@
       "F2.10",
       "Q2.10",
       "Q2.11",
-      "Q3.10",
       "Q3.12"
      ]
     },
@@ -2587,9 +2614,30 @@
       "X1.7"
      ],
      "backrefs": [
+      "D3.8",
+      "F3.26",
       "Q3.13",
       "Q3.6",
       "X3.19"
+     ]
+    },
+    {
+     "id": "F3.26",
+     "finding": "Q3.13 rerun with maxsmc out of the texture rule (D3.8), same X1.7 sets: arm-c sets fitting no texture class 64.5% → 28.4%, any implausible 71.2% → 44.3%; in flagged catchments arm c 43.1% vs form m 23.6% (first pass 84.7% / 59.7%). The texture flags left are all combinations (sand-like satdk with loam-to-clay b). Soil store maxsmc × 2 m: median 644 mm calibrated vs 859 mm a priori. Old rule kept as `--texture-maxsmc` and reproduces F3.25 exactly",
+     "label": "E",
+     "tags": "T1 · M4 · X1.7 basins × 3 seeds",
+     "evidence": "`results/q313_param_checks/summary.md`",
+     "status": "current",
+     "layer": 3,
+     "kind": "findings",
+     "refs": [
+      "D3.8",
+      "F3.25",
+      "Q3.13",
+      "X1.7"
+     ],
+     "backrefs": [
+      "Q3.13"
      ]
     }
    ],
@@ -2833,19 +2881,24 @@
       "Q0.10"
      ],
      "backrefs": [
-      "Q3.12"
+      "Q3.12",
+      "X0.7"
      ]
     },
     {
      "id": "X3.18",
      "experiment": "Optimizer bake-off under M4: DDS vs NSGA-II vs simulated annealing vs DDS with restarts, 1,503 evaluations, B-dev. Decision rule: replace DDS only if better than +0.01 held-out nMAE basin diff with a CI above 0",
      "status": "planned",
-     "date": "",
-     "result": "kernel only, laptop or VM",
+     "date": "kept after G2 (Will, 2026-12-05): search is only 7% of the gap, but the meeting's alternatives to DDS still get tested; runs after the structure work",
+     "result": "kernel only, laptop or VM; D3.7",
      "layer": 3,
      "kind": "experiments",
-     "refs": [],
+     "refs": [
+      "D3.7",
+      "G2"
+     ],
      "backrefs": [
+      "D3.7",
       "Q3.11"
      ]
     },
@@ -2938,6 +2991,54 @@
       "Q3.10"
      ],
      "backrefs": []
+    },
+    {
+     "id": "D3.6",
+     "decision": "Objective: adopt M4 (nMAE flow term + ±10% volume band, ET band) as the working method; revisit if the base-flow scorecard (X0.7) or B-confirm disagrees",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-05",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [
+      "X0.7"
+     ],
+     "backrefs": [
+      "Q3.10"
+     ]
+    },
+    {
+     "id": "D3.7",
+     "decision": "G2 signed off: G3 aims at model structure and arid transfer first; the optimizer bake-off (X3.18) stays on the list at lower priority",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-05",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [
+      "G2",
+      "G3",
+      "X3.18"
+     ],
+     "backrefs": [
+      "X3.18"
+     ]
+    },
+    {
+     "id": "D3.8",
+     "decision": "maxsmc is judged as a storage knob, not porosity: CFE's soil depth is fixed, so maxsmc sets the soil store's size; the evidence is the model's behavior (F3.25: calibration lowers it below any soil's porosity). Texture check uses b, satpsi, satdk; maxsmc × depth reported as soil_storage_mm",
+     "status": "made",
+     "who": "Will",
+     "date": "2026-12-05",
+     "layer": 3,
+     "kind": "decisions",
+     "refs": [
+      "F3.25"
+     ],
+     "backrefs": [
+      "F3.26",
+      "Q3.13"
+     ]
     }
    ]
   },
@@ -3625,22 +3726,22 @@
     "id": "G1",
     "gate": "Freeze T2 + re-baseline",
     "status": "running",
-    "what_it_takes": "T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, Will confirms Mon); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 done 12-05 on B-dev + B-confirm (F0.13: T2·M4 held-out nMAE 0.54, KGE 0.49). Left: VPU 06 / 09 and the CONUS trust flag, which need the VM",
+    "what_it_takes": "T2 frozen 2026-12-04: T1 + orphans (D1.4) + giant class (D1.5) + lake inflow (D1.7) + surface form m (D1.6), plain NWM flow (D1.3, confirmed 12-05); trust flag = D1.8–D1.10; `ngencal basin/vpu --t2`. X0.4 done 12-05 on B-dev + B-confirm (F0.13: T2·M4 held-out nMAE 0.54, KGE 0.49). Left: VPU 06 / 09 and the CONUS trust flag, which need the VM",
     "blocked_by": "VM for the VPUs and CONUS means"
    },
    {
     "id": "G2",
     "gate": "Skill-loss breakdown",
-    "status": "decide",
-    "what_it_takes": "X2.8 done 12-05 (F2.12): structure 68% of the held-out nMAE gap, transfer 25% (arid ≈31%), search 7%. Will to sign off, then G3 aims at structure and arid transfer rather than the optimizer",
-    "blocked_by": "G1 (X0.4's t2m4 arm)"
+    "status": "done (2026-12-05)",
+    "what_it_takes": "X2.8 (F2.12): structure 68% of the held-out nMAE gap, transfer 25% (arid ≈31%), search 7%. Signed off (D3.7): G3 aims at structure and arid transfer; optimizer bake-off X3.18 kept at lower priority",
+    "blocked_by": ""
    },
    {
     "id": "G3",
     "gate": "Method",
     "status": "open",
-    "what_it_takes": "optimizer, structure variants, ranges, aimed by G2; freeze M3; confirm on B-confirm",
-    "blocked_by": "G2, X3.14, X3.15"
+    "what_it_takes": "structure (X3.17 ping-pong, X0.7 base-flow scorecard) and arid transfer first, then optimizers (X3.18); M4 adopted as working method (D3.6); confirm on B-confirm",
+    "blocked_by": "X3.14, X3.15"
    },
    {
     "id": "G4",
@@ -3666,19 +3767,19 @@
   ],
   "week": [
    {
-    "day": "Sat (Claude)",
-    "work": "X0.4 results: scorecard T2·M4 vs T2·M2 vs T1·M2; decide M4 (Q3.10); X1.9 shadow read",
-    "ids": "X0.4, Q3.10, X1.9"
+    "day": "Sat (done)",
+    "work": "X0.4 scored; M4 adopted (D3.6); k² shadow closed, D1.3 confirmed (X1.9); G2 signed off (D3.7)",
+    "ids": "X0.4, Q3.10, X1.9, G2"
    },
    {
-    "day": "Sat–Sun (benchmac)",
-    "work": "X2.8 ceiling (`scripts/mac/x28_ceiling.sh`, ~10 h), then the ceiling card",
+    "day": "Sat (done)",
+    "work": "X2.8 ceiling card (2.4 h)",
     "ids": "G2, Q2.1"
    },
    {
     "day": "Mon (Will)",
-    "work": "Confirm D1.3 (plain NWM flow). Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance",
-    "ids": "D1.3, D0.5, D0.6, D2.2, D4.3"
+    "work": "Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance",
+    "ids": "D0.5, D0.6, D2.2, D4.3"
    },
    {
     "day": "Mon (Will)",
@@ -3691,13 +3792,13 @@
     "ids": "X0.4, Q1.6, Q2.10"
    },
    {
-    "day": "after G2",
-    "work": "Base-flow scorecard, then ping-pong calibration on B-dev humid basins; optimizer bake-off under M4, aimed by the card",
+    "day": "now (G3)",
+    "work": "Base-flow scorecard (filter fallback until Gus's flags), then ping-pong calibration on B-dev humid basins; arid transfer; optimizer bake-off under M4 after those",
     "ids": "X0.7, X3.17, X3.18"
    },
    {
     "day": "any",
-    "work": "Physical checks on calibrated params; median-normalized column; share metric definitions with Jared (TEEHR) and Aubrey; Iman's snow track is his, after January",
+    "work": "Physical-check flags into provenance (Q3.13 decided D3.8); median-normalized column; share metric definitions with Jared (TEEHR) and Aubrey; Iman's snow track is his, after January",
     "ids": "Q3.13, Q0.9, Q0.12, D0.8, Q2.11"
    }
   ],

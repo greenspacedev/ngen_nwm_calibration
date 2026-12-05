@@ -5,7 +5,27 @@ tables: `tables.md`; one row per run × catchment: `per_catchment.csv` (all 7 X1
 6132 parameter sets). Arms c and m: 42 run folders (7 basins × 2 arms × 3 seeds), 292 catchments,
 1752 sets. Shares below are over parameter sets (catchment × seed). [T1 · M4 · X1.7 basins × 3 seeds]
 
-## What it means
+## Update 2026-12-05: maxsmc judged as a storage knob (D3.8)
+
+CFE's soil depth is fixed (2 m), so maxsmc sets the size of the soil store; calibration lowered it
+because the model wanted less storage, not because the soil has less pore space. The texture rule now
+uses b, satpsi and satdk only. `tables.md` and `per_catchment.csv` are regenerated under that rule;
+the sections below keep the first-pass numbers (maxsmc as porosity), reproducible with
+`--texture-maxsmc` (checked: identical flags to the committed first pass).
+
+| arm c, all sets (n=876) | first pass | D3.8 |
+|---|---|---|
+| fits no texture class | 64.5% | 28.4% |
+| any implausible | 71.2% | 44.3% |
+| any implausible, flagged catchments, arm c / arm m | 84.7% / 59.7% | 43.1% / 23.6% |
+
+- The remaining texture flags are all combinations: each of b, satpsi, satdk fits some class on its
+  own, but no single class fits all three (typically sand-like satdk with loam-to-clay b).
+- New columns, reported not flagged: `soil_storage_mm` = maxsmc × depth (arm c median 644 mm,
+  a priori 859 mm) and `maxsmc_below_porosity` (maxsmc < 0.274; 38.8% of arm-c sets).
+- Form m's advantage in flagged catchments gets larger (43% → 24% any implausible).
+
+## What it means (first pass, maxsmc as porosity)
 
 - **Nothing is physically impossible, but that comes from the X1.7 ranges, not from the calibration.**
   The ranges rule out two of the three "impossible" cases outright: wltsmc ≤ 0.138 < maxsmc ≥ 0.16, and

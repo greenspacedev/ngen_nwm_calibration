@@ -7,10 +7,15 @@
 3. Against the USGS gauge at the outlet, daily and monthly, with NWM's summed targets scored the
    same way as the reference. Unrouted, so hourly timing is not compared (--route: planned).
 4. ET: calibrated CFE ET / NWM ET per catchment (Rust kernel, same parameters).
+5. Physical checks on the calibrated parameters (Q3.13, D3.8; scripts/param_checks.py): per catchment
+   impossible / implausible / pegged flags, nearest soil texture and soil store, written to
+   param_checks.csv for the catchment's provenance. A diagnostic, not a filter.
 Also checks that the kernel and the C model agree on the held-out KGE (they should, closely).
 """
 
+import importlib.util
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -20,6 +25,30 @@ from ..engine import calib_lib
 from ..pipeline import Run
 from .kernel import score
 from .model import model_pass, snow_fixed
+from ..paths import SCRIPTS
+
+# per-catchment provenance columns from param_checks.check()
+CHECK_COLS = ["any_impossible", "any_implausible", "impl_texture", "impl_fc_le_wilt", "impl_gw_fast",
+              "texture_nearest", "texture_nearest_apriori", "soil_storage_mm", "soil_storage_mm_apriori",
+              "maxsmc_below_porosity", "gw_half_h", "n_pegged", "pegged", "pegged_class"]
+
+
+def physical_checks(run_dir: Path) -> dict | None:
+    """param_checks.py on the run's best_params.csv against the bundle's a priori values and the
+    stage-2 ranges. Writes param_checks.csv; returns shares for eval.json (None if no bundle)."""
+    meta, cfg, bp = run_dir / "bundle" / "meta.json", run_dir / "stage2.toml", run_dir / "best_params.csv"
+    if not (meta.exists() and cfg.exists() and bp.exists()):
+        return None
+    spec = importlib.util.spec_from_file_location("param_checks", SCRIPTS / "param_checks.py")
+    pc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pc)
+    apri, _ = pc.load_apriori(meta)
+    r = pc.check(pc.read_best_params(bp), apri, pc.load_space(cfg))
+    r[CHECK_COLS].to_csv(run_dir / "param_checks.csv", float_format="%.6g")
+    return {"any_impossible": round(float(r.any_impossible.mean()), 3),
+            "any_implausible": round(float(r.any_implausible.mean()), 3),
+            "pegged_share": round(float((r.n_pegged > 0).mean()), 3),
+            "catchments": int(len(r))}
 
 
 def kge(s, o) -> float:
@@ -119,6 +148,13 @@ def evaluate(run: Run):
             out[f"usgs_monthly_kge_{win}"] = {k: round(kge(mo[k], uw.resample("MS").mean()), 3) for k in basin}
             out[f"usgs_volume_ratio_{win}"] = {k: round(float(d[k][uw.notna()].mean() / uw.mean()), 3) for k in basin}
             out[f"usgs_coverage_{win}"] = round(float(uw.notna().sum() / len(pd.date_range(a, b, freq="D"))), 3)
+    try:
+        chk = physical_checks(run.dir)
+    except Exception as e:  # a diagnostic must not fail the run
+        chk = None
+        ui.warn(f"physical checks skipped: {e}")
+    if chk:
+        out["param_checks"] = chk
     (run.dir / "eval.json").write_text(json.dumps(out, indent=1))
     if agree > 0.01:
         ui.warn(f"kernel and model disagree on held-out KGE by {agree:.3f} (median): check the bundle")

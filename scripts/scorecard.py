@@ -29,6 +29,13 @@ usage:
   scorecard.py score --arm NAME=DIR [--bundle-from DIR] [--uncalibrated] --gages B-dev,B-confirm \
                      --kernel rust/target/release/cfe-calib --out results/scorecard/<name> [--threads 2]
   scorecard.py report results/scorecard/<name> --ref M1 [--out DIR]
+  scorecard.py baseflow results/scorecard/<name> --masks DIR --ref t2m2 --arm t2m4 --out DIR \
+                        [--sensitivity NAME=MASKDIR ...]
+
+  baseflow  (X0.7) needs arms scored with `score --series` and masks from scripts/baseflow_flags.py: per
+          catchment nMAE / KGE / bias on base-flow-dominant hours and on event hours, the additive split of
+          the window nMAE into the two (contrib), and nMAE over the basin's longest base-flow period; medians
+          by arm and class, and the paired basin-median difference arm - ref with a basin-block 90% CI.
 """
 
 import argparse
@@ -99,6 +106,8 @@ def score(a):
         for win, (s, e) in windows(run).items():
             cmd = [a.kernel, "score", "--bundle", run / "bundle", "--config", run / "stage2.toml",
                    "--params", d / "params.csv", "--start", s, "--end", e, "--out", d / f"score_{win}.csv"]
+            if a.series:  # per-catchment hourly target and sim (X0.7), read by `baseflow`
+                cmd += ["--catchment-series", d / f"series_{win}"]
             r = subprocess.run(list(map(str, cmd)), capture_output=True, text=True, env=env)
             if r.returncode:
                 raise SystemExit(f"{name} {gage} {win}: {r.stderr.strip()[-400:]}")
@@ -106,6 +115,13 @@ def score(a):
         tcd = pd.read_csv(tc).set_index("divide_id") if tc.exists() else pd.DataFrame()
         flags = qa_flags(tcd)
         giant = tcd.index[tcd["area_km2"] > GIANT_KM2].tolist() if "area_km2" in tcd else []
+        if not tc.exists() and a.qa_from:
+            # target check not on this machine (e.g. a Mac run scored on the laptop): take the QA flags and
+            # giant divides from an earlier score of the same run
+            qi = json.loads((Path(a.qa_from.format(gage=gage)) / "info.json").read_text())
+            flags, giant = qi["qa_flag"], qi.get("giant", [])
+        elif not tc.exists():
+            print(f"{name} {gage}: no {tc}; every catchment will count as QA-excluded (use --qa-from)", file=sys.stderr)
         cls = json.loads((run / "classify.json").read_text()) if (run / "classify.json").exists() else {}
         man = src / "manifest.json"
         info = {"arm": name, "gage": gage, "set": bset, "source": str(src), "bundle": str(run / "bundle"),
@@ -325,6 +341,263 @@ def markdown(card, arms, ref, ok, root) -> str:
     return "\n".join(L)
 
 
+# ---------------------------------------------------------------- baseflow (X0.7)
+MIN_HOURS = 48  # fewer flagged (or unflagged) hours than this in a window: subset metrics NaN
+
+
+def _kge(s: np.ndarray, o: np.ndarray) -> float:
+    """KGE (2009, population sd), as the kernel's flowmetric::Metric::Kge."""
+    if len(o) < MIN_HOURS:
+        return float("nan")
+    ms, mo, ss, so = s.mean(), o.mean(), s.std(), o.std()
+    if not (so > 0 and ss > 0 and mo != 0):
+        return float("nan")
+    r = ((s - ms) * (o - mo)).mean() / (ss * so)
+    return float(1 - np.sqrt((r - 1) ** 2 + (ss / so - 1) ** 2 + (ms / mo - 1) ** 2))
+
+
+def split_metrics(obs: np.ndarray, sim: np.ndarray, m: np.ndarray, period=None) -> dict:
+    """Base-flow / event split of one catchment's window. m: uint8 mask over the same steps (1 base flow,
+    0 event, 255 no data). nMAE_x_win = mean_x |e| / mean NWM over the whole window (comparable across
+    subsets); nMAE_x_sub = mean_x |e| / mean NWM over subset x. contrib_x = sum_x |e| / sum_all NWM, so
+    contrib_bf + contrib_ev = nMAE over the window. bias_x = sum_x (sim - NWM) / sum_all NWM.
+    period: (i0, i1) inclusive indices into the window (the basin's longest base-flow period)."""
+    ok = (m != 255) & np.isfinite(obs) & np.isfinite(sim)
+    o, s, mm = obs[ok], sim[ok], m[ok]
+    e = np.abs(s - o)
+    mo = o.mean()
+    out = {"hours": int(ok.sum()), "share_bf": float((mm == 1).mean()) if len(mm) else float("nan"),
+           "nmae_all": float(e.mean() / mo) if mo > 0 else float("nan")}
+    for k, sel in (("bf", mm == 1), ("ev", mm == 0)):
+        n = int(sel.sum())
+        enough = n >= MIN_HOURS and mo > 0
+        out[f"nmae_{k}_win"] = float(e[sel].mean() / mo) if enough else float("nan")
+        msub = o[sel].mean() if n else float("nan")
+        out[f"nmae_{k}_sub"] = float(e[sel].mean() / msub) if enough and msub > 0 else float("nan")
+        out[f"contrib_{k}"] = float(e[sel].sum() / o.sum()) if mo > 0 else float("nan")
+        out[f"bias_{k}"] = float((s[sel] - o[sel]).sum() / o.sum()) if mo > 0 else float("nan")
+        out[f"kge_{k}"] = _kge(s[sel], o[sel])
+    if period is not None:
+        i0, i1 = period
+        po, ps = obs[i0:i1 + 1], sim[i0:i1 + 1]
+        f_ = np.isfinite(po) & np.isfinite(ps)
+        pe = np.abs(ps[f_] - po[f_]).mean()
+        out["nmae_long_sub"] = float(pe / po[f_].mean()) if f_.any() and po[f_].mean() > 0 else float("nan")
+        out["nmae_long_win"] = float(pe / mo) if f_.any() and mo > 0 else float("nan")
+        out["bias_long_sub"] = float((ps[f_] - po[f_]).sum() / po[f_].sum()) if f_.any() and po[f_].sum() > 0 else float("nan")
+    return out
+
+
+def read_series(d: Path):
+    h = json.loads((d / "series.json").read_text())
+    n, c = h["n_steps"], len(h["catchments"])
+    v = np.fromfile(d / "series.f32", "<f4").reshape(c, 2, n).astype(float)
+    return h, v[:, 0], v[:, 1]
+
+
+def baseflow_rows(root: Path, masks: Path, wins=("valid", "calib")) -> pd.DataFrame:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from baseflow_flags import read_mask
+    rows = []
+    cache = {}
+    for d in sorted(p for p in root.glob("*/*") if (p / "info.json").exists()):
+        i = json.loads((d / "info.json").read_text())
+        arm, gage = i["arm"], i["gage"]
+        if not (masks / gage / "baseflow_mask.json").exists():
+            print(f"{arm} {gage}: no mask in {masks}; skipped", file=sys.stderr)
+            continue
+        if gage not in cache:
+            cache = {gage: read_mask(masks / gage)}
+        mh, M, BM = cache[gage]
+        for w in wins:
+            sd = d / f"series_{w}"
+            if not (sd / "series.json").exists():
+                continue
+            h, obs, sim = read_series(sd)
+            if h["catchments"] != mh["catchments"]:
+                raise SystemExit(f"{arm} {gage}: series and mask catchments differ")
+            if h["bundle_start_time"] != mh["bundle_start_time"] or [h["k0"], h["k1"]] != mh["windows"][w]:
+                raise SystemExit(f"{arm} {gage} {w}: series window {h['k0']}..{h['k1']} from {h['bundle_start_time']} "
+                                 f"vs mask {mh['windows'][w]} from {mh['bundle_start_time']}")
+            k0, k1 = h["k0"], h["k1"]
+            lg = (mh.get("basin") or {}).get("longest", {}).get(w)
+            period = (lg["start"] - k0, lg["end"] - k0) if lg else None
+            for j, cat in enumerate(h["catchments"]):
+                r = split_metrics(obs[j], sim[j], M[j, k0:k1 + 1], period)
+                rows.append({"arm": arm, "gage": gage, "window": w, "cat_id": cat, **r,
+                             "long_hours": lg["hours"] if lg else 0})
+            if period:  # the basin-sum target and simulation over the longest period
+                bo, bs = obs.sum(0)[period[0]:period[1] + 1], sim.sum(0)[period[0]:period[1] + 1]
+                rows.append({"arm": arm, "gage": gage, "window": w, "cat_id": "_basin",
+                             "nmae_long_sub": float(np.abs(bs - bo).mean() / bo.mean()),
+                             "bias_long_sub": float((bs - bo).sum() / bo.sum()), "long_hours": lg["hours"]})
+    return pd.DataFrame(rows)
+
+
+BF_COLS = ["share_bf", "nmae_all", "nmae_bf_win", "nmae_ev_win", "nmae_bf_sub", "nmae_ev_sub", "contrib_bf",
+           "contrib_ev", "bias_bf", "bias_ev", "kge_bf", "kge_ev", "nmae_long_sub", "nmae_long_win", "bias_long_sub"]
+BF_PAIRED = ["nmae_all", "contrib_bf", "contrib_ev", "nmae_bf_win", "nmae_ev_win", "nmae_bf_sub", "nmae_ev_sub",
+             "kge_bf", "kge_ev", "nmae_long_sub"]
+
+
+def baseflow_tables(root: Path, masks: Path, ref: str, arm: str):
+    """Per-catchment split metrics joined to the scorecard's QA / class columns; the card dict."""
+    df, _ = load(root)
+    keys = df[["arm", "gage", "cat_id", "qa_ok", "group", "set"]]
+    bf = baseflow_rows(root, masks)
+    basin = bf[bf.cat_id == "_basin"]
+    bf = bf[bf.cat_id != "_basin"].merge(keys, on=["arm", "gage", "cat_id"], how="left")
+    ok = bf[bf.qa_ok.fillna(False).astype(bool)]
+    arms = list(dict.fromkeys(ok.arm))
+    common = set.intersection(*(set(ok[ok.arm == x].gage) for x in arms))
+    ok = ok[ok.gage.isin(common)]
+    card = {"masks": str(masks), "basins": len(common), "arms": arms, "windows": {}}
+    for w in ("valid", "calib"):
+        s = ok[ok.window == w]
+        if s.empty:
+            continue
+        cw = {"by_arm": {}, "by_class": {}, "paired": {}, "paired_by_class": {}, "basin_long": {}}
+        for x in arms:
+            sx = s[s.arm == x]
+            cw["by_arm"][x] = {"catchments": len(sx), **{c: float(sx[c].median()) for c in BF_COLS if c in sx},
+                               "mean_contrib_bf": float(sx.contrib_bf.mean()), "mean_contrib_ev": float(sx.contrib_ev.mean())}
+            cw["by_class"][x] = {g: {"basins": int(sg.gage.nunique()), "catchments": len(sg),
+                                     **{c: float(sg[c].median()) for c in BF_COLS if c in sg}}
+                                 for g, sg in sx.groupby("group")}
+            bx = basin[(basin.arm == x) & (basin.window == w) & basin.gage.isin(common)]
+            cw["basin_long"][x] = {"median_nmae_long_basin_sum": float(bx.nmae_long_sub.median()),
+                                   "median_hours": float(bx.long_hours.median())}
+        if ref in arms:
+            r = s[s.arm == ref].set_index(["gage", "cat_id"])
+            for x in arms:
+                if x == ref:
+                    continue
+                sx = s[s.arm == x].set_index(["gage", "cat_id"])
+                idx = sx.index.intersection(r.index)
+                g = pd.Series(idx.get_level_values("gage"))
+                pw = {}
+                for c in BF_PAIRED:
+                    dd = (sx.loc[idx, c] - r.loc[idx, c]).dropna()  # arm - ref
+                    m, lo, hi, share, nb = basin_paired(dd, pd.Series(dd.index.get_level_values("gage")))
+                    pw[c] = {"basin_diff": m, "ci90": [lo, hi], "basins_up": share, "basins": nb,
+                             "catchment_mean": float(dd.mean())}
+                cw["paired"][x] = pw
+                grp = sx.loc[idx, "group"]
+                cw["paired_by_class"][x] = {}
+                for gname in sorted(grp.unique()):
+                    sel = (grp == gname).to_numpy()
+                    pc = {}
+                    for c in ("nmae_all", "contrib_bf", "contrib_ev", "nmae_bf_win", "nmae_ev_win", "kge_bf", "kge_ev", "nmae_long_sub"):
+                        dd = (sx.loc[idx[sel], c] - r.loc[idx[sel], c]).dropna()
+                        if len(dd):
+                            m, lo, hi, share, nb = basin_paired(dd, pd.Series(dd.index.get_level_values("gage")))
+                            pc[c] = {"basin_diff": m, "ci90": [lo, hi], "basins": nb}
+                    cw["paired_by_class"][x][gname] = pc
+        card["windows"][w] = cw
+    return bf, basin, card
+
+
+def baseflow(a):
+    root, masks = Path(a.folder), Path(a.masks)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    bf, basin, card = baseflow_tables(root, masks, a.ref, a.arm)
+    mh = json.loads(next(masks.glob("*/baseflow_mask.json")).read_text())
+    card["mask_method"] = mh.get("method")
+    sens = {}
+    for spec in a.sensitivity or []:
+        name, d = spec.split("=", 1)
+        _, _, c2 = baseflow_tables(root, Path(d), a.ref, a.arm)
+        c2["mask_method"] = json.loads(next(Path(d).glob("*/baseflow_mask.json")).read_text()).get("method")
+        sens[name] = c2
+    card["sensitivity"] = {k: {"mask_method": v["mask_method"], "valid": v["windows"].get("valid")} for k, v in sens.items()}
+    bf.to_csv(out / "per_catchment_baseflow.csv", index=False)
+    basin.to_csv(out / "basin_longest.csv", index=False)
+    (out / "baseflow.json").write_text(json.dumps(card, indent=1, default=float))
+    md = baseflow_markdown(card, a.ref, a.arm, root)
+    (out / "baseflow_tables.md").write_text(md)
+    print(md)
+
+
+def _ci(v, p=3):
+    return f"{f(v['basin_diff'], p, True)} [{f(v['ci90'][0], p, True)}, {f(v['ci90'][1], p, True)}]"
+
+
+def baseflow_markdown(card, ref, arm, root) -> str:
+    arms = card["arms"]
+    mm = card.get("mask_method") or {}
+    L = [f"# Base-flow / event split: {root.name}", "",
+         f"{card['basins']} basins with a bundle; medians over QA-passing catchments. Mask: {mm.get('filter')} "
+         f"BFImax {mm.get('bfimax')}, threshold {mm.get('threshold')} (base flow / total), recession constant = "
+         f"{mm.get('a_quantile')} quantile of 24 h recession rates per catchment. "
+         "nMAE·win = mean |sim − NWM| over the subset's hours / mean NWM over the whole window (comparable across "
+         "subsets, headline); nMAE·sub = the same over the subset's own mean NWM. contrib = Σ_subset |e| / Σ_window NWM "
+         "(contrib bf + contrib ev = window nMAE per catchment). Longest = the basin's longest contiguous "
+         "base-flow-dominant period in the window (basin-sum target), nMAE over the subset mean.", ""]
+    for w, title in (("valid", "Held-out WY2020–21"), ("calib", "Calibration window WY2018–19")):
+        cw = card["windows"].get(w)
+        if not cw:
+            continue
+        L += [f"## {title}", "",
+              "| arm | catchments | hours flagged | nMAE | contrib bf | contrib ev | nMAE·win bf | nMAE·win ev | nMAE·sub bf | nMAE·sub ev | KGE bf | KGE ev | bias bf | bias ev | nMAE longest | longest, basin sum |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for x in arms:
+            c = cw["by_arm"][x]
+            L.append(f"| {x} | {c['catchments']} | {c['share_bf']:.0%} | {f(c['nmae_all'])} | {f(c['contrib_bf'])} | "
+                     f"{f(c['contrib_ev'])} | {f(c['nmae_bf_win'])} | {f(c['nmae_ev_win'])} | {f(c['nmae_bf_sub'])} | "
+                     f"{f(c['nmae_ev_sub'])} | {f(c['kge_bf'])} | {f(c['kge_ev'])} | {f(c['bias_bf'], 2, True)} | "
+                     f"{f(c['bias_ev'], 2, True)} | {f(c.get('nmae_long_sub'))} | {f(cw['basin_long'][x]['median_nmae_long_basin_sum'])} |")
+        L += ["", f"Longest base-flow period: median {cw['basin_long'][arms[0]]['median_hours']:.0f} h per basin.", ""]
+        if cw["paired"]:
+            L += [f"Paired, arm − {ref} (per catchment → basin median → median over basins, basin-block bootstrap "
+                  "90% CI; nMAE / contrib: negative = arm better; KGE: positive = arm better):", "",
+                  "| arm | " + " | ".join(BF_PAIRED) + " |", "|---|" + "---|" * len(BF_PAIRED)]
+            for x, pw in cw["paired"].items():
+                L.append(f"| {x} | " + " | ".join(_ci(pw[c]) for c in BF_PAIRED) + " |")
+            if arm in cw["paired"]:
+                pw = cw["paired"][arm]
+                tot = pw["nmae_all"]["catchment_mean"]
+                L += ["", f"{arm} − {ref}, catchment means (additive): ΔnMAE {tot:+.3f} = Δcontrib bf "
+                      f"{pw['contrib_bf']['catchment_mean']:+.3f} + Δcontrib ev {pw['contrib_ev']['catchment_mean']:+.3f}"
+                      + (f" (base-flow hours carry {pw['contrib_bf']['catchment_mean'] / tot:.0%} of the change)." if tot else "."), ""]
+        classes = sorted({g for x in arms for g in cw["by_class"][x]})
+        L += ["By class (medians; per arm: hours flagged · nMAE·win bf / ev · KGE bf / ev · nMAE longest):", "",
+              "| class | basins | " + " | ".join(arms) + " |", "|---|---|" + "---|" * len(arms)]
+        for g in classes:
+            cells = []
+            for x in arms:
+                c = cw["by_class"][x].get(g)
+                cells.append("–" if not c else f"{c['share_bf']:.0%} · {f(c['nmae_bf_win'])} / {f(c['nmae_ev_win'])} · "
+                             f"{f(c['kge_bf'])} / {f(c['kge_ev'])} · {f(c.get('nmae_long_sub'))}")
+            nb = next((cw["by_class"][x][g]["basins"] for x in arms if g in cw["by_class"][x]), "")
+            L.append(f"| {g} | {nb} | " + " | ".join(cells) + " |")
+        if arm in cw.get("paired_by_class", {}):
+            cols = ["nmae_all", "contrib_bf", "contrib_ev", "nmae_bf_win", "nmae_ev_win", "kge_bf", "kge_ev", "nmae_long_sub"]
+            L += ["", f"Paired {arm} − {ref} by class (basin median of per-catchment differences, 90% CI):", "",
+                  "| class | basins | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
+            for g, pc in cw["paired_by_class"][arm].items():
+                nb = pc.get("nmae_all", {}).get("basins", "")
+                L.append(f"| {g} | {nb} | " + " | ".join(_ci(pc[c]) if c in pc else "–" for c in cols) + " |")
+        L.append("")
+    if card.get("sensitivity"):
+        L += ["## Mask sensitivity (held-out)", "",
+              f"| mask | hours flagged ({arm}) | Δ nMAE·win bf | Δ nMAE·win ev | Δ contrib bf | Δ contrib ev | Δ KGE bf | Δ KGE ev | share of Δ nMAE on bf hours |",
+              "|---|---|---|---|---|---|---|---|---|"]
+        rows = [("main", card["windows"].get("valid"), card.get("mask_method"))] + \
+               [(k, v["valid"], v["mask_method"]) for k, v in card["sensitivity"].items()]
+        for name, cw, mm in rows:
+            if not cw or arm not in cw["paired"]:
+                continue
+            pw = cw["paired"][arm]
+            tot = pw["nmae_all"]["catchment_mean"]
+            lab = f"{name} (BFImax {mm.get('bfimax')}, thr {mm.get('threshold')}, a q{mm.get('a_quantile')})"
+            L.append(f"| {lab} | {cw['by_arm'][arm]['share_bf']:.0%} | {_ci(pw['nmae_bf_win'])} | {_ci(pw['nmae_ev_win'])} | "
+                     f"{_ci(pw['contrib_bf'])} | {_ci(pw['contrib_ev'])} | {_ci(pw['kge_bf'])} | {_ci(pw['kge_ev'])} | "
+                     f"{pw['contrib_bf']['catchment_mean'] / tot:.0%} |")
+        L.append("")
+    return "\n".join(L)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -337,12 +610,23 @@ def main():
     s.add_argument("--out", required=True)
     s.add_argument("--threads", type=int, default=2)
     s.add_argument("--force", action="store_true")
+    s.add_argument("--series", action="store_true",
+                   help="also write per-catchment hourly series (series_{calib,valid}/, for `baseflow`)")
+    s.add_argument("--qa-from", help="scored-arm folder pattern with {gage} whose info.json supplies the QA flags "
+                   "when the run's target_check.csv is not on this machine")
     r = sub.add_parser("report")
     r.add_argument("folder")
     r.add_argument("--ref")
     r.add_argument("--out")
+    b = sub.add_parser("baseflow", help="base-flow / event split of scored arms with series (X0.7)")
+    b.add_argument("folder", help="scored arms (score --series)")
+    b.add_argument("--masks", required=True, help="baseflow_flags.py output folder (<gage>/baseflow_mask.*)")
+    b.add_argument("--ref", default="t2m2")
+    b.add_argument("--arm", default="t2m4", help="the arm whose gain over --ref is decomposed")
+    b.add_argument("--sensitivity", action="append", help="NAME=MASKDIR, other mask variants (held-out table)")
+    b.add_argument("--out", required=True)
     a = ap.parse_args()
-    score(a) if a.cmd == "score" else report(a)
+    {"score": score, "report": report, "baseflow": baseflow}[a.cmd](a)
 
 
 if __name__ == "__main__":

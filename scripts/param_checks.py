@@ -19,8 +19,12 @@ Flags (each one a flag, not a verdict):
                wlt_ge_sat : wltsmc >= maxsmc (wilting point at or above porosity)
                fc_ge_sat  : field-capacity storage >= saturated storage (the soil reservoir can
                             never drain: CFE's percolation and lateral flow need soil > threshold)
-  implausible  texture    : (b, satpsi, satdk, maxsmc) fits no USDA texture class of Clapp &
-                            Hornberger (1978) (see CH78 and texture_class())
+  implausible  texture    : (b, satpsi, satdk) fits no USDA texture class of Clapp &
+                            Hornberger (1978) (see CH78 and texture_class()). maxsmc is left out
+                            (D3.8): CFE's soil depth is fixed, so maxsmc sets the soil store's
+                            size and acts as a storage knob, not porosity. --texture-maxsmc puts
+                            it back (the first-pass rule). Reported instead: soil_storage_mm
+                            (maxsmc x depth) and maxsmc_below_porosity (< 0.274, info only)
                fc_le_wilt : field capacity at or below the wilting point (ET is never
                             moisture-limited above wilting point; the Budyko ramp vanishes)
                gw_fast    : the groundwater store can empty in one hourly step
@@ -101,6 +105,11 @@ CH78["psi"] = CH78.psi_cm / 100.0     # m
 # such as clay-like b with sand-like Ksat, not ordinary calibration drift.
 TEX_NSD = 2.0
 TEX_KS_DECADES = 1.0
+# D3.8 (Will, 2026-12-05): maxsmc is a storage knob in CFE (fixed 2 m depth), so it is not part of
+# the texture rule. True restores the first-pass rule (theta_s within 2 SD of a class).
+MAXSMC_IN_TEXTURE = False
+# lowest CH78 porosity limit (loamy sand mean - 2 SD); maxsmc below it is reported, not flagged
+POROSITY_FLOOR = 0.274
 
 
 def fits_class(b, satpsi, satdk, maxsmc):
@@ -108,7 +117,7 @@ def fits_class(b, satpsi, satdk, maxsmc):
     b, satpsi, satdk, maxsmc = (np.asarray(x, float)[:, None] for x in (b, satpsi, satdk, maxsmc))
     t = CH78
     ok_b = np.abs(b - t.b.values) <= TEX_NSD * t.b_sd.values
-    ok_th = np.abs(maxsmc - t.ths.values) <= TEX_NSD * t.ths_sd.values
+    ok_th = (np.abs(maxsmc - t.ths.values) <= TEX_NSD * t.ths_sd.values) if MAXSMC_IN_TEXTURE else True
     ok_psi = satpsi <= t.psi.values + TEX_NSD * t.psi_sd.values / 100.0
     ok_ks = np.abs(np.log10(np.maximum(satdk, 1e-300)) - np.log10(t.ks.values)) <= TEX_KS_DECADES
     return ok_b & ok_th & ok_psi & ok_ks
@@ -119,11 +128,13 @@ def texture_envelope_fail(b, satpsi, satdk, maxsmc):
     (an envelope failure, as opposed to a combination that no single class has)."""
     b, satpsi, satdk, maxsmc = (np.asarray(x, float)[:, None] for x in (b, satpsi, satdk, maxsmc))
     t = CH78
-    return {"b": ~(np.abs(b - t.b.values) <= TEX_NSD * t.b_sd.values).any(axis=1),
-            "maxsmc": ~(np.abs(maxsmc - t.ths.values) <= TEX_NSD * t.ths_sd.values).any(axis=1),
+    env = {"b": ~(np.abs(b - t.b.values) <= TEX_NSD * t.b_sd.values).any(axis=1),
             "satpsi": ~(satpsi <= t.psi.values + TEX_NSD * t.psi_sd.values / 100.0).any(axis=1),
             "satdk": ~(np.abs(np.log10(np.maximum(satdk, 1e-300)) - np.log10(t.ks.values))
                        <= TEX_KS_DECADES).any(axis=1)}
+    if MAXSMC_IN_TEXTURE:
+        env["maxsmc"] = ~(np.abs(maxsmc - t.ths.values) <= TEX_NSD * t.ths_sd.values).any(axis=1)
+    return env
 
 
 def texture_class(b, satpsi, satdk, maxsmc):
@@ -132,7 +143,7 @@ def texture_class(b, satpsi, satdk, maxsmc):
     b, satpsi, satdk, maxsmc = (np.asarray(x, float) for x in (b, satpsi, satdk, maxsmc))
     t = CH78
     d = (((b[:, None] - t.b.values) / t.b_sd.values) ** 2
-         + ((maxsmc[:, None] - t.ths.values) / t.ths_sd.values) ** 2
+         + (((maxsmc[:, None] - t.ths.values) / t.ths_sd.values) ** 2 if MAXSMC_IN_TEXTURE else 0.0)
          + (np.log10(np.maximum(satpsi, 1e-300))[:, None] - np.log10(t.psi.values)) ** 2
          + (np.log10(np.maximum(satdk, 1e-300))[:, None] - np.log10(t.ks.values)) ** 2)
     nearest = t.cls.values[d.argmin(axis=1)]
@@ -251,6 +262,9 @@ def check(values, apriori, space, peg_tol=0.01):
     n0, f0 = texture_class(a.b, a.satpsi, a.satdk, a.maxsmc)
     out["texture_nearest_apriori"] = n0
     out["impl_texture_apriori"] = ~f0
+    out["soil_storage_mm"] = v.maxsmc.values * depth * 1000.0
+    out["soil_storage_mm_apriori"] = a.maxsmc.values * depth * 1000.0
+    out["maxsmc_below_porosity"] = (v.maxsmc < POROSITY_FLOOR).values
     out["impl_fc_le_wilt"] = ~(fc > v.wltsmc.values * depth)
     out["impl_fc_le_wilt_apriori"] = ~(fc0 > a.wltsmc.values * depth)
     full_flux = v.Cgw * np.expm1(v.expon)
@@ -430,11 +444,12 @@ def summarize(df, space, peg_tol):
     # texture breakdown
     tx = cm[cm.impl_texture]
     env = tx.texture_out_of_envelope.fillna("")
-    trow = {p: env.str.contains(p).mean() for p in ["maxsmc", "satdk", "b", "satpsi"]}
+    trow = {p: env.str.contains(p).mean()
+            for p in (["maxsmc"] if MAXSMC_IN_TEXTURE else []) + ["satdk", "b", "satpsi"]}
     trow["no single parameter (combination only)"] = (env == "").mean()
     L += [f"Texture flags broken down ({len(tx)} flagged sets, arms c+m): share where each parameter lies outside "
           "every CH78 class's limits on its own (a set can have several), and share where every parameter fits "
-          "some class but no one class fits all four:", "",
+          "some class but no one class fits all of them together:", "",
           "| cause | share of texture-flagged sets |", "|---|---|"]
     L += [f"| {k} | {pct(x)} |" for k, x in trow.items()]
     L += ["", f"Calibrated maxsmc below 0.274 (loamy sand mean − 2 SD, the lowest CH78 limit): "
@@ -530,6 +545,8 @@ def selftest():
         "fc_le_wilt": {"b": 2.5, "satpsi": 0.02, "satdk": 1.76e-4, "maxsmc": 0.395, "wltsmc": 0.10},
         "gw_fast": {"Cgw": 5e-3, "expon": 6.0, "max_gw_storage": 0.05},
         "pegged": {"refkdt": 4.0},
+        # below every CH78 porosity: a storage choice under D3.8, so no texture flag
+        "maxsmc_low": {"maxsmc": 0.20},
     }
     rows = {k: {**base, **v} for k, v in cases.items()}
     vals = pd.DataFrame.from_dict(rows, orient="index").rename_axis("cat_id")
@@ -547,6 +564,8 @@ def selftest():
         good = fired == want
         if case == "pegged":
             good = good and r.loc[case, "pegged"] == "refkdt:hi" and r.loc[case, "pegged_class"] == "refkdt:hi:pulled"
+        if case == "maxsmc_low":
+            good = good and bool(r.loc[case, "maxsmc_below_porosity"]) and r.loc[case, "texture_nearest"] == "loam"
         if case == "clean":
             good = good and r.loc[case, "n_pegged"] == 0 and r.loc[case, "texture_nearest"] == "loam"
         print(f"{'ok  ' if good else 'FAIL'} {case:11s} fired={fired} pegged={r.loc[case, 'pegged']!r} "
@@ -587,7 +606,12 @@ def main():
     x.add_argument("--peg-tol", type=float, default=0.01)
     x.add_argument("--space", help="ranges TOML (default <root>/config/x17/x17.toml)")
     sub.add_parser("selftest")
+    for sp in (c, x):
+        sp.add_argument("--texture-maxsmc", action="store_true",
+                        help="first-pass texture rule: judge maxsmc as porosity (off by D3.8)")
     a = ap.parse_args()
+    global MAXSMC_IN_TEXTURE
+    MAXSMC_IN_TEXTURE = getattr(a, "texture_maxsmc", False)
     if a.cmd == "selftest":
         return selftest()
     if a.cmd == "check":
