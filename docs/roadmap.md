@@ -27,7 +27,7 @@ Order = priority.
 | Mon (Will) | Take the open scope questions to James: routing scope, deliverable, SAC-SMA scope, acceptance | D0.5, D0.6, D2.2, D4.3 |
 | Mon (Will) | Ask Gus's group for base-flow-dominant flags for the 44 sweep basins; ask James for Ayman Nassar's DDS screenshots | Q0.10, Q3.11 |
 | when the VM is up | VPU 06 / 09 on T2 (first end-to-end VPU run with `--t2`); CONUS 5-year target means for the trust flag; Jemez diagnosis | X0.4, Q1.6, Q2.10 |
-| now (G3) | Base-flow scorecard (filter fallback until Gus's flags), then ping-pong calibration on B-dev humid basins; arid transfer; optimizer bake-off under M4 after those | X0.7, X3.17, X3.18 |
+| now (G3) | done 12-05: base-flow scorecard X0.7 (F0.14) and ping-pong X3.17 (F3.27, not adopted). Next: arid transfer; optimizer bake-off under M4 (X3.18) | X0.7, X3.17, X3.18 |
 | any | Physical-check flags into provenance (Q3.13 decided D3.8); median-normalized column; share metric definitions with Jared (TEEHR) and Aubrey; Iman's snow track is his, after January | Q3.13, Q0.9, Q0.12, D0.8, Q2.11 |
 
 ## Past week (2026-12-02 → 12-04)
