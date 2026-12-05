@@ -13,6 +13,10 @@ K=rust/target/release/cfe-calib
 THREADS=${THREADS:-12}
 STOP_GB=${STOP_GB:-98}
 mkdir -p $O/logs $O/score
+# ngencal calibrates with this binary as built (it never rebuilds it): stop if the kernel source is newer,
+# e.g. a pull brought cluster.rs's non-finite-term fix (ec42c40) but nobody ran cargo build --release
+STALE=$(find rust/cfe-calib rust/cfe-core \( -name '*.rs' -o -name 'Cargo.toml' \) -newer $K -print 2>/dev/null | head -3)
+if [ ! -x $K ] || [ -n "$STALE" ]; then echo "STOP: $K missing or older than: $STALE (cd rust && cargo build --release -p cfe-calib)"; exit 3; fi
 GAGES=$($UV run python -c "import tomllib;s=tomllib.load(open('ngencal/benchmarks/sets.toml','rb'));print(' '.join(s['B-dev']['gages']))")
 home_gb() { du -sk ~ 2>/dev/null | awk '{printf "%d", $1/1048576}'; }
 echo "start $(date) commit $(git rev-parse --short HEAD) gages $(echo $GAGES | wc -w) home $(home_gb) GB"
