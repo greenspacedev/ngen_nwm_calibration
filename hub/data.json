@@ -1,7 +1,7 @@
 {
- "built": "2026-12-05 12:06",
+ "built": "2026-12-05 12:30",
  "branch": "main",
- "commit": "c477ad8 + uncommitted docs",
+ "commit": "45479ff + uncommitted docs",
  "repo": "https://github.com/greenspacedev/ngen_nwm_calibration",
  "methodology": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/methodology.md",
  "roadmap_doc": "https://github.com/greenspacedev/ngen_nwm_calibration/blob/main/docs/roadmap.md",
@@ -148,7 +148,7 @@
     {
      "id": "Q0.10",
      "thread": "Baseflow-period scoring (Gus): score the largest base-flow period, not only the largest peak; split error by base-flow-dominant vs event hours",
-     "status": "open",
+     "status": "running",
      "next_step": "Gus's group offers 0/1 base-flow-dominant flags for all NWM reaches and gauges: Will to request them for the 44 sweep basins; fallback a digital filter (Eckhardt) on the NWM target",
      "links": "X0.7, F2.10, Q3.12",
      "layer": 0,
@@ -406,6 +406,20 @@
       "X0.4",
       "X1.9"
      ]
+    },
+    {
+     "id": "F0.14",
+     "finding": "Base-flow vs event scoring, T2, 44 basins (1,651 QA-passing catchments), held-out WY2020–21, Eckhardt mask (56% of hours base-flow dominant). M2 → M4 median: nMAE on base-flow hours 0.41 → 0.25, on event hours 1.10 → 0.96 (whole-window mean as denominator); over each basin's longest base-flow period 0.98 → 0.52 (M4 better in 37 of 44; M2 delivers ~60% of recession volume). M4's gain is ~50% base-flow / 50% event hours (27–68% across mask variants), but −39% vs −13% of each subset's M2 error. Event hours: KGE 0.49 → 0.45, storm volume bias −0.02 → −0.11. Humid (rain + mixed) recession error exceeds snow under M2 (0.99 vs 0.57) and the gap mostly closes under M4 (0.44 vs 0.36, CI spans 0)",
+     "label": "E",
+     "tags": "T2 · M2/M4 · B-dev + B-confirm",
+     "evidence": "`results/x07_baseflow/summary.md`; masked nMAE recomputed independently from series + mask (3 basins × 2 arms, ≤ 1e-16)",
+     "status": "current",
+     "layer": 0,
+     "kind": "findings",
+     "refs": [],
+     "backrefs": [
+      "X0.7"
+     ]
     }
    ],
    "experiments": [
@@ -481,12 +495,13 @@
     {
      "id": "X0.7",
      "experiment": "Baseflow-period scorecard: nMAE / KGE on base-flow-dominant vs event hours, largest base-flow period per basin, M2 vs M4",
-     "status": "running",
-     "date": "started 2026-12-05 (student run x07-baseflow-scorecard, laptop): Eckhardt filter on the NWM target as the fallback mask (Gus's flags swap in later, same file format); T2 · M2/M4 · B-dev + B-confirm on the t2m4 bundles; the mask feeds X3.17",
-     "result": "Q0.10, X3.17",
+     "status": "done",
+     "date": "2026-12-05, F0.14 (student run x07-baseflow-scorecard, verified). Mask: Eckhardt filter on the NWM target (BFImax 0.8, ratio ≥ 0.9, recession constant per catchment), file format baseflow-mask-1 (`scripts/baseflow_flags.py`; Gus's flags import into it). Exact split would need NWM qBucket in the bundle (not stored)",
+     "result": "Q0.10, X3.17, F0.14",
      "layer": 0,
      "kind": "experiments",
      "refs": [
+      "F0.14",
       "Q0.10",
       "X3.17"
      ],
