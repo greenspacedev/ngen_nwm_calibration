@@ -67,15 +67,16 @@ def targets(run: Run):
         ok = fetch_usgs_daily(run.gid, p["start"], p["end"], usgs)
         did.append("USGS" if ok else "USGS unavailable")
     info = {}
+    orph = n.with_name(f"{n.name}_orph")
     if run.orphans:
-        if not (run.nwm / "target_check.csv").exists():
+        if not (orph / "target_check.csv").exists():
             sh(python() + [SCRIPTS / "orphan_targets.py", n, run.basin, p["start"], p["end"]],
                logs / "orphan_targets.log", progress_prefix="orphan reaches")
             did.append("orphan reaches")
-        xw = pd.read_csv(run.nwm / "crosswalk.csv")
+        xw = pd.read_csv(orph / "crosswalk.csv")
         info["orphan_reaches"] = int(xw.orphan.sum())
     if run.lakes:
-        src = run.nwm.with_name(run.nwm.name.removesuffix("_lake"))
+        src = orph if run.orphans else n
         if not (run.nwm / "target_check.csv").exists():
             sh(python() + [SCRIPTS / "lake_targets.py", src, run.basin, p["start"], p["end"]],
                logs / "lake_targets.log", progress_prefix="lake inflow")
