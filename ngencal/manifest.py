@@ -66,11 +66,11 @@ def method_version(method: dict, kind: str) -> str:
     return "custom"
 
 
-def target_version(targets: str, orphans: bool = False) -> str:
+def target_version(targets: str, orphans: bool = False, lakes: bool = False) -> str:
     """T1 = NWM qSfcLatRunoff + qBucket by COMID (docs/layers/L1_target.md); variants are named by what
     they add. T2 gets a name here once decisions D1.3-D1.6 fix it."""
     t = {"nwm": "T1", "k2": "T1+k2", "budget": "T1-budget-scaled", "clusters": "T1-clusters"}.get(targets, targets)
-    return t + ("+orphans" if orphans else "")
+    return t + ("+orphans" if orphans else "") + ("+lakes" if lakes else "")
 
 
 def bench_sets(gid: str, kind: str) -> list[str]:
@@ -96,7 +96,7 @@ def write(run, kind: str = "basin") -> dict:
     f = run.dir / "manifest.json"
     old = json.loads(f.read_text()) if f.exists() else {}
     code = git_info()
-    T = target_version(getattr(run, "targets", "nwm"), getattr(run, "orphans", False))
+    T = target_version(getattr(run, "targets", "nwm"), getattr(run, "orphans", False), getattr(run, "lakes", False))
     M = method_version(run.method, kind)
     B = bench_sets(run.gid, kind)
     inv = {"time": datetime.now().isoformat(timespec="seconds"), "code": code, "argv": sys.argv[1:],
