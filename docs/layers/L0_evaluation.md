@@ -27,6 +27,7 @@ tools and reports that use them.
 | Q0.11 | Timing / shape metrics: spectral angle (timing without magnitude), Fourier peakiness | open | diagnostic only, low priority: best-lag test already finds no time shift (F0.10) | F0.10 |
 | Q0.12 | Shared statistics with the routing-only work (Aubrey) and Jared Johnson's TEEHR fit statistics for CFE-NOM | decide | send Jared and Aubrey the D0.7 metric definitions and `scripts/scorecard.py`, so both projects report the same error metrics (Gus: routing-only should also use an error, not a skill score) | D0.7, D0.8 |
 | Q0.13 | "KGE 0.9 vs 0.3 with near-zero visible offsets" and "no NWM line after April 2020" (meeting plots) | running | B-dev targets have no gaps (F0.11), so the missing orange line is most likely the blue line drawn over it; still check the B-confirm basins in the figure, and plot base-flow-dominant periods where KGE collapses | F0.11, F0.8 |
+| Q0.14 | nMAE can be gamed by smoothing: Xinanjiang (F2.15) and, to a lesser degree, M4 vs M2 (event-hour flashiness 0.68 vs 0.82, F2.13) lower nMAE partly by damping NWM's short storm spikes. Add a hydrograph-shape guard to the scorecard (event-hour flashiness ratio, peak-hour error or nRMSE) and require it not to degrade when adopting a method or structure? | open | proposal: report flashiness and nRMSE next to nMAE in every card; decision rules get 'flashiness ratio doesn't drop by more than 0.1' | D0.7, F2.13, F2.15 |
 
 ## Findings
 
