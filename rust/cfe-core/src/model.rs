@@ -248,12 +248,12 @@ impl Cfe {
 
         self.k_nash = p.kn;
         self.pet_multiplier = p.pet_multiplier;
-        self.giuh.clear();
-        self.giuh.extend_from_slice(&cfg.giuh_ordinates);
+        // the .ini ordinates, stretched by giuh_scale (X2.10; copied unchanged at 1.0)
+        crate::giuh::scale_ordinates(&cfg.giuh_ordinates, p.giuh_scale, &mut self.giuh);
         self.nash.clear();
         self.nash.extend_from_slice(&cfg.nash_storage_init);
         self.queue.clear();
-        self.queue.resize(cfg.giuh_ordinates.len() + 1, 0.0);
+        self.queue.resize(self.giuh.len() + 1, 0.0);
         self.flux_perc = 0.0; // bmi_cfe.c:1398
 
         self.massbal = MassBalance {

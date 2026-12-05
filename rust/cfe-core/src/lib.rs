@@ -17,6 +17,7 @@
 //! ```
 
 pub mod config;
+pub mod giuh;
 mod model;
 mod params;
 
