@@ -104,17 +104,22 @@ fn masked(tot: &[f64], bkt: &[f64], idx: Vec<usize>, floor: f64) -> Masked {
     Masked { d_tot: mean(&t).max(floor), d_bkt: mean(&b).max(floor), tot: t, bkt: b, idx }
 }
 
-/// Flow term (metric + volume band) of sim vs obs with normalizer d.
-fn flow_term(flow: &FlowMetric, s: &[f64], o: &[f64], d: f64) -> f64 {
+/// Flow term (metric + volume band, + flashiness band when `flash`) of sim vs obs with normalizer d.
+fn flow_term(flow: &FlowMetric, s: &[f64], o: &[f64], d: f64, flash: bool) -> f64 {
     let n = o.len() as f64;
     let v = match flow.metric {
         Metric::Nmae => 1.0 - s.iter().zip(o).map(|(a, b)| (a - b).abs()).sum::<f64>() / n / d,
         m => flowmetric::metric(m, s, o, None),
     };
     let v = if v.is_finite() { v } else { f64::NEG_INFINITY };
-    if flow.vol_weight > 0.0 {
+    let v = if flow.vol_weight > 0.0 {
         let ratio = s.iter().sum::<f64>() / n / d.max(o.iter().sum::<f64>() / n);
         kge_et(v, ratio, flow.vol_weight, flow.vol_tolerance)
+    } else {
+        v
+    };
+    if flash {
+        flowmetric::with_flash(flow, v, s, o)
     } else {
         v
     }
@@ -173,8 +178,8 @@ impl Ctx<'_> {
     }
 
     /// Flow term (metric + volume band) of sim vs obs with normalizer d.
-    fn flow_term(&self, s: &[f64], o: &[f64], d: f64) -> f64 {
-        flow_term(&self.flow, s, o, d)
+    fn flow_term(&self, s: &[f64], o: &[f64], d: f64, flash: bool) -> f64 {
+        flow_term(&self.flow, s, o, d, flash)
     }
 
     fn with_et(&self, flow: f64, et_ratio: f64) -> f64 {
@@ -189,10 +194,10 @@ impl Ctx<'_> {
     fn terms(&self, s: &Sim, o: &Obs) -> (f64, f64, f64) {
         let er = s.et_mm / o.et_obs_mm;
         let (f, b) = match &o.sel {
-            None => (self.flow_term(&s.tot, &o.tot, o.d_tot), self.flow_term(&s.bkt, &o.bkt, o.d_bkt)),
+            None => (self.flow_term(&s.tot, &o.tot, o.d_tot, true), self.flow_term(&s.bkt, &o.bkt, o.d_bkt, false)),
             Some(m) => (
-                self.flow_term(&gather(&s.tot, &m.idx), &m.tot, m.d_tot),
-                self.flow_term(&gather(&s.bkt, &m.idx), &m.bkt, m.d_bkt),
+                self.flow_term(&gather(&s.tot, &m.idx), &m.tot, m.d_tot, false),
+                self.flow_term(&gather(&s.bkt, &m.idx), &m.bkt, m.d_bkt, false),
             ),
         };
         (self.with_et(f, er), self.with_et(b, er), er)
@@ -218,6 +223,9 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
     let flow = FlowMetric::from_run(rc)?;
     if flow.step_hours != 1 || flow.weight > 0.0 || flow.split_wy {
         return Err("cluster supports flow_metric and the volume band only (hourly, no transform, no split_wy)".into());
+    }
+    if flow.flash_weight > 0.0 && rc.get("hour_mask").is_some() {
+        return Err("flash_weight is not supported with hour_mask".into());
     }
     let space = ParamSpace::from_toml(cfg.get("params").ok_or("config has no [params]")?)?;
     let n_iter = a.iterations.or(x("iterations").map(|v| v as usize)).ok_or("no iterations")?;
@@ -392,7 +400,7 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
                 let mi = tb.iter().zip(lam.iter()).map(|(t, l)| (1.0 - l) * fin(t.0) + 0.5 * l * fin(t.1)).sum::<f64>() / m as f64;
                 mi + 0.5 * lam_mean * fin(s_term)
             };
-            let s_term = |sum: &[f64]| if !grouped { 0.0 } else { ctx.flow_term(sum, &sfc_obs, d_s) };
+            let s_term = |sum: &[f64]| if !grouped { 0.0 } else { ctx.flow_term(sum, &sfc_obs, d_s, false) };
             let mut j_best = jf(&tb, s_term(&sfc_sum));
             let mut cand_u = vec![0.0; dim];
             let mut trial = vec![0.0; k1 - k0 + 1];
@@ -564,9 +572,9 @@ mod tests {
         let s = series(500, |i| 0.7 * o[i] + 0.2 * ((i % 11) as f64) / 11.0);
         let floor = 0.01 * mean(&o);
         for flow in [m4_flow(), FlowMetric::default(), FlowMetric { metric: Metric::Nmae, ..Default::default() }] {
-            let full = flow_term(&flow, &s, &o, mean(&o).max(floor));
+            let full = flow_term(&flow, &s, &o, mean(&o).max(floor), false);
             let m = masked(&o, &o, (0..o.len()).collect(), floor);
-            let got = flow_term(&flow, &gather(&s, &m.idx), &m.tot, m.d_tot);
+            let got = flow_term(&flow, &gather(&s, &m.idx), &m.tot, m.d_tot, false);
             assert_eq!(got.to_bits(), full.to_bits(), "{flow:?}");
         }
     }
@@ -580,13 +588,13 @@ mod tests {
         let floor = 0.01 * mean(&o);
         let m = masked(&o, &o, (a..=b).collect(), floor);
         for flow in [m4_flow(), FlowMetric::default(), FlowMetric { metric: Metric::Nmae, ..Default::default() }] {
-            let alone = flow_term(&flow, &s[a..=b], &o[a..=b], mean(&o[a..=b]).max(0.01 * mean(&o[a..=b])));
-            let got = flow_term(&flow, &gather(&s, &m.idx), &m.tot, m.d_tot);
+            let alone = flow_term(&flow, &s[a..=b], &o[a..=b], mean(&o[a..=b]).max(0.01 * mean(&o[a..=b])), false);
+            let got = flow_term(&flow, &gather(&s, &m.idx), &m.tot, m.d_tot, false);
             assert_eq!(got.to_bits(), alone.to_bits(), "{flow:?}");
         }
         // and differs from the whole window's term (the mask does something)
-        let full = flow_term(&m4_flow(), &s, &o, mean(&o));
-        assert_ne!(full, flow_term(&m4_flow(), &gather(&s, &m.idx), &m.tot, m.d_tot));
+        let full = flow_term(&m4_flow(), &s, &o, mean(&o), false);
+        assert_ne!(full, flow_term(&m4_flow(), &gather(&s, &m.idx), &m.tot, m.d_tot, false));
     }
 
     #[test]
@@ -597,8 +605,8 @@ mod tests {
         let s = [3.0, 0.0, 4.0, 3.0, 0.0];
         let m = masked(&o, &o, vec![0, 2, 3], 0.01 * mean(&o));
         let f = FlowMetric { metric: Metric::Nmae, ..Default::default() };
-        assert!((flow_term(&f, &gather(&s, &m.idx), &m.tot, m.d_tot) - 0.75).abs() < 1e-15);
+        assert!((flow_term(&f, &gather(&s, &m.idx), &m.tot, m.d_tot, false) - 0.75).abs() < 1e-15);
         let want = 1.0 - (0.25f64.powi(2) + 0.15f64.powi(2)).sqrt();
-        assert!((flow_term(&m4_flow(), &gather(&s, &m.idx), &m.tot, m.d_tot) - want).abs() < 1e-12);
+        assert!((flow_term(&m4_flow(), &gather(&s, &m.idx), &m.tot, m.d_tot, false) - want).abs() < 1e-12);
     }
 }

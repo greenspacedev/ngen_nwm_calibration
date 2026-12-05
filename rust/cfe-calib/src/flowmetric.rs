@@ -26,6 +26,13 @@
 //!   e_v = max(0, |mean(sim) / mean(obs) - 1| - tol_v) over the scoring window. Meant for nMAE,
 //!   which runs low on volume (F3.20). Off = bit-identical.
 //!
+//! - `flash_weight` w_f >= 0 (default 0 = off), `flash_tolerance` tol_f (default 0.2): a flashiness band,
+//!   built like the volume band, on the ratio of the std of hourly changes, std(diff sim) / std(diff obs),
+//!   over the scoring window (Q0.14, 2026-12-05: nMAE rewards smoothing out storm spikes, F2.15). The band
+//!   combines with the volume band as 1 - sqrt((1 - flow)^2 + (w_v e_v)^2 + (w_f e_f)^2). In `cluster` it
+//!   applies to the total-flow term only, not to the bucket term, and not with an hour mask.
+//!   Off = bit-identical.
+//!
 //! The objective's other parts (ET band) are unchanged. The reported `flow_kge` stays the plain
 //! hourly KGE, so evaluation metrics don't depend on the variant.
 
@@ -54,11 +61,14 @@ pub struct FlowMetric {
     /// volume band (weight 0 = off)
     pub vol_weight: f64,
     pub vol_tolerance: f64,
+    /// flashiness band (weight 0 = off)
+    pub flash_weight: f64,
+    pub flash_tolerance: f64,
 }
 
 impl Default for FlowMetric {
     fn default() -> Self {
-        FlowMetric { metric: Metric::Kge, step_hours: 1, transform: Transform::None, weight: 0.0, split_wy: false, vol_weight: 0.0, vol_tolerance: 0.1 }
+        FlowMetric { metric: Metric::Kge, step_hours: 1, transform: Transform::None, weight: 0.0, split_wy: false, vol_weight: 0.0, vol_tolerance: 0.1, flash_weight: 0.0, flash_tolerance: 0.2 }
     }
 }
 
@@ -69,6 +79,7 @@ impl FlowMetric {
             && self.step_hours == 1
             && (self.transform == Transform::None || self.weight == 0.0)
             && !self.split_wy
+            && self.flash_weight == 0.0
     }
 
     pub fn from_run(run: &toml::Value) -> Result<FlowMetric, String> {
@@ -101,7 +112,25 @@ impl FlowMetric {
         if vol_weight < 0.0 || vol_tolerance < 0.0 {
             return Err(format!("vol_weight {vol_weight} and vol_tolerance {vol_tolerance} must be >= 0"));
         }
-        Ok(FlowMetric { metric, step_hours: step_hours as usize, transform, weight, split_wy, vol_weight, vol_tolerance })
+        let flash_weight = x("flash_weight").unwrap_or(0.0);
+        let flash_tolerance = x("flash_tolerance").unwrap_or(0.2);
+        if !(flash_weight >= 0.0) || !(flash_tolerance >= 0.0) {
+            return Err(format!("flash_weight {flash_weight} and flash_tolerance {flash_tolerance} must be >= 0"));
+        }
+        if flash_weight > 0.0 && (step_hours != 1.0 || split_wy) {
+            return Err("flash_weight needs score_step_hours = 1 and split_wy = false".into());
+        }
+        Ok(FlowMetric {
+            metric,
+            step_hours: step_hours as usize,
+            transform,
+            weight,
+            split_wy,
+            vol_weight,
+            vol_tolerance,
+            flash_weight,
+            flash_tolerance,
+        })
     }
 }
 
@@ -313,21 +342,55 @@ pub fn score_segments(f: &FlowMetric, o: &ObsSegments, sim: &[f64]) -> f64 {
     finite_or_neg_inf(s / n as f64)
 }
 
+/// std(diff sim) / std(diff obs) over consecutive values: the flashiness ratio of the flashiness band.
+pub fn flash_ratio(s: &[f64], o: &[f64]) -> f64 {
+    let ds: Vec<f64> = s.windows(2).map(|w| w[1] - w[0]).collect();
+    let dobs: Vec<f64> = o.windows(2).map(|w| w[1] - w[0]).collect();
+    let sd = |x: &[f64]| {
+        let m = mean(x);
+        (x.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / x.len() as f64).sqrt()
+    };
+    sd(&ds) / sd(&dobs)
+}
+
+/// The flashiness band on a flow term (off when flash_weight is 0).
+pub fn with_flash(f: &FlowMetric, v: f64, s: &[f64], o: &[f64]) -> f64 {
+    if f.flash_weight > 0.0 {
+        crate::objective::kge_et(v, flash_ratio(s, o), f.flash_weight, f.flash_tolerance)
+    } else {
+        v
+    }
+}
+
 /// The flow term of the objective for a simulated window series (one segment).
 pub fn score(f: &FlowMetric, o: &ObsSide, sim: &[f64]) -> f64 {
     let s = aggregate(sim, f.step_hours);
     let main = metric(f.metric, &s, &o.agg, o.np.as_ref());
-    if f.weight > 0.0 && f.transform != Transform::None {
+    let v = if f.weight > 0.0 && f.transform != Transform::None {
         let st = transform(&s, f.transform, o.eps);
         let low = metric(f.metric, &st, &o.tr, o.np_tr.as_ref());
         (1.0 - f.weight) * main + f.weight * low
     } else {
         main
-    }
+    };
+    with_flash(f, v, &s, &o.agg)
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn flash_band() {
+        use super::*;
+        let o: Vec<f64> = (0..100).map(|i| if i % 10 == 0 { 5.0 } else { 1.0 }).collect();
+        let half: Vec<f64> = o.iter().map(|v| 1.0 + (v - 1.0) * 0.5).collect();
+        assert!((flash_ratio(&o, &o) - 1.0).abs() < 1e-12);
+        assert!((flash_ratio(&half, &o) - 0.5).abs() < 1e-12);
+        let f = FlowMetric { flash_weight: 1.0, flash_tolerance: 0.2, ..Default::default() };
+        // e = |0.5 - 1| - 0.2 = 0.3 -> 1 - sqrt(0.1^2 + 0.3^2)
+        assert!((with_flash(&f, 0.9, &half, &o) - (1.0 - (0.01f64 + 0.09).sqrt())).abs() < 1e-12);
+        assert_eq!(with_flash(&FlowMetric::default(), 0.9, &half, &o), 0.9);
+    }
+
     use super::*;
 
     #[test]
