@@ -99,6 +99,8 @@ def score(a):
         for win, (s, e) in windows(run).items():
             cmd = [a.kernel, "score", "--bundle", run / "bundle", "--config", run / "stage2.toml",
                    "--params", d / "params.csv", "--start", s, "--end", e, "--out", d / f"score_{win}.csv"]
+            if a.series:  # per-catchment hourly target and sim (X0.7), read by `baseflow`
+                cmd += ["--catchment-series", d / f"series_{win}"]
             r = subprocess.run(list(map(str, cmd)), capture_output=True, text=True, env=env)
             if r.returncode:
                 raise SystemExit(f"{name} {gage} {win}: {r.stderr.strip()[-400:]}")
@@ -106,6 +108,13 @@ def score(a):
         tcd = pd.read_csv(tc).set_index("divide_id") if tc.exists() else pd.DataFrame()
         flags = qa_flags(tcd)
         giant = tcd.index[tcd["area_km2"] > GIANT_KM2].tolist() if "area_km2" in tcd else []
+        if not tc.exists() and a.qa_from:
+            # target check not on this machine (e.g. a Mac run scored on the laptop): take the QA flags and
+            # giant divides from an earlier score of the same run
+            qi = json.loads((Path(a.qa_from.format(gage=gage)) / "info.json").read_text())
+            flags, giant = qi["qa_flag"], qi.get("giant", [])
+        elif not tc.exists():
+            print(f"{name} {gage}: no {tc}; every catchment will count as QA-excluded (use --qa-from)", file=sys.stderr)
         cls = json.loads((run / "classify.json").read_text()) if (run / "classify.json").exists() else {}
         man = src / "manifest.json"
         info = {"arm": name, "gage": gage, "set": bset, "source": str(src), "bundle": str(run / "bundle"),
@@ -337,6 +346,10 @@ def main():
     s.add_argument("--out", required=True)
     s.add_argument("--threads", type=int, default=2)
     s.add_argument("--force", action="store_true")
+    s.add_argument("--series", action="store_true",
+                   help="also write per-catchment hourly series (series_{calib,valid}/, for `baseflow`)")
+    s.add_argument("--qa-from", help="scored-arm folder pattern with {gage} whose info.json supplies the QA flags "
+                   "when the run's target_check.csv is not on this machine")
     r = sub.add_parser("report")
     r.add_argument("folder")
     r.add_argument("--ref")
