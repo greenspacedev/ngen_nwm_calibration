@@ -9,6 +9,8 @@
 //!   and becomes current, otherwise the next current point is drawn from the archive with
 //!   probability proportional to crowding distance (the paper's simplest selection rule; it
 //!   prefers convex-hull contribution).
+//! - `sa`: simulated annealing (Kirkpatrick et al. 1983) on the scalar objective; see [`sa`].
+//! - `dds_r`: DDS restarted from the incumbent (X3.18); see [`dds_restarts`].
 //!
 //! Every optimizer spends exactly the same budget as DDS (`iterations + 1` evaluations including
 //! the starting point), and the caller keeps the best scalar objective over all evaluations, so the
@@ -21,6 +23,37 @@ pub enum Optimizer {
     Dds,
     Nsga2 { pop: usize, multi: bool },
     Padds,
+    Sa(SaSettings),
+    DdsR { restarts: usize },
+}
+
+/// Simulated-annealing settings (`[run]` keys `sa_init`, `sa_t_ratio`, `sa_step`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SaSettings {
+    /// evaluations of the initial sample (the start point + uniform random points); T0 comes from
+    /// their spread, and the walk starts from the best of them
+    pub n_init: usize,
+    /// final / initial temperature of the geometric schedule
+    pub t_ratio: f64,
+    /// step scale at T0 (unit cube); shrinks as (T / T0)^(1/4)
+    pub step: f64,
+}
+
+impl Default for SaSettings {
+    fn default() -> Self {
+        SaSettings { n_init: 50, t_ratio: 1e-4, step: 0.3 }
+    }
+}
+
+/// What one annealing run did (diagnostics).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SaStats {
+    /// initial temperature, in objective units
+    pub t0: f64,
+    pub moves: usize,
+    /// moves accepted that made the objective worse (Metropolis), and ones that didn't
+    pub accepted_worse: usize,
+    pub accepted_better: usize,
 }
 
 impl Optimizer {
@@ -293,6 +326,135 @@ pub fn padds(start: &[f64], budget: usize, r: f64, rng: &mut Rng, mut eval: impl
     archive
 }
 
+/// Robust spread of the finite values (> -1e299): IQR / 1.349 (the standard deviation for normal
+/// data), the plain standard deviation when the IQR is 0. None when fewer than two are finite or
+/// the spread is 0.
+pub fn robust_spread(v: &[f64]) -> Option<f64> {
+    let mut x: Vec<f64> = v.iter().copied().filter(|f| f.is_finite() && *f > -1e299).collect();
+    if x.len() < 2 {
+        return None;
+    }
+    x.sort_by(|a, b| a.total_cmp(b));
+    let q = |p: f64| {
+        let h = p * (x.len() - 1) as f64;
+        let (i, f) = (h.floor() as usize, h.fract());
+        if i + 1 < x.len() { x[i] + f * (x[i + 1] - x[i]) } else { x[i] }
+    };
+    let iqr = (q(0.75) - q(0.25)) / 1.349;
+    let s = if iqr > 0.0 {
+        iqr
+    } else {
+        let m = x.iter().sum::<f64>() / x.len() as f64;
+        (x.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / x.len() as f64).sqrt()
+    };
+    (s > 0.0 && s.is_finite()).then_some(s)
+}
+
+/// Simulated annealing for `budget` evaluations (the first is `start`), maximizing `eval`
+/// (non-finite values must already be mapped to a large negative number).
+///
+/// Follows Kirkpatrick, Gelatt & Vecchi (1983, Science 220:671): Metropolis acceptance and a
+/// slowly lowered temperature, here on continuous parameters in the unit cube:
+///
+/// - Initial sample: `start` plus `n_init - 1` uniform random points (they count toward the
+///   budget). T0 is the robust spread of their objective values (IQR / 1.349; White 1984 sets T0
+///   to the standard deviation of the objective over random states). The walk starts from the
+///   best of them.
+/// - Temperature: geometric, T_k = T0 * t_ratio^(k / (M - 1)) over the M = budget - n_init moves,
+///   so T falls from T0 to t_ratio * T0. T is in objective units: a move that lowers the
+///   objective by d is accepted with probability exp(-d / T); moves that don't lower it are always
+///   accepted. With T0 ~ 0.1-1 and t_ratio 1e-4, a loss of 0.01 is accepted ~90% of the time at
+///   the start and never at the end.
+/// - Step: s = (T / T0)^(1/4) in [t_ratio^(1/4), 1]; each dimension is perturbed with probability
+///   s (at least one), by `step * s * N(0, 1)`, reflected at the bounds as in DDS. Steps shrink
+///   from `step` to `step * t_ratio^(1/4)` (0.3 to 0.03 with the defaults) as the walk cools.
+pub fn sa(start: &[f64], budget: usize, set: &SaSettings, rng: &mut Rng, mut eval: impl FnMut(&[f64]) -> f64) -> SaStats {
+    let dim = start.len();
+    let n_init = set.n_init.clamp(1, budget.max(1));
+    let mut cur = start.to_vec();
+    let mut cur_f = eval(start);
+    let mut init_f = vec![cur_f];
+    let mut x = vec![0.0; dim];
+    for _ in 1..n_init {
+        for v in x.iter_mut() {
+            *v = rng.uniform();
+        }
+        let f = eval(&x);
+        init_f.push(f);
+        if f > cur_f {
+            cur_f = f;
+            cur.copy_from_slice(&x);
+        }
+    }
+    // no usable spread (e.g. every sample non-finite): 0.1 objective units
+    let t0 = robust_spread(&init_f).unwrap_or(0.1);
+    let moves = budget.saturating_sub(n_init);
+    let mut st = SaStats { t0, moves, ..Default::default() };
+    let mut cand = vec![0.0; dim];
+    for k in 0..moves {
+        let frac = if moves > 1 { k as f64 / (moves - 1) as f64 } else { 1.0 };
+        let t = t0 * set.t_ratio.powf(frac);
+        let s = (t / t0).powf(0.25);
+        let mut any = false;
+        let mut pick = [false; 64];
+        assert!(dim <= 64, "more than 64 parameters");
+        for p in pick.iter_mut().take(dim) {
+            *p = rng.uniform() < s;
+            any |= *p;
+        }
+        if !any {
+            pick[rng.below(dim)] = true;
+        }
+        for j in 0..dim {
+            cand[j] = if pick[j] { dds::reflect(cur[j] + set.step * s * rng.normal()) } else { cur[j] };
+        }
+        let f = eval(&cand);
+        let accept = if f >= cur_f {
+            st.accepted_better += 1;
+            true
+        } else if rng.uniform() < ((f - cur_f) / t).exp() {
+            st.accepted_worse += 1;
+            true
+        } else {
+            false
+        };
+        if accept {
+            cur.copy_from_slice(&cand);
+            cur_f = f;
+        }
+    }
+    st
+}
+
+/// Lengths of `restarts` DDS segments sharing `n_iter` candidates as evenly as possible (the
+/// first ones get the remainder).
+pub fn segments(n_iter: usize, restarts: usize) -> Vec<usize> {
+    let k = restarts.max(1).min(n_iter.max(1));
+    (0..k).map(|i| n_iter / k + usize::from(i < n_iter % k)).collect()
+}
+
+/// DDS with restarts for `budget` evaluations (the first is `start`): the `budget - 1` candidates
+/// are split into `restarts` segments (`segments`). Each segment is a full DDS run of its length
+/// from the incumbent: its iteration counter starts again at 1, so the perturbation probability
+/// p = 1 - ln(it) / ln(n_seg) goes back to 1 (DDS's neighbourhood schedule; r stays `r`), and the
+/// best point is kept across segments (not re-evaluated). One segment is plain DDS, the same
+/// random draws and comparisons as `calibrate`'s DDS loop.
+pub fn dds_restarts(start: &[f64], budget: usize, r: f64, restarts: usize, rng: &mut Rng, mut eval: impl FnMut(&[f64]) -> f64) {
+    let mut cur = start.to_vec();
+    let mut cur_f = eval(start);
+    let mut cand = vec![0.0; start.len()];
+    for n_seg in segments(budget.saturating_sub(1), restarts) {
+        for it in 1..=n_seg {
+            dds::candidate(&cur, it, n_seg, r, rng, &mut cand);
+            let f = eval(&cand);
+            if f > cur_f {
+                cur_f = f;
+                cur.copy_from_slice(&cand);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -343,5 +505,136 @@ mod tests {
                 assert!(a[0] + a[1] > -1.05, "{a:?}");
             }
         }
+    }
+    /// Rastrigin in the unit cube (x = 10.24 u - 5.12), negated: maximum 0 at u = 0.5.
+    fn rastrigin(u: &[f64]) -> f64 {
+        let s: f64 = u.iter().map(|v| {
+            let x = 10.24 * v - 5.12;
+            x * x - 10.0 * (2.0 * std::f64::consts::PI * x).cos()
+        }).sum();
+        -(10.0 * u.len() as f64 + s)
+    }
+
+    /// Ackley in the unit cube (x = 65.536 u - 32.768), negated: maximum 0 at u = 0.5.
+    fn ackley(u: &[f64]) -> f64 {
+        let n = u.len() as f64;
+        let x: Vec<f64> = u.iter().map(|v| 65.536 * v - 32.768).collect();
+        let a = (x.iter().map(|v| v * v).sum::<f64>() / n).sqrt();
+        let b = x.iter().map(|v| (2.0 * std::f64::consts::PI * v).cos()).sum::<f64>() / n;
+        -(-20.0 * (-0.2 * a).exp() - b.exp() + 20.0 + std::f64::consts::E)
+    }
+
+    /// (evaluations, best, every point in the cube) for one optimizer on f
+    fn run_opt(name: &str, f: fn(&[f64]) -> f64, dim: usize, budget: usize, seed: u64) -> (usize, f64, bool) {
+        let mut rng = Rng::new(seed);
+        let (mut n, mut best, mut inside) = (0usize, f64::NEG_INFINITY, true);
+        let start = vec![0.9; dim];
+        let mut ev = |u: &[f64]| {
+            n += 1;
+            inside &= u.iter().all(|v| (0.0..=1.0).contains(v));
+            let v = f(u);
+            best = best.max(v);
+            v
+        };
+        match name {
+            "dds" => dds_restarts(&start, budget, 0.2, 1, &mut rng, &mut ev),
+            "dds_r" => dds_restarts(&start, budget, 0.2, 3, &mut rng, &mut ev),
+            "sa" => {
+                let st = sa(&start, budget, &SaSettings::default(), &mut rng, &mut ev);
+                assert_eq!(st.moves, budget.saturating_sub(50));
+                if budget == 1503 {
+                    assert!(st.t0 > 0.0 && st.accepted_worse > 0, "{st:?}");
+                }
+            }
+            "nsga2" => {
+                nsga2(&start, budget, 50, &mut rng, |u| vec![ev(u)]);
+            }
+            _ => unreachable!(),
+        }
+        (n, best, inside)
+    }
+
+    /// best of `budget` uniform random points, the baseline every optimizer must beat
+    fn random_search(f: fn(&[f64]) -> f64, dim: usize, budget: usize, seed: u64) -> f64 {
+        let mut rng = Rng::new(seed);
+        (0..budget).map(|_| f(&(0..dim).map(|_| rng.uniform()).collect::<Vec<_>>())).fold(f64::NEG_INFINITY, f64::max)
+    }
+
+    #[test]
+    fn multimodal_budget_and_progress() {
+        // every optimizer spends exactly the budget, stays in the cube, and beats random search
+        // with the same budget (median of 5 seeds) on Rastrigin (8 dims) and Ackley (13 dims)
+        for (fname, f, dim) in [("rastrigin", rastrigin as fn(&[f64]) -> f64, 8), ("ackley", ackley, 13)] {
+            let start = f(&vec![0.9; dim]);
+            let med = |mut v: Vec<f64>| {
+                v.sort_by(|a, b| a.total_cmp(b));
+                v[v.len() / 2]
+            };
+            let rs = med((1..=5).map(|s| random_search(f, dim, 1503, s)).collect());
+            for name in ["dds", "dds_r", "sa", "nsga2"] {
+                let mut bests = vec![];
+                for seed in 1..=5 {
+                    for budget in [1, 2, 51, 1503] {
+                        let (n, best, inside) = run_opt(name, f, dim, budget, seed);
+                        assert_eq!(n, budget, "{name} {fname} budget {budget}");
+                        assert!(inside, "{name} {fname}: point outside the unit cube");
+                        if budget == 1503 {
+                            bests.push(best);
+                        }
+                    }
+                }
+                let m = med(bests);
+                eprintln!("{fname} {dim}d: {name} median best {m:.3} (start {start:.3}, random search {rs:.3})");
+                assert!(m > rs, "{name} on {fname}: {m} not better than random search {rs}");
+            }
+        }
+    }
+
+    #[test]
+    fn dds_restarts_one_segment_is_dds() {
+        // one segment = calibrate's DDS loop: same candidates in the same order
+        let f = |u: &[f64]| rastrigin(u);
+        let mut a = vec![];
+        let mut rng = Rng::new(11);
+        dds_restarts(&[0.3; 6], 300, 0.2, 1, &mut rng, |u| {
+            a.push(u.to_vec());
+            f(u)
+        });
+        let mut b = vec![u_start()];
+        let mut rng = Rng::new(11);
+        let (mut cur, mut cur_f) = (u_start(), f(&u_start()));
+        let mut cand = vec![0.0; 6];
+        for it in 1..=299 {
+            dds::candidate(&cur, it, 299, 0.2, &mut rng, &mut cand);
+            b.push(cand.clone());
+            let v = f(&cand);
+            if v > cur_f {
+                cur_f = v;
+                cur.copy_from_slice(&cand);
+            }
+        }
+        assert_eq!(a, b);
+        fn u_start() -> Vec<f64> {
+            vec![0.3; 6]
+        }
+    }
+
+    #[test]
+    fn segments_split_evenly() {
+        assert_eq!(segments(1502, 3), vec![501, 501, 500]);
+        assert_eq!(segments(500, 1), vec![500]);
+        assert_eq!(segments(2, 3), vec![1, 1]);
+        assert_eq!(segments(0, 3), vec![0]);
+    }
+
+    #[test]
+    fn sa_temperature_and_acceptance() {
+        // T0 from the spread of the initial sample; a flat objective accepts every move
+        assert_eq!(robust_spread(&[1.0, -1e300, f64::NEG_INFINITY]), None);
+        assert!((robust_spread(&[0.0, 1.0, 2.0, 3.0, 4.0]).unwrap() - 2.0 / 1.349).abs() < 1e-12);
+        let mut rng = Rng::new(5);
+        let st = sa(&[0.5; 4], 200, &SaSettings::default(), &mut rng, |_| 1.0);
+        assert_eq!(st.t0, 0.1);
+        assert_eq!((st.moves, st.accepted_better, st.accepted_worse), (150, 150, 0));
     }
 }
