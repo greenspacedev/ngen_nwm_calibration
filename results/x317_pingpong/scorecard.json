@@ -1,0 +1,548 @@
+{
+ "M4": {
+  "basins": 11,
+  "catchments": 362,
+  "excluded_qa": 27,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": 0.6787737954603135,
+  "kge_valid": 0.545422963370843,
+  "kge_valid_basin_median": 0.5423246207390484,
+  "nmae_calib": 0.4268165918717071,
+  "nmae_valid_basin_median": 0.5051980982396721,
+  "nmae": 0.5041476587785897,
+  "nrmse": 1.1851339028329748,
+  "nmae_med": 0.7831806074750609,
+  "nrmse_med": 2.076103878096744,
+  "kge_r": 0.7227220186969197,
+  "kge_alpha": 0.7851078090266812,
+  "kge_beta": 0.8805921909542772,
+  "nse": 0.46982299570554914,
+  "nse_high": 0.27539350199346985,
+  "log_nse": 0.39499427283618876,
+  "bias_high": -0.2852436453555933,
+  "bias_low": 0.5059608823898056,
+  "et_ratio_cfe": 1.0712652945847498,
+  "kge_daily": 0.599581948780645,
+  "med_undefined": 0,
+  "pegged": 0.09151193633952255,
+  "by_group": {
+   "mixed snow/rain": 0.604,
+   "rain": 0.531
+  },
+  "by_group_nmae": {
+   "mixed snow/rain": 0.332,
+   "rain": 0.517
+  },
+  "basins_by_group": {
+   "mixed snow/rain": 3,
+   "rain": 8
+  },
+  "by_set": {
+   "": 0.545
+  },
+  "by_set_nmae": {
+   "": 0.504
+  },
+  "tags": [
+   "[T2 \u00b7 M4 \u00b7 B-dev]"
+  ],
+  "vs_ref": {
+   "ref": "M4r",
+   "basin_diff": 0.0,
+   "ci90": [
+    -0.02393681723887675,
+    0.0
+   ],
+   "basins_better": 0.0,
+   "catchment_diff_median": 0.0,
+   "catchments_better_0.05": 0.058011049723756904,
+   "catchments_worse_0.05": 0.1464088397790055
+  },
+  "vs_ref_nmae": {
+   "ref": "M4r",
+   "basin_diff": 0.0,
+   "ci90": [
+    0.0,
+    0.0
+   ],
+   "basins_better": 0.09090909090909091,
+   "catchment_diff_median": 0.0,
+   "catchments_better_0.05": 0.022099447513812154,
+   "catchments_worse_0.05": 0.07734806629834254
+  }
+ },
+ "M4r": {
+  "basins": 11,
+  "catchments": 362,
+  "excluded_qa": 27,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": 0.6935219284635166,
+  "kge_valid": 0.5582174083568368,
+  "kge_valid_basin_median": 0.5423246207390484,
+  "nmae_calib": 0.41032849107935,
+  "nmae_valid_basin_median": 0.49360461756577245,
+  "nmae": 0.504059236125237,
+  "nrmse": 1.1444379465861239,
+  "nmae_med": 0.7733151177459849,
+  "nrmse_med": 2.010733942985735,
+  "kge_r": 0.7211956989173927,
+  "kge_alpha": 0.8112996008582573,
+  "kge_beta": 0.8981004301628337,
+  "nse": 0.4653660548513829,
+  "nse_high": 0.2608345064025956,
+  "log_nse": 0.43127008135698514,
+  "bias_high": -0.2699972629922035,
+  "bias_low": 0.5543882766154985,
+  "et_ratio_cfe": 1.0618499000526178,
+  "kge_daily": 0.6166317269796336,
+  "med_undefined": 0,
+  "pegged": 0.1220159151193634,
+  "by_group": {
+   "mixed snow/rain": 0.65,
+   "rain": 0.533
+  },
+  "by_group_nmae": {
+   "mixed snow/rain": 0.316,
+   "rain": 0.521
+  },
+  "basins_by_group": {
+   "mixed snow/rain": 3,
+   "rain": 8
+  },
+  "by_set": {
+   "": 0.558
+  },
+  "by_set_nmae": {
+   "": 0.504
+  },
+  "tags": []
+ },
+ "M4rb": {
+  "basins": 11,
+  "catchments": 362,
+  "excluded_qa": 27,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": 0.7055694900564029,
+  "kge_valid": 0.5604144899417737,
+  "kge_valid_basin_median": 0.544795618876706,
+  "nmae_calib": 0.4145136442411106,
+  "nmae_valid_basin_median": 0.5109149952633466,
+  "nmae": 0.5112929943911709,
+  "nrmse": 1.14916634269402,
+  "nmae_med": 0.8199462040931316,
+  "nrmse_med": 1.8754624118466992,
+  "kge_r": 0.7170997797035493,
+  "kge_alpha": 0.8264782164035405,
+  "kge_beta": 0.9051729377343065,
+  "nse": 0.45698208470932267,
+  "nse_high": 0.24969538572247568,
+  "log_nse": 0.4360520164242904,
+  "bias_high": -0.2779785964532263,
+  "bias_low": 0.494181213313007,
+  "et_ratio_cfe": 1.0583115281634337,
+  "kge_daily": 0.6215525109844711,
+  "med_undefined": 0,
+  "pegged": 0.09803921568627451,
+  "by_group": {
+   "mixed snow/rain": 0.673,
+   "rain": 0.543
+  },
+  "by_group_nmae": {
+   "mixed snow/rain": 0.324,
+   "rain": 0.525
+  },
+  "basins_by_group": {
+   "mixed snow/rain": 3,
+   "rain": 8
+  },
+  "by_set": {
+   "": 0.56
+  },
+  "by_set_nmae": {
+   "": 0.511
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M4r",
+   "basin_diff": 0.0007161974160406204,
+   "ci90": [
+    -0.00932827500629374,
+    0.006843019049426691
+   ],
+   "basins_better": 0.5454545454545454,
+   "catchment_diff_median": 0.0012378898424958984,
+   "catchments_better_0.05": 0.23756906077348067,
+   "catchments_worse_0.05": 0.23204419889502761
+  },
+  "vs_ref_nmae": {
+   "ref": "M4r",
+   "basin_diff": 0.0005246380283528418,
+   "ci90": [
+    -0.01144657474018923,
+    0.002951622753418204
+   ],
+   "basins_better": 0.6363636363636364,
+   "catchment_diff_median": 0.0007034372410363865,
+   "catchments_better_0.05": 0.12154696132596685,
+   "catchments_worse_0.05": 0.12154696132596685
+  }
+ },
+ "M4s1": {
+  "basins": 11,
+  "catchments": 362,
+  "excluded_qa": 27,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": 0.6602414566846508,
+  "kge_valid": 0.5168776677410132,
+  "kge_valid_basin_median": 0.5085666825105741,
+  "nmae_calib": 0.43525352349392415,
+  "nmae_valid_basin_median": 0.5042436035628604,
+  "nmae": 0.5086443379794449,
+  "nrmse": 1.2261736438282382,
+  "nmae_med": 0.8367259514759539,
+  "nrmse_med": 2.26928008592272,
+  "kge_r": 0.7101016550726806,
+  "kge_alpha": 0.7900659358502968,
+  "kge_beta": 0.8724431613696936,
+  "nse": 0.4343457677882357,
+  "nse_high": 0.16331119587119103,
+  "log_nse": 0.3596868749407184,
+  "bias_high": -0.2943656992163079,
+  "bias_low": 0.42916298538074027,
+  "et_ratio_cfe": 1.071858835050853,
+  "kge_daily": 0.5742320246882457,
+  "med_undefined": 0,
+  "pegged": 0.08885941644562334,
+  "by_group": {
+   "mixed snow/rain": 0.513,
+   "rain": 0.517
+  },
+  "by_group_nmae": {
+   "mixed snow/rain": 0.358,
+   "rain": 0.525
+  },
+  "basins_by_group": {
+   "mixed snow/rain": 3,
+   "rain": 8
+  },
+  "by_set": {
+   "": 0.517
+  },
+  "by_set_nmae": {
+   "": 0.509
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M4r",
+   "basin_diff": -5.551115123125783e-16,
+   "ci90": [
+    -0.07902413144879894,
+    0.0
+   ],
+   "basins_better": 0.0,
+   "catchment_diff_median": -0.0044106558251574834,
+   "catchments_better_0.05": 0.1464088397790055,
+   "catchments_worse_0.05": 0.3314917127071823
+  },
+  "vs_ref_nmae": {
+   "ref": "M4r",
+   "basin_diff": -0.012343090193942141,
+   "ci90": [
+    -0.020259791429186436,
+    -0.0038410205675436515
+   ],
+   "basins_better": 0.09090909090909091,
+   "catchment_diff_median": -0.0021025037418481995,
+   "catchments_better_0.05": 0.03867403314917127,
+   "catchments_worse_0.05": 0.26243093922651933
+  }
+ },
+ "M4s2": {
+  "basins": 11,
+  "catchments": 362,
+  "excluded_qa": 27,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": 0.6609512959252071,
+  "kge_valid": 0.521603727631314,
+  "kge_valid_basin_median": 0.5189636001134441,
+  "nmae_calib": 0.4518145677374946,
+  "nmae_valid_basin_median": 0.5051378192440054,
+  "nmae": 0.5154299307271668,
+  "nrmse": 1.2018219097488378,
+  "nmae_med": 0.8631949240123894,
+  "nrmse_med": 2.2315834027408723,
+  "kge_r": 0.7132051027966702,
+  "kge_alpha": 0.8060076875502067,
+  "kge_beta": 0.8641631048887651,
+  "nse": 0.4452422983921472,
+  "nse_high": 0.13319688328575252,
+  "log_nse": 0.2763675541815592,
+  "bias_high": -0.2944828508468577,
+  "bias_low": 0.4411054428145963,
+  "et_ratio_cfe": 1.071586109145981,
+  "kge_daily": 0.5803190967466951,
+  "med_undefined": 0,
+  "pegged": 0.10256410256410256,
+  "by_group": {
+   "mixed snow/rain": 0.487,
+   "rain": 0.529
+  },
+  "by_group_nmae": {
+   "mixed snow/rain": 0.374,
+   "rain": 0.538
+  },
+  "basins_by_group": {
+   "mixed snow/rain": 3,
+   "rain": 8
+  },
+  "by_set": {
+   "": 0.522
+  },
+  "by_set_nmae": {
+   "": 0.515
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M4r",
+   "basin_diff": 0.0,
+   "ci90": [
+    -0.05710994076680609,
+    0.0
+   ],
+   "basins_better": 0.09090909090909091,
+   "catchment_diff_median": -0.007873546573758827,
+   "catchments_better_0.05": 0.14917127071823205,
+   "catchments_worse_0.05": 0.3259668508287293
+  },
+  "vs_ref_nmae": {
+   "ref": "M4r",
+   "basin_diff": -0.01933623915309446,
+   "ci90": [
+    -0.027731456537201438,
+    -0.004683746595037674
+   ],
+   "basins_better": 0.09090909090909091,
+   "catchment_diff_median": -0.009632585296698859,
+   "catchments_better_0.05": 0.027624309392265192,
+   "catchments_worse_0.05": 0.287292817679558
+  }
+ },
+ "M4s3": {
+  "basins": 11,
+  "catchments": 362,
+  "excluded_qa": 27,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": 0.6602059822693311,
+  "kge_valid": 0.529251161971005,
+  "kge_valid_basin_median": 0.5181933346823049,
+  "nmae_calib": 0.440313938913964,
+  "nmae_valid_basin_median": 0.5055845622319575,
+  "nmae": 0.5104991980016885,
+  "nrmse": 1.2217642025841038,
+  "nmae_med": 0.8354598908085797,
+  "nrmse_med": 2.156142016971981,
+  "kge_r": 0.7127511730127299,
+  "kge_alpha": 0.7978476221573133,
+  "kge_beta": 0.8638853737147555,
+  "nse": 0.448594766254635,
+  "nse_high": 0.20824900234452004,
+  "log_nse": 0.3575502718399351,
+  "bias_high": -0.2845409510785283,
+  "bias_low": 0.5267106359394629,
+  "et_ratio_cfe": 1.0724474027126223,
+  "kge_daily": 0.5832919671268735,
+  "med_undefined": 0,
+  "pegged": 0.0975609756097561,
+  "by_group": {
+   "mixed snow/rain": 0.548,
+   "rain": 0.528
+  },
+  "by_group_nmae": {
+   "mixed snow/rain": 0.348,
+   "rain": 0.524
+  },
+  "basins_by_group": {
+   "mixed snow/rain": 3,
+   "rain": 8
+  },
+  "by_set": {
+   "": 0.529
+  },
+  "by_set_nmae": {
+   "": 0.51
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M4r",
+   "basin_diff": 0.0,
+   "ci90": [
+    -0.02393681723887675,
+    0.0
+   ],
+   "basins_better": 0.0,
+   "catchment_diff_median": -0.0033438318721576987,
+   "catchments_better_0.05": 0.13535911602209943,
+   "catchments_worse_0.05": 0.32044198895027626
+  },
+  "vs_ref_nmae": {
+   "ref": "M4r",
+   "basin_diff": -0.009554195283114159,
+   "ci90": [
+    -0.026123963624026802,
+    0.0
+   ],
+   "basins_better": 0.09090909090909091,
+   "catchment_diff_median": -0.001713324633272284,
+   "catchments_better_0.05": 0.03038674033149171,
+   "catchments_worse_0.05": 0.24861878453038674
+  }
+ },
+ "PP": {
+  "basins": 11,
+  "catchments": 362,
+  "excluded_qa": 27,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": 0.6948693992527106,
+  "kge_valid": 0.5433711413577413,
+  "kge_valid_basin_median": 0.5822021762465655,
+  "nmae_calib": 0.4047156437020773,
+  "nmae_valid_basin_median": 0.5025890086289674,
+  "nmae": 0.49746480764138934,
+  "nrmse": 1.152232580685181,
+  "nmae_med": 0.7972308606845625,
+  "nrmse_med": 1.9545001842735072,
+  "kge_r": 0.70898952563114,
+  "kge_alpha": 0.7850290368934553,
+  "kge_beta": 0.907664457474148,
+  "nse": 0.44893456776922963,
+  "nse_high": 0.20345371389368316,
+  "log_nse": 0.432431659677038,
+  "bias_high": -0.2988992400370025,
+  "bias_low": 0.6218960944613516,
+  "et_ratio_cfe": 1.0421152710168236,
+  "kge_daily": 0.6040112211124291,
+  "med_undefined": 0,
+  "pegged": 0.11463046757164404,
+  "by_group": {
+   "mixed snow/rain": 0.609,
+   "rain": 0.532
+  },
+  "by_group_nmae": {
+   "mixed snow/rain": 0.331,
+   "rain": 0.522
+  },
+  "basins_by_group": {
+   "mixed snow/rain": 3,
+   "rain": 8
+  },
+  "by_set": {
+   "": 0.543
+  },
+  "by_set_nmae": {
+   "": 0.497
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M4r",
+   "basin_diff": -0.015011232191371682,
+   "ci90": [
+    -0.026791999471341477,
+    -0.0008903976033888816
+   ],
+   "basins_better": 0.2727272727272727,
+   "catchment_diff_median": -0.009907775108322636,
+   "catchments_better_0.05": 0.20718232044198895,
+   "catchments_worse_0.05": 0.2900552486187845
+  },
+  "vs_ref_nmae": {
+   "ref": "M4r",
+   "basin_diff": 0.0021833354263567084,
+   "ci90": [
+    -0.013003125078838051,
+    0.005106697719508502
+   ],
+   "basins_better": 0.6363636363636364,
+   "catchment_diff_median": 0.0010780338806593154,
+   "catchments_better_0.05": 0.13259668508287292,
+   "catchments_worse_0.05": 0.08011049723756906
+  }
+ },
+ "PPc": {
+  "basins": 11,
+  "catchments": 362,
+  "excluded_qa": 27,
+  "giant": 0,
+  "kge_valid_giant": null,
+  "kge_calib": 0.692965797193181,
+  "kge_valid": 0.5486145538770002,
+  "kge_valid_basin_median": 0.5800653436300529,
+  "nmae_calib": 0.414117760789541,
+  "nmae_valid_basin_median": 0.5080597180825982,
+  "nmae": 0.49572011711093483,
+  "nrmse": 1.1402197190342118,
+  "nmae_med": 0.8047271321549068,
+  "nrmse_med": 1.9212700698169884,
+  "kge_r": 0.7136810902264672,
+  "kge_alpha": 0.7921486471526133,
+  "kge_beta": 0.9040226975356338,
+  "nse": 0.443544130119185,
+  "nse_high": 0.21882027732114911,
+  "log_nse": 0.41506505468710325,
+  "bias_high": -0.28819437179066143,
+  "bias_low": 0.5258386196239773,
+  "et_ratio_cfe": 1.05196825218736,
+  "kge_daily": 0.5971463592946427,
+  "med_undefined": 0,
+  "pegged": 0.11346153846153846,
+  "by_group": {
+   "mixed snow/rain": 0.6,
+   "rain": 0.541
+  },
+  "by_group_nmae": {
+   "mixed snow/rain": 0.356,
+   "rain": 0.514
+  },
+  "basins_by_group": {
+   "mixed snow/rain": 3,
+   "rain": 8
+  },
+  "by_set": {
+   "": 0.549
+  },
+  "by_set_nmae": {
+   "": 0.496
+  },
+  "tags": [],
+  "vs_ref": {
+   "ref": "M4r",
+   "basin_diff": -0.013881080179410255,
+   "ci90": [
+    -0.02772008831462469,
+    -0.00766435697129586
+   ],
+   "basins_better": 0.18181818181818182,
+   "catchment_diff_median": -0.012295985540942522,
+   "catchments_better_0.05": 0.21823204419889503,
+   "catchments_worse_0.05": 0.30939226519337015
+  },
+  "vs_ref_nmae": {
+   "ref": "M4r",
+   "basin_diff": 0.002731025871112319,
+   "ci90": [
+    -0.01592083268330796,
+    0.01123027670770449
+   ],
+   "basins_better": 0.6363636363636364,
+   "catchment_diff_median": 0.001195162883349546,
+   "catchments_better_0.05": 0.12154696132596685,
+   "catchments_worse_0.05": 0.1298342541436464
+  }
+ }
+}

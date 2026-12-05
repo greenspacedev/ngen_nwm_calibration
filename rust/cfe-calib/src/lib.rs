@@ -5,6 +5,7 @@ pub mod bundle;
 pub mod cluster;
 pub mod dds;
 pub mod flowmetric;
+pub mod mask;
 pub mod objective;
 pub mod optim;
 pub mod realization;
