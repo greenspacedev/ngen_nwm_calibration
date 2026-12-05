@@ -1,0 +1,13 @@
+858 QA-passing catchments, 24 basins; medians
+                 sfc_dvar  spike_sfc  spike_input  spike_input01  spike_input01_12h  spike_input01_24h  cfe_resp  lag_nwm  lag_cfe  r_nwm  r_cfe  split_err
+group                                                                                                                                                      
+arid (rain-fed)     1.000      1.000        0.295          0.375              0.455              0.564     0.000      0.0      0.0  0.263  0.559        0.0
+arid (snowmelt)     1.000      0.041        0.017          0.126              0.232              0.342     0.000      6.0      0.0  0.005  0.490        0.0
+mixed snow/rain     0.977      0.112        0.061          0.216              0.341              0.461     0.000      0.0      0.0  0.024  0.563        0.0
+rain                1.000      1.000        0.528          0.645              0.852              0.960     0.117      0.0      0.0  0.277  0.614        0.0
+snow                1.000      1.000        0.398          0.733              0.790              0.835     0.047      0.0      0.0  0.190  0.458        0.0
+       sfc_dvar  spike_sfc  spike_input  spike_input01  spike_input01_12h  spike_input01_24h  cfe_resp  lag_nwm  lag_cfe  r_nwm  r_cfe  split_err
+arid                                                                                                                                             
+False       1.0      0.818        0.358          0.562              0.773              0.864     0.012      0.0      0.0  0.202  0.567        0.0
+True        1.0      0.733        0.102          0.267              0.364              0.466     0.000      0.0      0.0  0.101  0.531        0.0
+all {'sfc_dvar': 1.0, 'spike_sfc': 0.792, 'spike_input': 0.312, 'spike_input01': 0.489, 'spike_input01_12h': 0.686, 'spike_input01_24h': 0.795, 'cfe_resp': 0.0, 'lag_nwm': 0.0, 'lag_cfe': 0.0, 'r_nwm': 0.193, 'r_cfe': 0.556, 'split_err': 0.0}
