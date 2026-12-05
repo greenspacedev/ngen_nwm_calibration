@@ -1,5 +1,5 @@
 //! Rust port of the NOAA-OWP CFE model (commit a349a95, the one in the awiciroh/ngiab image) for
-//! calibration: Schaake partitioning, GIUH surface runoff, subsurface Nash cascade, exponential
+//! calibration: Schaake or Xinanjiang partitioning, GIUH surface runoff, subsurface Nash cascade, exponential
 //! groundwater reservoir. See `rust/validation/REFERENCE.md` for what "the same as C" means here.
 //!
 //! Numerics: f64 throughout, the C's order of operations, no fused multiply-adds, `exp`/`pow` from
@@ -20,6 +20,6 @@ pub mod config;
 mod model;
 mod params;
 
-pub use config::{CfeConfig, ConfigError};
+pub use config::{CfeConfig, ConfigError, Partitioning};
 pub use model::{Cfe, Counters, MassBalance, Options, StepOut, QINSUR_TO_MM_PER_H, OUTPUT_NAMES};
 pub use params::{Param, Params, UnknownParam};

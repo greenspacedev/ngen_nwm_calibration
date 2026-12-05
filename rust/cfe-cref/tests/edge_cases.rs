@@ -3,7 +3,7 @@
 //! built to push each code path (docs/cfe_rust_plan.md section 5.4). Each test also asserts the
 //! scenario really happened, so a test can't pass by never reaching its branch.
 
-use cfe_core::{Cfe, CfeConfig, Options, Params, StepOut};
+use cfe_core::{Cfe, CfeConfig, Options, Params, Partitioning, StepOut};
 use cfe_cref::CModel;
 use std::path::PathBuf;
 
@@ -520,4 +520,245 @@ fn fuzz_random_configs_and_storms() {
     }
     eprintln!("fuzz: 300 cases bit-identical to C; {quirk_cases} start with GW above the calibrated max; branch hits {reached:?}");
     assert!(reached.iter().all(|&x| x > 0), "fuzz didn't reach every branch: {reached:?}");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Xinanjiang partitioning (X2.9): Xinanjiang_partitioning_scheme, cfe.c:427
+
+/// BASE_INI (with `over` applied) switched to Xinanjiang: the scheme line is replaced by the scheme
+/// and the four Xinanjiang keys, in that order (C reads the keys only after the scheme line).
+fn xaj_ini(a: f64, b: f64, x: f64, urban: f64, over: &[(&str, &str)]) -> String {
+    let base = ini(over);
+    let block = format!(
+        "surface_water_partitioning_scheme=Xinanjiang\na_Xinanjiang_inflection_point_parameter={a:?}\n\
+         b_Xinanjiang_shape_parameter={b:?}\nx_Xinanjiang_shape_parameter={x:?}\nurban_decimal_fraction={urban:?}"
+    );
+    let out = base.replace("surface_water_partitioning_scheme=Schaake", &block);
+    assert_ne!(out, base);
+    out
+}
+
+#[test]
+fn xaj_ini_parsing() {
+    let t = xaj_ini(-0.2, 0.2, 0.3, 0.1, &[]);
+    let cfg = CfeConfig::parse(&t).unwrap();
+    assert_eq!(cfg.partitioning, Partitioning::Xinanjiang { a: -0.2, b: 0.2, x: 0.3, urban_decimal_fraction: 0.1 });
+    let p = Params::from_config(&cfg);
+    assert_eq!((p.xaj_a, p.xaj_b, p.xaj_x), (-0.2, 0.2, 0.3));
+    // C refuses a Xinanjiang .ini without the four keys; so does the port
+    assert!(CModel::new(&write_ini("xaj_missing", &ini(&[("surface_water_partitioning_scheme", "Xinanjiang")])), &[]).is_err());
+}
+
+fn write_ini(name: &str, text: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("cfe_edge");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(format!("{name}.ini"));
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn xaj_both_curve_branches_and_free_water() {
+    // No PET, so the soil storage the partition sees is the previous step's SOIL_STORAGE. Long wet
+    // and dry spells move W/Wmax through both halves of the double parabola (Eqn. 2a below 0.5 - a,
+    // 2b above) and the soil above field capacity (free water S > 0, the x-shape term).
+    let n = 6000;
+    let mut rng = Rng(101);
+    let (q, _) = forcing(&mut rng, n, 20.0, false);
+    let e = vec![0.0; n];
+    for (i, a) in [-0.3, 0.0, 0.25].into_iter().enumerate() {
+        let t = xaj_ini(a, 0.4, 0.6, 0.0, &[("soil_storage", "0.02[m/m]")]);
+        let r = diff_run(&format!("xaj_branches_{i}"), &t, &[("satdk", 3e-6), ("slope", 0.3), ("Klf", 0.05)], &q, &e);
+        let fc = r.model.soil_threshold();
+        let (mut lo, mut hi, mut free) = (0, 0, 0);
+        for k in 1..n {
+            if r.rust[k].rain_rate <= 1e-8 {
+                continue;
+            }
+            let w = r.rust[k - 1].soil_storage;
+            if w > fc {
+                free += 1;
+            }
+            if w.min(fc) / fc <= 0.5 - a {
+                lo += 1;
+            } else {
+                hi += 1;
+            }
+        }
+        eprintln!("xaj a={a}: 2a {lo}, 2b {hi}, free water {free} rainy steps");
+        assert!(lo > 0 && hi > 0 && free > 0, "a={a}: branches 2a {lo}, 2b {hi}, free {free}");
+        assert!(r.rust.iter().any(|o| o.infiltration_excess > 0.0));
+    }
+}
+
+#[test]
+fn xaj_tiny_rain_is_dropped() {
+    // Water input below 1e-8 m per step returns zero runoff and zero infiltration in C, so that water
+    // leaves the mass balance. The port does the same.
+    let n = 200;
+    let q: Vec<f64> = (0..n).map(|i| if i % 3 == 0 { 0.5e-8 / 3600.0 } else { 0.0 }).collect();
+    let e = vec![0.0; n];
+    let t = xaj_ini(-0.2, 0.2, 0.2, 0.0, &[("soil_storage", "0.5[m/m]")]);
+    let r = diff_run("xaj_tiny", &t, &[], &q, &e);
+    assert!(r.rust.iter().any(|o| o.rain_rate > 0.0 && o.infiltration_excess == 0.0));
+    let res = r.model.residuals();
+    assert!(res[0] > 0.0, "the dropped water should show as a global residual: {res:?}");
+}
+
+#[test]
+fn xaj_urban_fraction() {
+    // urban_decimal_fraction > 0: impervious runoff (95% of the urban share) goes to excess and is
+    // also subtracted before infiltration, so excess + infiltration < water input (C's arithmetic).
+    let n = 3000;
+    let mut rng = Rng(103);
+    let (q, e) = forcing(&mut rng, n, 25.0, true);
+    let r = diff_run("xaj_urban", &xaj_ini(0.1, 0.5, 0.5, 0.3, &[]), &[], &q, &e);
+    assert!(r.rust.iter().any(|o| o.infiltration_excess > 0.0));
+    // urban > ~0.53: infiltration = water - R - 2 x impervious < 0, the soil is drained below zero and
+    // the next pow() of a negative W/Wmax gives NaN, in C and in the port alike
+    let t = xaj_ini(0.25, 0.64, 0.85, 0.6, &[("soil_storage", "0.05[m/m]")]);
+    let r = diff_run("xaj_urban_06", &t, &[], &q, &e);
+    assert!(r.rust.iter().any(|o| o.soil_storage < 0.0), "negative soil not reached");
+}
+
+#[test]
+fn xaj_no_free_water_capacity() {
+    // Field capacity at or above the soil maximum (max_free_water_m <= 0): all water runs off.
+    let n = 1000;
+    let mut rng = Rng(107);
+    let (q, e) = forcing(&mut rng, n, 20.0, false);
+    let params = [("b", 2.0), ("satpsi", 0.955), ("alpha_fc", 0.05)];
+    let r = diff_run("xaj_no_free", &xaj_ini(-0.2, 0.2, 0.2, 0.0, &[]), &params, &q, &e);
+    assert!(r.model.soil_threshold() >= r.model.soil_max(), "scenario not reached");
+    assert!(r.rust.iter().any(|o| o.rain_rate > 1e-6 && o.infiltration_excess > 0.0));
+}
+
+#[test]
+fn xaj_set_value_overrides_ini() {
+    // a/b/x set through BMI set_value (the calibration path) override the .ini values; refkdt is
+    // Schaake-only and changes nothing.
+    let n = 3000;
+    let mut rng = Rng(109);
+    let (q, e) = forcing(&mut rng, n, 30.0, true);
+    let t = xaj_ini(-0.2, 0.2, 0.2, 0.0, &[("soil_storage", "0.4[m/m]")]);
+    let set = [
+        ("a_Xinanjiang_inflection_point_parameter", 0.35),
+        ("b_Xinanjiang_shape_parameter", 0.9),
+        ("x_Xinanjiang_shape_parameter", 0.05),
+    ];
+    let r1 = diff_run("xaj_set", &t, &set, &q, &e);
+    let r0 = diff_run("xaj_noset", &t, &[], &q, &e);
+    assert!(r1.rust.iter().zip(&r0.rust).any(|(a, b)| a.q_out != b.q_out), "set_value had no effect");
+    let r2 = diff_run("xaj_refkdt", &t, &[("refkdt", 0.1)], &q, &e);
+    assert!(r2.rust.iter().zip(&r0.rust).all(|(a, b)| a == b), "refkdt changed Xinanjiang output");
+}
+
+#[test]
+fn xaj_fuzz_random_configs_and_storms() {
+    // 300 random Xinanjiang catchments: CFE parameters over the stage-2 ranges, a/b/x over the pilot
+    // ranges (a [-0.49, 0.49], b and x [0.01, 1]) and beyond (b, x up to 2), urban fraction 0 in
+    // two thirds of the cases, random initial states, storms up to 150 mm/h, dew.
+    let mut rng = Rng(20261205);
+    let mut quirk_cases = 0;
+    let mut mb_checked = 0;
+    let mut capped_cases = 0;
+    let mut nan_urban = 0;
+    for case in 0..300 {
+        let urban = if rng.u() < 0.67 { 0.0 } else { rng.range(0.0, 0.6) };
+        let t = xaj_ini(
+            rng.range(-0.49, 0.49),
+            rng.range(0.01, 1.0),
+            rng.range(0.01, 1.0),
+            urban,
+            &[
+                ("soil_storage", &format!("{:?}[m/m]", rng.range(0.0, 1.0))),
+                ("gw_storage", &format!("{:?}[m/m]", rng.range(0.0, 1.0))),
+                ("max_gw_storage", &format!("{:?}[m]", rng.range(0.01, 0.3))),
+                ("soil_params.expon", &format!("{:?}[]", rng.range(0.5, 3.0))),
+                ("soil_params.depth", &format!("{:?}[m]", rng.range(1.0, 3.0))),
+            ],
+        );
+        let mut params = vec![
+            ("b", rng.range(2.0, 15.0)),
+            ("satpsi", rng.range(0.03, 0.955)),
+            ("satdk", rng.log_range(1e-7, 7.26e-4)),
+            ("maxsmc", rng.range(0.16, 0.59)),
+            ("slope", rng.range(0.0, 1.0)),
+            ("max_gw_storage", rng.range(0.01, 0.25)),
+            ("expon", rng.range(1.0, 8.0)),
+            ("Cgw", rng.log_range(1.8e-6, 1.8e-3)),
+            ("Klf", rng.range(0.0, 1.0)),
+            ("Kn", rng.range(0.0, 1.0)),
+            ("wltsmc", rng.range(0.01, 0.138)),
+            ("alpha_fc", rng.range(0.1, 0.5)),
+        ];
+        if case % 2 == 0 {
+            // calibrated a/b/x through set_value; half the time beyond the pilot ranges for b and x
+            let hi = if case % 4 == 0 { 2.0 } else { 1.0 };
+            params.push(("a_Xinanjiang_inflection_point_parameter", rng.range(-0.49, 0.49)));
+            params.push(("b_Xinanjiang_shape_parameter", rng.range(0.01, hi)));
+            params.push(("x_Xinanjiang_shape_parameter", rng.range(0.01, hi)));
+        }
+        let (q, e) = forcing(&mut rng, 3000, 150.0, true);
+        let r = diff_run(&format!("xaj_fuzz_{case:03}"), &t, &params, &q, &e);
+        // with urban 0 the outputs stay finite; with a large urban fraction C's double subtraction of
+        // the impervious runoff can drive the soil negative and then NaN (xaj_urban_fraction), which
+        // the port reproduces bit for bit above
+        if urban == 0.0 {
+            assert!(r.rust.iter().all(|o| o.q_out.is_finite()), "case {case}: non-finite output");
+        } else if r.rust.iter().any(|o| !o.q_out.is_finite()) {
+            nan_urban += 1;
+        }
+        let cfg = CfeConfig::parse(&t).unwrap();
+        if cfg.gw_storage_init_m > params[5].1 {
+            quirk_cases += 1;
+            continue;
+        }
+        if urban > 0.0 {
+            continue; // impervious runoff leaves the balance by C's arithmetic (xaj_urban_fraction)
+        }
+        // Unlike Schaake, Xinanjiang can infiltrate more than the soil deficit, which reaches C's
+        // cfe.c:161 cap, and that creates water (xaj_infil_cap_creates_water). Without it the mass
+        // balance closes, except for inputs under 1e-8 m that Xinanjiang drops: bound those by the
+        // steps whose input could fall under 1e-8 m after ET from rain.
+        let k = r.model.counters;
+        if k.soil_infil_capped + k.soil_perc_deficit > 0 {
+            capped_cases += 1;
+            continue;
+        }
+        let n_tiny = r.rust.iter().filter(|o| o.rain_rate > 0.0 && o.rain_rate < 1e-8 + o.potential_et.max(0.0)).count();
+        let res = r.model.residuals();
+        let scale = r.model.massbal.volin + r.model.massbal.volstart;
+        assert!(
+            res[0].abs() <= 1e-12 * scale + 1e-8 * n_tiny as f64,
+            "case {case}: residuals {res:?}, {n_tiny} tiny-input steps"
+        );
+        mb_checked += 1;
+    }
+    eprintln!(
+        "xaj fuzz: 300 cases bit-identical to C; {quirk_cases} GW-quirk starts; {capped_cases} reached the cfe.c:161 cap; \
+         mass balance closed on the other {mb_checked}; {nan_urban} urban cases went NaN (as in C)"
+    );
+    assert!(capped_cases > 0 && mb_checked > 0);
+}
+
+#[test]
+fn xaj_infil_cap_creates_water() {
+    // C (cfe.c:161) caps infiltration at the soil deficit, sets the soil to its maximum, and then
+    // cfe.c:202 adds the capped infiltration (= the old deficit) again: the soil ends at max + deficit.
+    // Schaake can't infiltrate more than the deficit from a valid start; Xinanjiang can, on a nearly
+    // full soil (S/Smax near 1) under heavy rain with x < 1. One step, no PET, no drainage, shows it:
+    // the water created is exactly the deficit before the step.
+    let t = xaj_ini(0.0, 0.5, 0.1, 0.0, &[("soil_storage", "0.98[m/m]")]);
+    let q = [50.0 * MM_H];
+    let e = [0.0];
+    let r = diff_run("xaj_cap", &t, &[("slope", 0.0), ("Klf", 0.0)], &q, &e);
+    let m = &r.model;
+    assert_eq!(m.counters.soil_infil_capped, 1, "cap not reached");
+    let deficit0 = m.soil_max() - 0.98 * m.soil_max();
+    let o = &r.rust[0];
+    assert!(o.soil_storage > m.soil_max(), "soil should end above its maximum");
+    assert!((o.soil_storage - (m.soil_max() + deficit0)).abs() < 1e-15);
+    let created = -m.residuals()[0];
+    assert!((created - deficit0).abs() < 1e-15, "created {created:e} vs deficit {deficit0:e}");
 }

@@ -197,6 +197,7 @@ pub fn calibrate(a: RunArgs) -> Result<(), String> {
     let mut prior_u: Vec<Vec<f64>> = Vec::with_capacity(n_cat);
     let mut gw_warn = 0;
     for c in &b.catchments {
+        space.check_scheme(&c.id, &c.cfg.partitioning)?;
         let mut p = Params::from_config(&c.cfg);
         for (k, v) in &b.template_cfe_params {
             p.set_param(param_for_key(k)?, *v);
