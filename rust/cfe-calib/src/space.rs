@@ -67,6 +67,18 @@ impl ParamSpace {
         Ok(s)
     }
 
+    /// Refuse a search dimension the catchment's partitioning scheme doesn't read (refkdt under
+    /// Xinanjiang, the Xinanjiang shape parameters under Schaake): it would be a dead dimension.
+    pub fn check_scheme(&self, cat_id: &str, scheme: &cfe_core::Partitioning) -> Result<(), String> {
+        for (p, col) in self.params.iter().zip(&self.columns) {
+            if !p.used_by(scheme) {
+                let s = if matches!(scheme, cfe_core::Partitioning::Schaake) { "Schaake" } else { "Xinanjiang" };
+                return Err(format!("{cat_id}: [params.CFE] has {col}, which the {s} partitioning in its .ini doesn't use"));
+            }
+        }
+        Ok(())
+    }
+
     pub fn dim(&self) -> usize {
         self.params.len()
     }

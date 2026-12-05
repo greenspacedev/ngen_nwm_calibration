@@ -4,7 +4,7 @@ Plan: `docs/cfe_rust_plan.md`. Reference semantics and golden data: `validation/
 
 | Crate | What |
 |---|---|
-| `cfe-core/` | CFE port (Schaake + GIUH): `.ini` parser, `Params` (13 BMI names + `pet_multiplier`), `Cfe::new` / `reset` / `step`. No I/O, no allocation in `step`. |
+| `cfe-core/` | CFE port (Schaake or Xinanjiang + GIUH): `.ini` parser, `Params` (13 BMI names, the 3 Xinanjiang shape parameters, `pet_multiplier`), `Cfe::new` / `reset` / `step`. No I/O, no allocation in `step`. |
 | `cfe-cref/` | Test-only: the C CFE from `../external/cfe` (a349a95) compiled with a BMI shim; `tests/edge_cases.rs` runs C and Rust side by side. |
 | `cfe-calib/` | The calibration CLI: `calibrate` (DDS from a calibrate.py TOML config, writes calibrate.py's run files), `score` (any window, per catchment), `replay` (re-score a Python history.csv), `bench`. |
 | `validation/` | `golden` binary: bit-for-bit comparison against `runs/golden_cfe_v1`; the golden-data generator (`make_golden.py`), bundle maker (`make_bundle.py`), parity analysis (`parity.py`) and image build script. |
