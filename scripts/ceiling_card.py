@@ -38,6 +38,28 @@ def arm(d: Path) -> pd.DataFrame:
     return df.set_index(["gage", "cat_id"]), info
 
 
+HELD_OUT = ("2019-10-01", "2021-09-30")  # WY2020-21: M4's and the ceiling's held-out window, the oracle's calibration window
+
+
+def check_window(info: dict, d: Path, key: str):
+    """Stop unless every basin of arm folder d was scored with its `key` window ("valid" for M4 and the
+    ceiling, "calib" for the oracle) on WY2020-21: catches swapped --ceil / --oracle, or an oracle run whose
+    method.toml lacks C1o's swapped period. Read from the run's method.toml, as scorecard.py score did."""
+    bad = []
+    for (a_, g), i in info.items():
+        if a_ != d.name:
+            continue
+        run = Path(i["bundle"]).parent
+        if not (run / "method.toml").exists():
+            print(f"warning: {d.name} {g}: no {run / 'method.toml'}; scored window not checked", file=sys.stderr)
+            continue
+        s, e = SC.windows(run)[key]
+        if not (s.startswith(HELD_OUT[0]) and e.startswith(HELD_OUT[1])):
+            bad.append(f"{g} ({key} window {s} - {e})")
+    if bad:
+        raise SystemExit(f"{d}: expected the {key} window to be WY2020-21, but: " + ", ".join(bad))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for k in ("m4", "ceil", "oracle", "ranges", "out"):
@@ -45,9 +67,11 @@ def main():
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    m4, _ = arm(Path(a.m4))
+    m4, m4_info = arm(Path(a.m4))
     ce, ce_info = arm(Path(a.ceil))
-    orc, _ = arm(Path(a.oracle))
+    orc, orc_info = arm(Path(a.oracle))
+    for inf, d, key in ((m4_info, a.m4, "valid"), (ce_info, a.ceil, "valid"), (orc_info, a.oracle, "calib")):
+        check_window(inf, Path(d), key)
     idx = m4.index.intersection(ce.index).intersection(orc.index)
     keep = idx[(m4.loc[idx, "qa_ok"] & ce.loc[idx, "qa_ok"]).to_numpy()]
     d = pd.DataFrame(index=keep)
