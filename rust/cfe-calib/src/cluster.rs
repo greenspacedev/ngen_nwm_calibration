@@ -24,7 +24,7 @@
 //! Normalized errors use max(mean obs, 1% of the mean total target) as the denominator, so a part
 //! that is ~0 in NWM doesn't blow up.
 //!
-//! Inputs: the bundle, `components.f64` and `groups.csv` from scripts/x17_prep.py, and a CSV of
+//! Inputs: the bundle, `components.f64` and `groups.csv` from scripts/surface_groups.py, and a CSV of
 //! lambda per cluster (group, lambda). Writes best_params.csv, scores_<window>.csv (per catchment)
 //! and groups_<window>.csv (per cluster, plus the basin sum as group "basin") for the calibration
 //! window and the held-out window.
@@ -53,7 +53,9 @@ pub struct ClusterArgs {
     pub out: PathBuf,
     pub iterations: Option<usize>,
     pub seed: Option<u64>,
-    pub heldout: (String, String),
+    /// held-out window to score after calibrating (None: calibration window only)
+    pub heldout: Option<(String, String)>,
+    pub repo: PathBuf,
 }
 
 /// Observation side of one catchment over a window.
@@ -186,8 +188,10 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
     };
     let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for r in read(&a.inputs.join("groups.csv"))? {
-        let i = b.index_of(&r[0]).ok_or_else(|| format!("{}: not in bundle", r[0]))?;
-        groups.entry(r[1].clone()).or_default().push(i);
+        // catchments left out of the bundle (no NWM target) are skipped
+        if let Some(i) = b.index_of(&r[0]) {
+            groups.entry(r[1].clone()).or_default().push(i);
+        }
     }
     let lam: BTreeMap<String, f64> =
         read(&a.lambdas)?.into_iter().map(|r| Ok((r[0].clone(), r[1].parse::<f64>().map_err(|e| e.to_string())?))).collect::<Result<_, String>>()?;
@@ -195,9 +199,37 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
         None => BTreeMap::new(),
         Some(p) => read(p)?.into_iter().map(|r| Ok((r[0].clone(), r[1].parse::<f64>().map_err(|e| e.to_string())?))).collect::<Result<_, String>>()?,
     };
+    let s_ = |k: &str| rc.get(k).and_then(|v| v.as_str());
+    if s_("fixed_params") != b.fixed_params.as_deref() {
+        return Err(format!("config fixed_params {:?} != the bundle's {:?}", s_("fixed_params"), b.fixed_params));
+    }
+    let (fixed, fixed_cols) = match s_("fixed_params") {
+        Some(p) => crate::run::load_fixed(&a.repo.join(p), &space.columns)?,
+        None => (BTreeMap::new(), vec![]),
+    };
+    let mut base: Vec<Params> = Vec::with_capacity(nc);
+    for c in &b.catchments {
+        let mut p = Params::from_config(&c.cfg);
+        for (k, v) in &b.template_cfe_params {
+            p.set_param(crate::space::param_for_key(k)?, *v);
+        }
+        for (col, v) in fixed.get(&c.id).into_iter().flatten() {
+            if let Some(k) = col.strip_prefix("CFE.") {
+                p.set_param(crate::space::param_for_key(k)?, *v);
+            }
+        }
+        base.push(p);
+    }
+    let in_groups: usize = groups.values().map(|m| m.len()).sum();
+    if in_groups != nc {
+        return Err(format!("groups.csv covers {in_groups} of the bundle's {nc} catchments"));
+    }
     let opt = Options::default();
     let ctx = Ctx { b: &b, comp: &comp, flow, objective, opt };
-    let (hk0, hk1) = (b.step_of(&a.heldout.0)?, b.step_of(&a.heldout.1)?);
+    let held = match &a.heldout {
+        Some((h0, h1)) => Some((b.step_of(h0)?, b.step_of(h1)?)),
+        None => None,
+    };
     let dim = space.dim();
     // (group, members, lambda per member)
     let glist: Vec<(String, Vec<usize>, Vec<f64>)> = groups.into_iter().map(|(g, m)| {
@@ -207,7 +239,7 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
     }).collect();
 
     // ---- calibrate each cluster (clusters in parallel)
-    let best: Vec<(usize, Vec<f64>)> = glist
+    let best: Vec<(usize, Vec<f64>, f64)> = glist
         .par_iter()
         .flat_map_iter(|(_, mem, lam)| {
             let (k0, k1) = (b.k0, b.k1);
@@ -220,7 +252,7 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
             let d_s = (sfc_obs.iter().sum::<f64>() / sfc_obs.len() as f64)
                 .max(0.01 * obs.iter().map(|o| o.d_tot).sum::<f64>());
             let mut rng: Vec<Rng> = mem.iter().map(|&i| Rng::for_catchment(seed, &b.catchments[i].id)).collect();
-            let mut params: Vec<Params> = mem.iter().map(|&i| Params::from_config(&b.catchments[i].cfg)).collect();
+            let mut params: Vec<Params> = mem.iter().map(|&i| base[i]).collect();
             let init_v: Vec<Vec<f64>> = params.iter().map(|p| (0..dim).map(|j| p.get_param(space.params[j])).collect()).collect();
             let mut best_u: Vec<Vec<f64>> = init_v.iter().map(|v| (0..dim).map(|j| space.to_unit(j, v[j])).collect()).collect();
             let mut best_v = init_v.clone();
@@ -280,12 +312,14 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
                     }
                 }
             }
-            mem.iter().copied().zip(best_v).collect::<Vec<_>>()
+            mem.iter().copied().zip(best_v).map(|(i, v)| (i, v, j_best)).collect::<Vec<_>>()
         })
         .collect();
     let mut best_by: Vec<Vec<f64>> = vec![vec![]; nc];
-    for (i, v) in best {
+    let mut j_by: Vec<f64> = vec![f64::NAN; nc];
+    for (i, v, j) in best {
         best_by[i] = v;
+        j_by[i] = j;
     }
 
     fs::create_dir_all(&a.out).map_err(|e| e.to_string())?;
@@ -304,14 +338,24 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
         }
         csv.push('\n');
     }
-    fs::write(a.out.join("best_params.csv"), csv).map_err(|e| e.to_string())?;
+    fs::write(a.out.join("members.csv"), csv).map_err(|e| e.to_string())?;
+    let mut oc = String::from("group,lambda_mean,objective\n");
+    for (g, mem, ls) in &glist {
+        writeln!(oc, "{g},{},{}", py_float(ls.iter().sum::<f64>() / ls.len() as f64), py_float(j_by[mem[0]])).unwrap();
+    }
+    fs::write(a.out.join("cluster_objective.csv"), oc).map_err(|e| e.to_string())?;
 
     // ---- score both windows
-    for (label, k0, k1) in [("cal", b.k0, b.k1), ("heldout", hk0, hk1)] {
+    let mut windows = vec![("cal", b.k0, b.k1)];
+    if let Some((h0, h1)) = held {
+        windows.push(("heldout", h0, h1));
+    }
+    let mut f_cal: Vec<f64> = vec![f64::NAN; nc];
+    for (label, k0, k1) in windows {
         let per: Vec<(Obs, Sim)> = (0..nc)
             .into_par_iter()
             .map(|i| {
-                let mut p = Params::from_config(&b.catchments[i].cfg);
+                let mut p = base[i];
                 for j in 0..dim {
                     p.set_param(space.params[j], best_by[i][j]);
                 }
@@ -324,6 +368,9 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
             let (o, s) = &per[i];
             let (g, l) = gname[&i];
             let (f, bb, er) = ctx.terms(s, o);
+            if label == "cal" {
+                f_cal[i] = f;
+            }
             let nm = |s: &[f64], o: &[f64], d: f64| s.iter().zip(o).map(|(a, b)| (a - b).abs()).sum::<f64>() / o.len() as f64 / d;
             let d_s = (o.sfc.iter().sum::<f64>() / o.sfc.len() as f64).max(0.01 * o.d_tot);
             let vol = s.tot.iter().sum::<f64>() / o.tot.iter().sum::<f64>();
@@ -353,6 +400,27 @@ pub fn cluster(a: ClusterArgs) -> Result<(), String> {
         }
         fs::write(a.out.join(format!("groups_{label}.csv")), gc).map_err(|e| e.to_string())?;
     }
+    // best_params.csv in `calibrate`'s format (kge = the catchment's own objective f_i over the
+    // calibration window, the fixed_params columns appended), so evaluate and reports work unchanged
+    let mut s = String::from("cat_id,kge");
+    for c in space.columns.iter().chain(&fixed_cols) {
+        write!(s, ",{c}").unwrap();
+    }
+    s.push('\n');
+    for i in 0..nc {
+        let id = &b.catchments[i].id;
+        write!(s, "{id},{}", py_float(f_cal[i])).unwrap();
+        for v in &best_by[i] {
+            write!(s, ",{}", py_float(*v)).unwrap();
+        }
+        let fx = fixed.get(id);
+        for col in &fixed_cols {
+            let v = fx.and_then(|v| v.iter().find(|(c, _)| c == col)).map(|(_, x)| *x).unwrap_or(f64::NAN);
+            write!(s, ",{}", py_float(v)).unwrap();
+        }
+        s.push('\n');
+    }
+    fs::write(a.out.join("best_params.csv"), s).map_err(|e| e.to_string())?;
     println!("cluster {}: {} catchments, {} clusters, {n_iter} its, seed {seed}: {:.1} s", a.out.display(), nc, glist.len(), t0.elapsed().as_secs_f64());
     Ok(())
 }

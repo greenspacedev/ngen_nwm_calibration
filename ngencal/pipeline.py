@@ -26,6 +26,7 @@ class Run:
     targets: str = "nwm"      # nwm | budget | k2 | clusters
     orphans: bool = False     # add orphan NWM reaches to their home catchments (scripts/orphan_targets.py)
     lakes: bool = False       # add each NWM lake's missing local inflow to its catchments (scripts/lake_targets.py)
+    surface: str = "catchment"  # catchment | m: D1.6 form m, flagged catchments calibrated to bucket + cluster surface
     route: bool = False
     prep_from: Path | None = None
     state: dict = field(default_factory=dict)
@@ -67,11 +68,11 @@ class Run:
     def load_state(self, force_new_method: bool):
         f = self.dir / "state.json"
         fp = fingerprint({"method": self.method, "targets": self.targets} | ({"orphans": True} if self.orphans else {})
-                         | ({"lakes": True} if self.lakes else {}))
+                         | ({"lakes": True} if self.lakes else {}) | ({"surface": self.surface} if self.surface != "catchment" else {}))
         if f.exists():
             self.state = json.loads(f.read_text())
             if self.state.get("fingerprint") != fp and not force_new_method:
-                raise SystemExit(f"run {self.name} exists with a different method, targets, orphans or lakes setting; use another --name, "
+                raise SystemExit(f"run {self.name} exists with a different method, targets, orphans, lakes or surface setting; use another --name, "
                                  "or --restart to start it over")
         if not f.exists() or self.state.get("fingerprint") != fp:
             self.state = {"gage": self.gid, "fingerprint": fp, "steps": {}}

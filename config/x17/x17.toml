@@ -1,6 +1,6 @@
 # X1.7 (2026-12-04): grouped calibration of the surface part, cfe-calib cluster (rust/cfe-calib/src/cluster.rs).
 # M4 objective (nMAE + ±10% volume band, ±10% ET band), run-3 parameter space (13 CFE params), 500 its.
-# Bundles: runs/bundles/stage2_<gage>; inputs from scripts/x17_prep.py; arms via lambda files (scripts/x17_run.sh).
+# Bundles: runs/bundles/stage2_<gage>; inputs from scripts/surface_groups.py; arms via lambda files (scripts/x17_run.sh).
 [run]
 target = "flow"
 score_start = "2017-10-01"
