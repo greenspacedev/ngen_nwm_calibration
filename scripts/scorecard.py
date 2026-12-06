@@ -582,7 +582,8 @@ def guard_line(arm: str, ref: str, subset: str, v: dict) -> str:
     nb = v["basins"]
     lab = "" if subset == "all" else f" ({subset}, {nb} basin{'' if nb == 1 else 's'})"
     return (f"- {arm}{lab}: D0.9 guard: flashiness ratio change vs {ref} = {f(v['basin_diff'], 2, True)} "
-            f"[{f(v['ci90'][0], 2, True)}, {f(v['ci90'][1], 2, True)}] → {v['verdict']} (limit {FLASH_GUARD:+.2f})")
+            f"[{f(v['ci90'][0], 2, True)}, {f(v['ci90'][1], 2, True)}] → {v['verdict']} (limit {FLASH_GUARD:+.2f})"
+            + ("" if subset == "all" else ", information only"))
 
 
 def baseflow_markdown(card, ref, arm, root) -> str:
@@ -599,7 +600,9 @@ def baseflow_markdown(card, ref, arm, root) -> str:
          "Shape (D0.9): flash = std of hour-to-hour changes of sim / NWM over consecutive event hours (1 = as "
          f"flashy as NWM, < 1 smoother); big = Σ sim / Σ NWM over the top-quartile storms by NWM volume (storm = "
          f">= {STORM_MIN_HOURS} consecutive event hours; NaN with < {STORM_MIN_COUNT} storms). D0.9 guard: an arm "
-         f"fails if its basin-median flash change vs {ref} is below {FLASH_GUARD:+.2f}.", ""]
+         f"fails if its basin-median flash change vs {ref} is below {FLASH_GUARD:+.2f}. Only the all-basin, held-out "
+         "guard is binding (Will, 2026-12-05): per-class flash ratios are heavy-tailed where NWM's event-hour flow "
+         "is nearly flat, so per-class lines are information only.", ""]
     for w, title in (("valid", "Held-out WY2020–21"), ("calib", "Calibration window WY2018–19")):
         cw = card["windows"].get(w)
         if not cw:

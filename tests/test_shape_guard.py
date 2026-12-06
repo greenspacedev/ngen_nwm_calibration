@@ -149,4 +149,7 @@ def test_card_guard(tmp_path):
     assert "- bad: D0.9 guard: flashiness ratio change vs ref = -0.11 [-0.11, -0.11] → FAIL (limit -0.10)" in md
     assert "- ok: D0.9 guard: flashiness ratio change vs ref = -0.09 [-0.09, -0.09] → PASS (limit -0.10)" in md
     assert "- bad (snow, 1 basin): D0.9 guard" in md
+    snow = [ln for ln in md.splitlines() if ln.startswith("- bad (snow, 1 basin): D0.9 guard")]
+    assert len(snow) == 1 and snow[0].endswith(", information only")  # only the all-basin guard binds
+    assert "information only" not in [ln for ln in md.splitlines() if ln.startswith("- bad: D0.9 guard")][0]
     assert {"flash", "big", "storms", "flash_pairs"} <= set(bfr.columns)
