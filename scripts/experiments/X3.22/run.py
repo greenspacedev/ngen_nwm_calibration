@@ -6,6 +6,7 @@ All arms share the bundle, spin-up and held-out years; only the calibration wind
   L4  WY2016-19   (4 years)
   L8  WY2012-19   (8 years; M4L's own window, bundle header unchanged)
 Held-out WY2020-21 (scorecard's valid window), and WY2021 alone with analyze.py --from 2020-10-01.
+X3.23 arms (B2 WY2019-20, C3 WY2018-20, L5 WY2016-20, L9 WY2012-20) overlap WY2020: evaluate them on WY2021 only.
 
 Same mechanics as X3.21 (`scripts/experiments/X3.21/run.py`, whose header rewrite this reuses): arm from X322_ARM,
 one work folder per arm.
@@ -22,7 +23,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "X3.17"))
 import pingpong as p  # noqa: E402
 
 WINDOWS = {"A2": ("2017-10-01 00:00:00", "2019-09-30 23:00:00"), "L4": ("2015-10-01 00:00:00", "2019-09-30 23:00:00"),
-           "L8": ("2011-10-01 00:00:00", "2019-09-30 23:00:00")}
+           "L8": ("2011-10-01 00:00:00", "2019-09-30 23:00:00"),
+           # X3.23 (WY2021 held out; evaluate with analyze.py --from 2020-10-01)
+           "B2": ("2018-10-01 00:00:00", "2020-09-30 23:00:00"), "C3": ("2017-10-01 00:00:00", "2020-09-30 23:00:00"),
+           "L5": ("2015-10-01 00:00:00", "2020-09-30 23:00:00"), "L9": ("2011-10-01 00:00:00", "2020-09-30 23:00:00")}
 KEEP = "L8"  # the bundle's own window: header left as built
 ARM = os.environ.get("X322_ARM", "A2")
 assert ARM in WINDOWS, ARM
