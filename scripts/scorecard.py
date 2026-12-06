@@ -34,8 +34,11 @@ usage:
 
   baseflow  (X0.7) needs arms scored with `score --series` and masks from scripts/baseflow_flags.py: per
           catchment nMAE / KGE / bias on base-flow-dominant hours and on event hours, the additive split of
-          the window nMAE into the two (contrib), and nMAE over the basin's longest base-flow period; medians
-          by arm and class, and the paired basin-median difference arm - ref with a basin-block 90% CI.
+          the window nMAE into the two (contrib), and nMAE over the basin's longest base-flow period; the
+          D0.9 shape metrics on event hours (flash: hour-to-hour variability of sim / NWM; big: sim / NWM
+          volume of the top-quartile storms); medians by arm and class, the paired basin-median difference
+          arm - ref with a basin-block 90% CI, and the D0.9 guard (FAIL when an arm's basin-median flash change
+          vs ref is below -0.10), overall and per class.
 """
 
 import argparse
@@ -388,6 +391,47 @@ def split_metrics(obs: np.ndarray, sim: np.ndarray, m: np.ndarray, period=None) 
     return out
 
 
+# D0.9 shape guard: event-hour flashiness and big-storm volume (reference implementation:
+# scripts/experiments/X2.10/analyze.py, which can import shape_metrics from here)
+FLASH_MIN_PAIRS = 10   # flash is NaN with this many or fewer consecutive event-hour pairs
+STORM_MIN_HOURS = 12   # a storm is a run of at least this many consecutive event hours
+STORM_MIN_COUNT = 8    # big is NaN with fewer storms than this
+FLASH_GUARD = -0.10    # D0.9: an arm fails if its basin-median flash change vs the reference is below this
+
+
+def shape_metrics(obs: np.ndarray, sim: np.ndarray, m: np.ndarray) -> dict:
+    """Hydrograph shape on event hours of one catchment's window (D0.9). m: uint8 X0.7 mask over the same
+    steps (0 event, 1 base flow, 255 no data); hours with flag 255 or a NaN target are never used.
+    flash = std of hourly differences of sim over consecutive event-hour pairs / the same for NWM (1 = as
+    flashy as NWM, < 1 smoother); NaN with <= FLASH_MIN_PAIRS pairs. big = sum sim / sum NWM over the storms
+    (runs of >= STORM_MIN_HOURS consecutive event hours) in the top quartile by NWM volume; NaN with fewer
+    than STORM_MIN_COUNT storms. Same arithmetic as X2.10/analyze.py (a NaN sim hour gives NaN)."""
+    q, s = obs, sim
+    ok = np.isfinite(q) & (m != 255)
+    ev = ok & (m == 0)
+    d_ev = ev[1:] & ev[:-1]
+    npairs = int(d_ev.sum())
+    out = {"flash": float(np.std(np.diff(s)[d_ev]) / max(np.std(np.diff(q)[d_ev]), 1e-12))
+           if npairs > FLASH_MIN_PAIRS else float("nan"),
+           "big": float("nan"), "flash_pairs": npairs}
+    e = np.flatnonzero(np.diff(np.r_[0, ev.astype(np.int8), 0]))
+    segs = [(a, b) for a, b in zip(e[::2], e[1::2]) if b - a >= STORM_MIN_HOURS]
+    out["storms"] = len(segs)
+    if len(segs) >= STORM_MIN_COUNT:
+        vq = np.array([q[a:b].sum() for a, b in segs])
+        vs = np.array([s[a:b].sum() for a, b in segs])
+        t = vq >= np.quantile(vq, 0.75)
+        out["big"] = float(vs[t].sum() / vq[t].sum())
+    return out
+
+
+def shape_guard(basin_diff: float, limit: float = FLASH_GUARD) -> str:
+    """D0.9 verdict on the basin-median change in flash (arm - ref): FAIL below the limit."""
+    if basin_diff is None or not np.isfinite(basin_diff):
+        return "n/a"
+    return "FAIL" if basin_diff < limit else "PASS"
+
+
 def read_series(d: Path):
     h = json.loads((d / "series.json").read_text())
     n, c = h["n_steps"], len(h["catchments"])
@@ -424,6 +468,7 @@ def baseflow_rows(root: Path, masks: Path, wins=("valid", "calib")) -> pd.DataFr
             period = (lg["start"] - k0, lg["end"] - k0) if lg else None
             for j, cat in enumerate(h["catchments"]):
                 r = split_metrics(obs[j], sim[j], M[j, k0:k1 + 1], period)
+                r |= shape_metrics(obs[j], sim[j], M[j, k0:k1 + 1])
                 rows.append({"arm": arm, "gage": gage, "window": w, "cat_id": cat, **r,
                              "long_hours": lg["hours"] if lg else 0})
             if period:  # the basin-sum target and simulation over the longest period
@@ -435,9 +480,12 @@ def baseflow_rows(root: Path, masks: Path, wins=("valid", "calib")) -> pd.DataFr
 
 
 BF_COLS = ["share_bf", "nmae_all", "nmae_bf_win", "nmae_ev_win", "nmae_bf_sub", "nmae_ev_sub", "contrib_bf",
-           "contrib_ev", "bias_bf", "bias_ev", "kge_bf", "kge_ev", "nmae_long_sub", "nmae_long_win", "bias_long_sub"]
+           "contrib_ev", "bias_bf", "bias_ev", "kge_bf", "kge_ev", "nmae_long_sub", "nmae_long_win", "bias_long_sub",
+           "flash", "big"]
 BF_PAIRED = ["nmae_all", "contrib_bf", "contrib_ev", "nmae_bf_win", "nmae_ev_win", "nmae_bf_sub", "nmae_ev_sub",
-             "kge_bf", "kge_ev", "nmae_long_sub"]
+             "kge_bf", "kge_ev", "nmae_long_sub", "flash", "big"]
+BF_PAIRED_CLASS = ["nmae_all", "contrib_bf", "contrib_ev", "nmae_bf_win", "nmae_ev_win", "kge_bf", "kge_ev",
+                   "nmae_long_sub", "flash", "big"]
 
 
 def baseflow_tables(root: Path, masks: Path, ref: str, arm: str):
@@ -456,7 +504,7 @@ def baseflow_tables(root: Path, masks: Path, ref: str, arm: str):
         s = ok[ok.window == w]
         if s.empty:
             continue
-        cw = {"by_arm": {}, "by_class": {}, "paired": {}, "paired_by_class": {}, "basin_long": {}}
+        cw = {"by_arm": {}, "by_class": {}, "paired": {}, "paired_by_class": {}, "basin_long": {}, "guard": {}}
         for x in arms:
             sx = s[s.arm == x]
             cw["by_arm"][x] = {"catchments": len(sx), **{c: float(sx[c].median()) for c in BF_COLS if c in sx},
@@ -487,12 +535,18 @@ def baseflow_tables(root: Path, masks: Path, ref: str, arm: str):
                 for gname in sorted(grp.unique()):
                     sel = (grp == gname).to_numpy()
                     pc = {}
-                    for c in ("nmae_all", "contrib_bf", "contrib_ev", "nmae_bf_win", "nmae_ev_win", "kge_bf", "kge_ev", "nmae_long_sub"):
+                    for c in BF_PAIRED_CLASS:
                         dd = (sx.loc[idx[sel], c] - r.loc[idx[sel], c]).dropna()
                         if len(dd):
                             m, lo, hi, share, nb = basin_paired(dd, pd.Series(dd.index.get_level_values("gage")))
                             pc[c] = {"basin_diff": m, "ci90": [lo, hi], "basins": nb}
                     cw["paired_by_class"][x][gname] = pc
+                # D0.9 guard on the basin-median flash change, overall and per class
+                gd = {"all": pw.get("flash")} | {g: pc.get("flash") for g, pc in cw["paired_by_class"][x].items()}
+                cw["guard"][x] = {k: ({"basin_diff": v["basin_diff"], "ci90": v["ci90"], "basins": v["basins"],
+                                       "verdict": shape_guard(v["basin_diff"])} if v else
+                                      {"basin_diff": None, "ci90": [None, None], "basins": 0, "verdict": "n/a"})
+                                  for k, v in gd.items()}
         card["windows"][w] = cw
     return bf, basin, card
 
@@ -523,6 +577,15 @@ def _ci(v, p=3):
     return f"{f(v['basin_diff'], p, True)} [{f(v['ci90'][0], p, True)}, {f(v['ci90'][1], p, True)}]"
 
 
+def guard_line(arm: str, ref: str, subset: str, v: dict) -> str:
+    """One D0.9 guard line: change in basin-median flash vs ref with its 90% CI and the verdict."""
+    nb = v["basins"]
+    lab = "" if subset == "all" else f" ({subset}, {nb} basin{'' if nb == 1 else 's'})"
+    return (f"- {arm}{lab}: D0.9 guard: flashiness ratio change vs {ref} = {f(v['basin_diff'], 2, True)} "
+            f"[{f(v['ci90'][0], 2, True)}, {f(v['ci90'][1], 2, True)}] → {v['verdict']} (limit {FLASH_GUARD:+.2f})"
+            + ("" if subset == "all" else ", information only"))
+
+
 def baseflow_markdown(card, ref, arm, root) -> str:
     arms = card["arms"]
     mm = card.get("mask_method") or {}
@@ -533,17 +596,23 @@ def baseflow_markdown(card, ref, arm, root) -> str:
          "nMAE·win = mean |sim − NWM| over the subset's hours / mean NWM over the whole window (comparable across "
          "subsets, headline); nMAE·sub = the same over the subset's own mean NWM. contrib = Σ_subset |e| / Σ_window NWM "
          "(contrib bf + contrib ev = window nMAE per catchment). Longest = the basin's longest contiguous "
-         "base-flow-dominant period in the window (basin-sum target), nMAE over the subset mean.", ""]
+         "base-flow-dominant period in the window (basin-sum target), nMAE over the subset mean. "
+         "Shape (D0.9): flash = std of hour-to-hour changes of sim / NWM over consecutive event hours (1 = as "
+         f"flashy as NWM, < 1 smoother); big = Σ sim / Σ NWM over the top-quartile storms by NWM volume (storm = "
+         f">= {STORM_MIN_HOURS} consecutive event hours; NaN with < {STORM_MIN_COUNT} storms). D0.9 guard: an arm "
+         f"fails if its basin-median flash change vs {ref} is below {FLASH_GUARD:+.2f}. Only the all-basin, held-out "
+         "guard is binding (Will, 2026-12-05): per-class flash ratios are heavy-tailed where NWM's event-hour flow "
+         "is nearly flat, so per-class lines are information only.", ""]
     for w, title in (("valid", "Held-out WY2020–21"), ("calib", "Calibration window WY2018–19")):
         cw = card["windows"].get(w)
         if not cw:
             continue
         L += [f"## {title}", "",
-              "| arm | catchments | hours flagged | nMAE | contrib bf | contrib ev | nMAE·win bf | nMAE·win ev | nMAE·sub bf | nMAE·sub ev | KGE bf | KGE ev | bias bf | bias ev | nMAE longest | longest, basin sum |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+              "| arm | catchments | hours flagged | nMAE | flash | big | contrib bf | contrib ev | nMAE·win bf | nMAE·win ev | nMAE·sub bf | nMAE·sub ev | KGE bf | KGE ev | bias bf | bias ev | nMAE longest | longest, basin sum |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for x in arms:
             c = cw["by_arm"][x]
-            L.append(f"| {x} | {c['catchments']} | {c['share_bf']:.0%} | {f(c['nmae_all'])} | {f(c['contrib_bf'])} | "
+            L.append(f"| {x} | {c['catchments']} | {c['share_bf']:.0%} | {f(c['nmae_all'])} | {f(c.get('flash'), 3)} | {f(c.get('big'), 3)} | {f(c['contrib_bf'])} | "
                      f"{f(c['contrib_ev'])} | {f(c['nmae_bf_win'])} | {f(c['nmae_ev_win'])} | {f(c['nmae_bf_sub'])} | "
                      f"{f(c['nmae_ev_sub'])} | {f(c['kge_bf'])} | {f(c['kge_ev'])} | {f(c['bias_bf'], 2, True)} | "
                      f"{f(c['bias_ev'], 2, True)} | {f(c.get('nmae_long_sub'))} | {f(cw['basin_long'][x]['median_nmae_long_basin_sum'])} |")
@@ -553,7 +622,7 @@ def baseflow_markdown(card, ref, arm, root) -> str:
                   "90% CI; nMAE / contrib: negative = arm better; KGE: positive = arm better):", "",
                   "| arm | " + " | ".join(BF_PAIRED) + " |", "|---|" + "---|" * len(BF_PAIRED)]
             for x, pw in cw["paired"].items():
-                L.append(f"| {x} | " + " | ".join(_ci(pw[c]) for c in BF_PAIRED) + " |")
+                L.append(f"| {x} | " + " | ".join(_ci(pw[c]) if c in pw else "–" for c in BF_PAIRED) + " |")
             if arm in cw["paired"]:
                 pw = cw["paired"][arm]
                 tot = pw["nmae_all"]["catchment_mean"]
@@ -561,23 +630,26 @@ def baseflow_markdown(card, ref, arm, root) -> str:
                       f"{pw['contrib_bf']['catchment_mean']:+.3f} + Δcontrib ev {pw['contrib_ev']['catchment_mean']:+.3f}"
                       + (f" (base-flow hours carry {pw['contrib_bf']['catchment_mean'] / tot:.0%} of the change)." if tot else "."), ""]
         classes = sorted({g for x in arms for g in cw["by_class"][x]})
-        L += ["By class (medians; per arm: hours flagged · nMAE·win bf / ev · KGE bf / ev · nMAE longest):", "",
+        L += ["By class (medians; per arm: hours flagged · nMAE·win bf / ev · KGE bf / ev · nMAE longest · flash / big):", "",
               "| class | basins | " + " | ".join(arms) + " |", "|---|---|" + "---|" * len(arms)]
         for g in classes:
             cells = []
             for x in arms:
                 c = cw["by_class"][x].get(g)
                 cells.append("–" if not c else f"{c['share_bf']:.0%} · {f(c['nmae_bf_win'])} / {f(c['nmae_ev_win'])} · "
-                             f"{f(c['kge_bf'])} / {f(c['kge_ev'])} · {f(c.get('nmae_long_sub'))}")
+                             f"{f(c['kge_bf'])} / {f(c['kge_ev'])} · {f(c.get('nmae_long_sub'))} · "
+                             f"{f(c.get('flash'), 3)} / {f(c.get('big'), 3)}")
             nb = next((cw["by_class"][x][g]["basins"] for x in arms if g in cw["by_class"][x]), "")
             L.append(f"| {g} | {nb} | " + " | ".join(cells) + " |")
         if arm in cw.get("paired_by_class", {}):
-            cols = ["nmae_all", "contrib_bf", "contrib_ev", "nmae_bf_win", "nmae_ev_win", "kge_bf", "kge_ev", "nmae_long_sub"]
+            cols = BF_PAIRED_CLASS
             L += ["", f"Paired {arm} − {ref} by class (basin median of per-catchment differences, 90% CI):", "",
                   "| class | basins | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
             for g, pc in cw["paired_by_class"][arm].items():
                 nb = pc.get("nmae_all", {}).get("basins", "")
                 L.append(f"| {g} | {nb} | " + " | ".join(_ci(pc[c]) if c in pc else "–" for c in cols) + " |")
+        if cw.get("guard"):
+            L += [""] + [guard_line(x, ref, k, v) for x, gx in cw["guard"].items() for k, v in gx.items()]
         L.append("")
     if card.get("sensitivity"):
         L += ["## Mask sensitivity (held-out)", "",

@@ -1,0 +1,96 @@
+856 catchments, 24 basins, 161402 spikes; held-out WY2020-21
+
+Precipitation vs Noah-OWP input, mm/yr (median over catchments):
+                 p_mm_yr  qin_mm_yr
+group                              
+arid (rain-fed)    793.0      741.0
+arid (snowmelt)    199.0      147.0
+mixed snow/rain    618.0      492.0
+rain              1290.0     1247.0
+snow               697.0      645.0
+
+Share of NWM spikes by kind (mean over catchments):
+kind             input   held  held_snow  nwmmelt   late  nearby   none  n_cat
+group                                                                         
+arid (rain-fed)  0.575  0.012      0.030    0.050  0.140   0.012  0.180    149
+arid (snowmelt)  0.360  0.014      0.044    0.077  0.145   0.047  0.313     70
+mixed snow/rain  0.536  0.024      0.035    0.132  0.090   0.013  0.170    130
+rain             0.901  0.002      0.004    0.018  0.069   0.001  0.004    288
+snow             0.763  0.016      0.028    0.079  0.054   0.009  0.051    219
+all              0.709  0.012      0.023    0.062  0.087   0.011  0.097    856
+
+Spikes without Noah input: share carried by NWM's surface part, by kind
+kind
+held         0.186
+held_snow    0.394
+late         0.279
+nearby       0.149
+none         0.231
+nwmmelt      0.510
+
+Rise size / mean target flow (median) and share of the summed rise, by kind:
+           median  share_of_rise
+kind                            
+held        0.003          0.002
+held_snow   0.013          0.006
+input       1.096          0.913
+late        0.018          0.018
+nearby      0.007          0.001
+none        0.007          0.019
+nwmmelt     0.101          0.042
+by class, share of the summed rise:
+kind             input   held  held_snow  nwmmelt   late  nearby   none
+group                                                                  
+arid (rain-fed)  0.890  0.002      0.007    0.030  0.031   0.002  0.037
+arid (snowmelt)  0.704  0.005      0.004    0.275  0.006   0.000  0.005
+mixed snow/rain  0.732  0.013      0.039    0.188  0.014   0.001  0.012
+rain             0.985  0.000      0.001    0.007  0.005   0.000  0.001
+snow             0.905  0.002      0.015    0.052  0.017   0.000  0.008
+
+Spikes without Noah input, by month (share of those spikes):
+month
+1     0.043
+2     0.150
+3     0.202
+4     0.276
+5     0.149
+6     0.047
+7     0.014
+8     0.021
+9     0.010
+10    0.021
+11    0.044
+12    0.024
+
+Spikes without Noah input: by class and kind, NWM snowpack present (share)
+group            kind     
+arid (rain-fed)  held         0.19
+                 held_snow    0.99
+                 late         0.25
+                 nearby       0.26
+                 none         0.29
+                 nwmmelt      0.88
+arid (snowmelt)  held         0.07
+                 held_snow    0.87
+                 late         0.28
+                 nearby       0.05
+                 none         0.17
+                 nwmmelt      0.88
+mixed snow/rain  held         0.34
+                 held_snow    0.98
+                 late         0.21
+                 nearby       0.11
+                 none         0.08
+                 nwmmelt      0.93
+rain             held         0.08
+                 held_snow    0.89
+                 late         0.09
+                 nearby       0.03
+                 none         0.25
+                 nwmmelt      0.72
+snow             held         0.29
+                 held_snow    0.89
+                 late         0.22
+                 nearby       0.17
+                 none         0.09
+                 nwmmelt      0.91

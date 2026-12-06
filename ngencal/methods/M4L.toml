@@ -1,0 +1,19 @@
+# M4L (Q3.14, 2026-12-05): M4 on a long period. Forcing and model from WY2011 (spin-up), calibration window
+# WY2012-19 (8 years), held-out WY2020-21 as before. Experiments shorten the calibration window inside these
+# bundles (scripts/experiments/X3.22/), so every arm shares the same spin-up and held-out years.
+[period]
+start = "2010-10-01"
+end = "2021-10-01"
+calib_start = "2011-10-01"
+calib_end = "2019-09-30 23:00"
+valid_start = "2019-10-01"
+valid_end = "2021-09-30 23:00"
+
+[screen]
+enabled = false
+
+[calibrate]
+seeds = 3
+flow_metric = "nmae"
+vol_weight = 1.0
+vol_tolerance = 0.1
