@@ -60,9 +60,6 @@ Median rise size (÷ mean flow):
   all of it happens with an NWM snowpack (0.9). So it's a difference in snow timing or melt rate between NWM's
   Noah-MP and Noah-OWP, which stage 1 doesn't fix. This fits Q2.7 (Vermont melts early) and Q2.11 (Iman's snow
   elevation bands).
-- **Card prediction:** partly wrong. The card predicted held-back rain in snow-affected arid basins; it is NWM
-  melt without Noah melt. It predicted rain-fed arid spikes with no AORC rain; those exist but are negligible by
-  size.
 
 ## Caveats
 

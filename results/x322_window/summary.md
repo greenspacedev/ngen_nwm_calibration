@@ -12,8 +12,6 @@ Design:
 - A2 / L4 via `scripts/experiments/X3.22/run.py` (X3.21 mechanics: bundle header rewritten to the window);
   `queue_mac.sh`. Scored with the scorecard (`--series`); analysis with `scripts/experiments/X2.10/analyze.py`
   and base-flow masks rebuilt for the long bundles (`baseflow_flags.py make`).
-- Decision rule (card): adopt a longer window if held-out nMAE improves beyond the seed noise, KGE drops ≤ 0.02
-  and the D0.9 guard passes.
 
 ## Held-out WY2020–21, paired basin-median diff vs A2 [90% CI] (`tables.md`)
 
@@ -41,7 +39,7 @@ Medians: nMAE A2 0.550, A2b 0.559, L4 0.581, L8 0.576; KGE 0.48 / 0.49 / 0.50 / 
 
 ## Reading
 
-- **Rule: not adopted.** Neither longer window beats A2 on held-out nMAE. Overall L4 +0.002 and L8 +0.007 are
+- **No gain from a longer window.** Neither longer window beats A2 on held-out nMAE. Overall L4 +0.002 and L8 +0.007 are
   within noise. Non-arid basins get slightly worse (L4 +0.009, CI above 0). The D0.9 guard passes for both
   (flash change +0.017 / −0.020).
 - **Arid:** L8 −0.038 on WY2020–21, but the CI crosses 0, and on WY2021 alone it is −0.010 with KGE −0.053.
