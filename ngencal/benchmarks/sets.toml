@@ -58,3 +58,17 @@ gages = [
 
 [B-region]
 vpus = ["06", "09"]
+
+# Locked VPU (D0.3, 2026-12-05): not run until the method is frozen.
+[locked]
+vpus = ["18"]
+
+# B-gap: classes the 44-basin sweep doesn't cover (Q4.3). Candidates from hydrofabric v2.2 attributes,
+# one per class whose T2 targets pass QA (bgap target check, 2026-12-06). No true-arid candidate passed:
+# NWM's runoff is below 1 mm/yr (D1.10, unreliable) in 8-15 of 9-15 catchments in all four arid candidates.
+[B-gap]
+gages = [
+  "01654000",  # urban (impervious 27%), rain; 8 catchments, 0 flagged
+  "05357335",  # lakes (8 waterbodies, 19% lake area), mixed snow/rain; 32 catchments, 3 flagged
+  "13329500",  # barren (43%), snow; 10 catchments, 0 flagged
+]
