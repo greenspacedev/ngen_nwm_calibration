@@ -49,12 +49,12 @@ Medians: nMAE A2 0.550, A2b 0.559, L4 0.581, L8 0.576; KGE 0.48 / 0.49 / 0.50 / 
 - **One consistent gain:** big-storm volume rises about +0.04 with either longer window (CI above 0). More years
   hold more big storms to fit. It doesn't show up in nMAE.
 - **Back to X3.21 (F3.30):** its 3-year arm C (WY2018–20) beat A on WY2021. Here, adding older years
-  (WY2016–17, WY2012–17) does not. So C's gain most likely came from adding **WY2020, the year next to the test
-  year**, not from length. F3.30's "range, not recency" reading doesn't hold up. Recency (or WY2020 itself)
-  is the better explanation. That is a hypothesis; this run doesn't test it.
+  (WY2016–17, WY2012–17) does not, so C's gain was not length. WY2020 alone isn't it either: X3.21's B
+  (WY2019–20) also had WY2020 and hurt arid. The gain needed the dry WY2018 **and** WY2020 (next to the test
+  year) together. That is a hypothesis; this run doesn't test it.
 - **Production consequence:** keep the 2-year window WY2018–19; long bundles are not needed for production.
-  A production window ending in the most recent years is the open option (needs a held-out design that
-  isn't the last two years).
+  Open: a window that holds both a dry year and the year before the test year (needs a held-out design
+  that isn't the last two years).
 
 ## Caveats
 
